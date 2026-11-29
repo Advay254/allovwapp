@@ -30,7 +30,7 @@ export class ConfigError extends Error {
   }
 }
 
-const REQUIRED = ['DATABASE_URL', 'ENCRYPTION_KEY', 'ADMIN_USERNAME', 'ADMIN_PASSWORD', 'BASE_URL'];
+const REQUIRED = ['DATABASE_URL', 'ENCRYPTION_KEY', 'ADMIN_USERNAME', 'ADMIN_PASSWORD'];
 
 const HINTS: Record<string, string> = {
   DATABASE_URL: 'Use a Postgres connection string that starts with postgresql://',
@@ -65,7 +65,14 @@ const ConfigSchema = Type.Object({
   ]),
 });
 
-const RESERVED_PATH_SEGMENTS = ['api', 'assets', 'health', 'robots.txt', 'sitemap.xml', 'favicon.svg'];
+const RESERVED_PATH_SEGMENTS = [
+  'api',
+  'assets',
+  'health',
+  'robots.txt',
+  'sitemap.xml',
+  'favicon.svg',
+];
 
 export function normalizeAdminPath(raw: string | undefined): string {
   if (!raw) return '/app';
@@ -112,9 +119,18 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
 
   for (const name of REQUIRED) {
     if (get(name) === undefined) {
-      throw new ConfigError(`${name} is required but is missing or empty. ${HINTS[name] ?? ''}`.trim());
+      throw new ConfigError(
+        `${name} is required but is missing or empty. ${HINTS[name] ?? ''}`.trim(),
+      );
     }
   }
+
+  // BASE_URL wins. Otherwise use the address Render sets by itself, then a local guess.
+  const port = Number(get('PORT') ?? 3000);
+  const explicitBaseUrl = get('BASE_URL');
+  const renderBaseUrl = get('RENDER_EXTERNAL_URL');
+  const baseUrlValue =
+    explicitBaseUrl ?? renderBaseUrl ?? `http://localhost:${Number.isFinite(port) ? port : 3000}`;
 
   const candidate = {
     DATABASE_URL: get('DATABASE_URL') as string,
@@ -123,8 +139,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
     ENCRYPTION_KEY: get('ENCRYPTION_KEY') as string,
     ADMIN_USERNAME: get('ADMIN_USERNAME') as string,
     ADMIN_PASSWORD: get('ADMIN_PASSWORD') as string,
-    BASE_URL: get('BASE_URL') as string,
-    PORT: Number(get('PORT') ?? 3000),
+    BASE_URL: baseUrlValue,
+    PORT: port,
     ALLOV_ROLE: get('ALLOV_ROLE')?.toLowerCase() ?? 'all',
     AUDIT_RETENTION_DAYS: Number(get('AUDIT_RETENTION_DAYS') ?? 90),
     LOG_LEVEL: get('LOG_LEVEL')?.toLowerCase() ?? 'warn',
@@ -185,7 +201,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
       'DATABASE_SSL is verify without DATABASE_CA_CERT. Only certificates trusted by the system will be accepted.',
     );
   }
-  if (!config.secureCookies) {
+  if (!explicitBaseUrl && !renderBaseUrl) {
+    warnings.push(
+      `BASE_URL is not set and RENDER_EXTERNAL_URL is missing. Using ${config.baseUrl} as a guess for canonical links and the secure cookie decision.`,
+    );
+  } else if (!config.secureCookies) {
     warnings.push('BASE_URL does not use https. Session cookies are not marked Secure.');
   }
   return { config, warnings };
