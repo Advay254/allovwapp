@@ -1,0 +1,46 @@
+# AllovWapp on Render. Choose New, then Blueprint, pick this repository,
+# fill in the three values Render asks for, and deploy.
+services:
+  - type: web
+    name: allovwapp
+    runtime: node
+    plan: free
+    branch: main
+    # Render's default commands. The build happens inside npm install.
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      # Same Node major as .node-version.
+      - key: NODE_VERSION
+        value: '22'
+      # Postgres connection string. With a pooler, use session mode on port 5432.
+      - key: DATABASE_URL
+        sync: false
+      # Username of the first owner account.
+      - key: ADMIN_USERNAME
+        sync: false
+      # Owner password, at least 12 characters. Changing it later resets access.
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Created by Render. Never change it after first use.
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      # require (encrypted), verify (also checks the certificate) or off.
+      - key: DATABASE_SSL
+        value: require
+      # Maximum database connections.
+      - key: DATABASE_POOL_MAX
+        value: '5'
+      # Private path prefix for sign in and the dashboard.
+      - key: ADMIN_PATH
+        value: /app
+      # all runs the API and the worker in one process.
+      - key: ALLOV_ROLE
+        value: all
+      # Days to keep audit log entries.
+      - key: AUDIT_RETENTION_DAYS
+        value: '90'
+      # error, warn, info or debug.
+      - key: LOG_LEVEL
+        value: warn

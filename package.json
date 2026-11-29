@@ -1,6 +1,6 @@
 {
   "name": "allovwapp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "AllovWapp by Allovity. One gateway. Every integration.",
   "type": "module",
@@ -19,7 +19,8 @@
     "lint": "eslint .",
     "format": "prettier --check .",
     "format:write": "prettier --write .",
-    "test": "npm run test -w @allov/server && npm run test -w @allov/web"
+    "test": "npm run test -w @allov/server && npm run test -w @allov/web",
+    "postinstall": "npm run build"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",
