@@ -6,9 +6,7 @@ import { AppRoutes } from '../app';
 
 const SESSION = {
   user: { id: '11111111-1111-4111-8111-111111111111', username: 'owner' },
-  workspaces: [
-    { id: '22222222-2222-4222-8222-222222222222', name: 'My workspace', role: 'owner' },
-  ],
+  workspaces: [{ id: '22222222-2222-4222-8222-222222222222', name: 'My workspace', role: 'owner' }],
   csrfSecret: 'csrf-secret-for-tests',
   expiresAt: '2030-01-01T00:00:00.000Z',
 };
@@ -25,15 +23,18 @@ function mockFetch(signedIn: boolean) {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url === '/health') return json({ status: 'ok', version: '1.0.0', database: 'ready' });
+      if (url === '/health') return json({ status: 'ok', version: '1.0.1', database: 'ready' });
       if (url.endsWith('/auth/session')) {
         return signedIn
           ? json(SESSION)
-          : json({ error: { code: 'unauthenticated', message: 'Sign in.', requestId: 'req_1' } }, 401);
+          : json(
+              { error: { code: 'unauthenticated', message: 'Sign in.', requestId: 'req_1' } },
+              401,
+            );
       }
       if (url.endsWith('/system/status')) {
         return json({
-          version: '1.0.0',
+          version: '1.0.1',
           uptimeSeconds: 120,
           database: { status: 'ready', lastCheckAt: new Date().toISOString(), reason: null },
           warnings: [],
