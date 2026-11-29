@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { API_PREFIX, REQUEST_ID_HEADER } from '@allov/shared';
 import { registerAuditRoutes } from '../audit/audit-routes.js';
 import { registerAuthRoutes } from '../auth/auth-routes.js';
@@ -15,6 +15,8 @@ import { registerErrorHandling } from './error-handler.js';
 import { registerPublicRoutes } from './public-routes.js';
 import { applySecurityHeaders } from './security-headers.js';
 import { createSpa, findWebDist } from './spa.js';
+
+const BODY_LIMIT_BYTES = 1_048_576;
 
 export interface BuildAppOptions {
   /** Folder holding the built dashboard. Defaults to web/dist. Null means not built. */
@@ -29,9 +31,10 @@ export async function buildApp(
   const spa = createSpa(ctx.config, webDist);
 
   const app = Fastify({
-    loggerInstance: ctx.logger,
+    // Typed as the base logger so the app keeps the plain FastifyInstance type everywhere.
+    loggerInstance: ctx.logger as FastifyBaseLogger,
     trustProxy: 1,
-    bodyLimit: 1_048_576,
+    bodyLimit: BODY_LIMIT_BYTES,
     // Ids are generated here and never taken from the client, so logs cannot be poisoned.
     genReqId: () => `req_${randomBytes(8).toString('hex')}`,
     requestIdLogLabel: 'requestId',
@@ -45,13 +48,19 @@ export async function buildApp(
   app.addHook('onRequest', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
   });
-  app.addHook('preParsing', async (request) => {
+  // An onRequest hook so the refusal comes before any other check, including the database one.
+  app.addHook('onRequest', async (request) => {
     const encoding = request.headers['content-encoding'];
     if (encoding && encoding.toLowerCase() !== 'identity') {
       throw new AppError('validation_failed', {
         statusCode: 415,
         message: 'Compressed request bodies are not accepted.',
       });
+    }
+    // Refuse an oversized body from its declared length, before anything else runs.
+    const declared = Number(request.headers['content-length'] ?? 0);
+    if (Number.isFinite(declared) && declared > BODY_LIMIT_BYTES) {
+      throw new AppError('payload_too_large');
     }
   });
   app.addHook('onSend', async (request, reply, payload) => {
@@ -101,13 +110,16 @@ export async function buildApp(
   app.setNotFoundHandler(async (request, reply) => {
     const path = request.url.split('?')[0] ?? '';
     if (path.startsWith('/api/') || path.startsWith('/assets/')) {
-      return reply.status(404).type('application/json; charset=utf-8').send({
-        error: {
-          code: 'not_found',
-          message: 'That item was not found.',
-          requestId: request.id,
-        },
-      });
+      return reply
+        .status(404)
+        .type('application/json; charset=utf-8')
+        .send({
+          error: {
+            code: 'not_found',
+            message: 'That item was not found.',
+            requestId: request.id,
+          },
+        });
     }
     return reply
       .status(404)
