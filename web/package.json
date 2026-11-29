@@ -1,6 +1,6 @@
 {
   "name": "@allov/web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@allov/shared": "1.0.0",
+    "@allov/shared": "1.0.1",
     "@fontsource/inter": "5.1.1",
     "@fontsource/jetbrains-mono": "5.1.1",
     "@fontsource/space-grotesk": "5.1.0",
@@ -32,6 +32,6 @@
     "postcss": "8.4.49",
     "tailwindcss": "3.4.17",
     "vite": "6.0.7",
-    "vitest": "2.1.8"
+    "vitest": "3.2.4"
   }
 }
