@@ -1,10 +1,13 @@
 import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
-import { Pool, type PoolConfig } from 'pg';
+import pg, { type PoolConfig } from 'pg';
 import type { AppConfig } from '../config/index.js';
 import { describeError, type Logger } from '../lib/log.js';
 import { MigrationError, runMigrations } from './migrate.js';
 import * as schema from './schema.js';
+
+// pg is a CommonJS package: its Pool is only reachable through the default import under plain Node ESM.
+const { Pool } = pg;
 import { sanitizeConnectionString } from './url.js';
 
 export type Db = NodePgDatabase<typeof schema>;
@@ -66,7 +69,7 @@ export function shortReason(err: unknown): string {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export class Database {
-  readonly pool: Pool;
+  readonly pool: pg.Pool;
   readonly db: Db;
   private status: DbStatus = 'connecting';
   private reason: string | null = null;
@@ -112,9 +115,7 @@ export class Database {
         this.lifecycle.info('Database connected');
         const result = await runMigrations(this.pool);
         this.lifecycle.info(
-          result.applied > 0
-            ? `Migrations applied: ${result.applied}`
-            : 'Migrations up to date',
+          result.applied > 0 ? `Migrations applied: ${result.applied}` : 'Migrations up to date',
         );
         this.markReady();
         this.startMonitor();
