@@ -33,7 +33,11 @@ export class JobRunner {
   ) {}
 
   register(job: Job, now = Date.now()): void {
-    this.entries.push({ job, nextRunAt: now + (job.initialDelayMs ?? job.everyMs), running: false });
+    this.entries.push({
+      job,
+      nextRunAt: now + (job.initialDelayMs ?? job.everyMs),
+      running: false,
+    });
   }
 
   start(): void {
@@ -45,9 +49,12 @@ export class JobRunner {
   /** Starts every due job, never more than the concurrency limit. */
   runDue(now = Date.now()): void {
     if (this.stopped) return;
-    for (const entry of this.entries) {
+    // Most overdue first, so a job that is always due can never starve the others.
+    const due = this.entries
+      .filter((entry) => !entry.running && now >= entry.nextRunAt)
+      .sort((a, b) => a.nextRunAt - b.nextRunAt);
+    for (const entry of due) {
       if (this.active >= this.options.concurrency) return;
-      if (entry.running || now < entry.nextRunAt) continue;
       this.launch(entry);
     }
   }
