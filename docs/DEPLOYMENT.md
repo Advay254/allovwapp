@@ -14,39 +14,24 @@ You need:
 
 The project needs Node.js 22. It is pinned in `.node-version` and in `package.json`. Render reads `.node-version`, so nothing else is needed. If a build ever shows a different Node version, add the environment variable `NODE_VERSION` with the value `22`.
 
-## Lockfile note (read this once)
+## Option A: Blueprint (recommended)
 
-The build command in the original plan is `npm ci && npm run build`. `npm ci` needs a `package-lock.json`, and this repository was written without being able to run npm, so no lockfile exists yet. Until one is committed, use this build command instead:
+1. In Render choose New, then Blueprint.
+2. Connect GitHub and pick the `allovwapp` repository. Branch: `main`.
+3. Render reads `render.yaml` and asks for three values: `DATABASE_URL`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Fill them in.
+4. Choose Apply. Render creates `ENCRYPTION_KEY` for you and sets everything else to its default.
+5. Wait for the deploy, then check the Logs tab (see "First start and confirmation").
 
-```
-npm install && npm run build
-```
-
-Render will create a lockfile during that build. It is not saved back to GitHub. To switch to `npm ci` later, commit a `package-lock.json` to the repository root (for example by running `npm install` once on any computer or in a free online development environment and uploading the file), then change the Build Command to `npm ci && npm run build`.
-
-## Create the service
+## Option B: manual web service
 
 1. In Render choose New, then Web Service.
-2. Connect your GitHub account and pick the `allovwapp` repository. Branch: `main`.
-3. Runtime: Node.
-4. Build Command: `npm install && npm run build` (or `npm ci && npm run build` once a lockfile exists).
-5. Start Command: `npm start`.
-6. Health Check Path: `/health`.
-7. Pick the plan you want. A free plan is enough to start.
+2. Connect GitHub and pick the `allovwapp` repository. Branch: `main`. Runtime: Node.
+3. Leave Build Command at `npm install` and Start Command at `npm start`. The build runs inside `npm install`, so you type nothing.
+4. Set Health Check Path to `/health`.
+5. In the Environment tab add four values: `DATABASE_URL`, `ENCRYPTION_KEY` (64 random hex characters), `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
+6. Deploy.
 
-## Environment variables
-
-Open the Environment tab and paste each variable as a name and value. The full list is in `ENVIRONMENT.md`. The required ones:
-
-| Name | Example value |
-|---|---|
-| `DATABASE_URL` | your Postgres connection string |
-| `ENCRYPTION_KEY` | 64 random hex characters |
-| `ADMIN_USERNAME` | `owner` |
-| `ADMIN_PASSWORD` | a long password |
-| `BASE_URL` | `https://your-service.onrender.com` |
-
-Set `BASE_URL` to the exact address Render gives the service. It decides whether session cookies are marked Secure, so it must start with `https://` in production.
+`BASE_URL` is not needed. Render provides the address and the app finds it. Set `BASE_URL` only if you use your own domain, and then start it with `https://`.
 
 Never share these values and never put them in the repository.
 
@@ -63,7 +48,7 @@ Never share these values and never put them in the repository.
 Deploy, then open the Logs tab. A healthy start prints these lines in order:
 
 ```
-AllovWapp 1.0.0 listening on port 10000
+AllovWapp 1.0.1 listening on port 10000
 Database connected
 Migrations applied: 1
 Owner account ready
@@ -98,10 +83,10 @@ By default one process runs the API and the worker (`ALLOV_ROLE=all`). Later you
 
 ## Troubleshooting
 
-| You see | Meaning |
-|---|---|
-| `AllovWapp cannot start. X is required` | Variable `X` is missing or empty. Add it and redeploy. |
-| `ENCRYPTION_KEY is too weak` | Use at least 32 characters with some variety. |
-| `/health` shows `database: error` with `authentication failed` | The username or password in `DATABASE_URL` is wrong. |
-| `/health` shows `secure connection failed` | Try `DATABASE_SSL=require`, or check `DATABASE_CA_CERT` when using `verify`. |
-| Sign in page shows a banner about the database | The database is not ready yet. The service keeps retrying. |
+| You see                                                        | Meaning                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `AllovWapp cannot start. X is required`                        | Variable `X` is missing or empty. Add it and redeploy.                       |
+| `ENCRYPTION_KEY is too weak`                                   | Use at least 32 characters with some variety.                                |
+| `/health` shows `database: error` with `authentication failed` | The username or password in `DATABASE_URL` is wrong.                         |
+| `/health` shows `secure connection failed`                     | Try `DATABASE_SSL=require`, or check `DATABASE_CA_CERT` when using `verify`. |
+| Sign in page shows a banner about the database                 | The database is not ready yet. The service keeps retrying.                   |
