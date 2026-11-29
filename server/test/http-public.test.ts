@@ -20,7 +20,11 @@ beforeAll(async () => {
     join(dist, 'index.html'),
     '<!doctype html><html><head><!--allov:head--></head><body><div id="root"><!--allov:root--></div></body></html>',
   );
-  const config = testConfig({ adminPath: '/console-x7', baseUrl: 'https://allov.example' });
+  const config = testConfig({
+    adminPath: '/console-x7',
+    baseUrl: 'https://allov.example',
+    secureCookies: true,
+  });
   const logger = createLogger('silent');
   const database = {
     isReady: () => false,

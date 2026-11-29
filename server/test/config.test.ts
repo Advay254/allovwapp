@@ -23,12 +23,29 @@ describe('configuration', () => {
     expect(warnings).toHaveLength(0);
   });
 
-  for (const name of Object.keys(VALID)) {
+  for (const name of Object.keys(VALID).filter((key) => key !== 'BASE_URL')) {
     it(`names ${name} when it is missing`, () => {
       const env: Record<string, string | undefined> = { ...VALID, [name]: undefined };
       expect(() => loadConfig(env)).toThrowError(new RegExp(name));
     });
   }
+
+  it('uses BASE_URL when set, then RENDER_EXTERNAL_URL, then a warned local guess', () => {
+    const { BASE_URL: _unused, ...withoutBase } = VALID;
+    void _unused;
+    const render = loadConfig({ ...withoutBase, RENDER_EXTERNAL_URL: 'https://svc.onrender.com' });
+    expect(render.config.baseUrl).toBe('https://svc.onrender.com');
+    expect(render.config.secureCookies).toBe(true);
+    expect(render.warnings).toHaveLength(0);
+
+    const both = loadConfig({ ...VALID, RENDER_EXTERNAL_URL: 'https://svc.onrender.com' });
+    expect(both.config.baseUrl).toBe('https://example.onrender.com');
+
+    const guess = loadConfig({ ...withoutBase, PORT: '4100' });
+    expect(guess.config.baseUrl).toBe('http://localhost:4100');
+    expect(guess.config.secureCookies).toBe(false);
+    expect(guess.warnings.join(' ')).toMatch(/BASE_URL is not set/);
+  });
 
   it('refuses a weak ENCRYPTION_KEY', () => {
     expect(() => loadConfig({ ...VALID, ENCRYPTION_KEY: 'short' })).toThrowError(/ENCRYPTION_KEY/);
