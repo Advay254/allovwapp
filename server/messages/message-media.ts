@@ -35,7 +35,10 @@ export function assertAllowedMimetype(type: SendableType, mimetype: string): voi
 }
 
 export function safeFileName(raw: string | undefined, fallback: string): string {
-  const cleaned = (raw ?? '').replace(/[\\/\u0000-\u001f]/g, '').trim().slice(0, 200);
+  const stripped = Array.from(raw ?? '')
+    .filter((char) => char !== '/' && char !== '\\' && char.charCodeAt(0) > 31)
+    .join('');
+  const cleaned = stripped.trim().slice(0, 200);
   return cleaned || fallback;
 }
 
