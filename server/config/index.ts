@@ -21,6 +21,10 @@ export interface AppConfig {
   role: AllovRole;
   auditRetentionDays: number;
   logLevel: LogLevel;
+  maxSessions: number;
+  sessionEventRetentionDays: number;
+  messageRetentionDays: number;
+  maxMediaBytes: number;
 }
 
 export class ConfigError extends Error {
@@ -44,6 +48,10 @@ const HINTS: Record<string, string> = {
   ALLOV_ROLE: 'Use all, api or worker.',
   AUDIT_RETENTION_DAYS: 'Use a whole number from 1 to 3650.',
   LOG_LEVEL: 'Use error, warn, info or debug.',
+  MAX_SESSIONS: 'Use a whole number from 1 to 50.',
+  SESSION_EVENT_RETENTION_DAYS: 'Use a whole number from 1 to 3650.',
+  MESSAGE_RETENTION_DAYS: 'Use a whole number from 1 to 3650.',
+  MAX_MEDIA_MB: 'Use a whole number from 1 to 100.',
 };
 
 const ConfigSchema = Type.Object({
@@ -63,6 +71,10 @@ const ConfigSchema = Type.Object({
     Type.Literal('info'),
     Type.Literal('debug'),
   ]),
+  MAX_SESSIONS: Type.Integer({ minimum: 1, maximum: 50 }),
+  SESSION_EVENT_RETENTION_DAYS: Type.Integer({ minimum: 1, maximum: 3650 }),
+  MESSAGE_RETENTION_DAYS: Type.Integer({ minimum: 1, maximum: 3650 }),
+  MAX_MEDIA_MB: Type.Integer({ minimum: 1, maximum: 100 }),
 });
 
 const RESERVED_PATH_SEGMENTS = [
@@ -144,6 +156,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
     ALLOV_ROLE: get('ALLOV_ROLE')?.toLowerCase() ?? 'all',
     AUDIT_RETENTION_DAYS: Number(get('AUDIT_RETENTION_DAYS') ?? 90),
     LOG_LEVEL: get('LOG_LEVEL')?.toLowerCase() ?? 'warn',
+    // MAX_CONNECTIONS is the name the older gateway used, so it works as a fallback.
+    MAX_SESSIONS: Number(get('MAX_SESSIONS') ?? get('MAX_CONNECTIONS') ?? 3),
+    SESSION_EVENT_RETENTION_DAYS: Number(get('SESSION_EVENT_RETENTION_DAYS') ?? 7),
+    MESSAGE_RETENTION_DAYS: Number(get('MESSAGE_RETENTION_DAYS') ?? 30),
+    MAX_MEDIA_MB: Number(get('MAX_MEDIA_MB') ?? 16),
   };
 
   const firstError = Value.Errors(ConfigSchema, candidate).First();
@@ -182,6 +199,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
     role: candidate.ALLOV_ROLE as AllovRole,
     auditRetentionDays: candidate.AUDIT_RETENTION_DAYS,
     logLevel: candidate.LOG_LEVEL as LogLevel,
+    maxSessions: candidate.MAX_SESSIONS,
+    sessionEventRetentionDays: candidate.SESSION_EVENT_RETENTION_DAYS,
+    messageRetentionDays: candidate.MESSAGE_RETENTION_DAYS,
+    maxMediaBytes: candidate.MAX_MEDIA_MB * 1024 * 1024,
   };
 
   const warnings: string[] = [];
