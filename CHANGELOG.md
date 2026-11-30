@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0
+
+Core gateway. The service now links WhatsApp numbers and sends and receives messages.
+
+- New: sessions. Create, link (pairing code or QR), connect, disconnect, log out and delete. A worker owns every socket and holds a 45 second lease per session, so two instances never run the same number.
+- New: encrypted credential storage. One row per key, AES-256-GCM with a key derived from `ENCRYPTION_KEY`, batched reads, one ordered write queue per session. Credentials are deleted only on log out, delete, a 401 from WhatsApp, or when linking starts on an unlinked session.
+- New: reconnect rules. Backoff from 5 seconds to 5 minutes with jitter. Codes 401, 403 and 440 stop reconnecting. 515 restarts at once. Sessions start 20 to 60 seconds apart after a restart. Every status change is stored with its reason and shown as history, with a sentence when drops are evenly spaced.
+- New: messages. Text, image, document and audio, by URL or as an upload. Inbound messages are stored, view once messages keep metadata only. Delivery states are tracked. Idempotency-Key header.
+- New: sending safety rules ported from the older gateway: warm-up limits by number age, cold outreach limits, pacing, duplicate and bulk blocks.
+- New: API keys with scopes. Only a hash is stored. Shown once.
+- New: signed webhooks (`X-Allov-Signature`), events stored first, up to 8 attempts with backoff, manual replay. Private network addresses are refused.
+- New: dashboard screens for Sessions, Messages, API keys and Webhooks.
+- New: retention job for session history, messages and webhook events. New settings: `MAX_SESSIONS`, `SESSION_EVENT_RETENTION_DAYS`, `MESSAGE_RETENTION_DAYS`, `MAX_MEDIA_MB`.
+- Changed: two existing test expectations that encoded the 1.0.1 state (one migration, two navigation items) now expect the 1.1.0 state.
+- Not verified when this version was written: the sandbox had no network, so `npm install`, type checking, the test run and the build were not run. See the delivery notes.
+
 ## 1.0.1
 
 Verification release. No new features.

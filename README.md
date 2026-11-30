@@ -2,7 +2,7 @@
 
 One gateway. Every integration.
 
-AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.0.1 is the foundation only: project structure, database, sign in, workspaces, the design system, a small dashboard, deployment and tests. It does not connect to WhatsApp yet.
+AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.1.0 adds the core gateway: it links WhatsApp numbers, keeps them connected, sends and receives messages, and tells your software about events through signed webhooks. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
 
 ## Deploy on Render
 
@@ -43,7 +43,7 @@ Details and examples: `docs/ENVIRONMENT.md`.
 
 On a healthy start the Render logs contain these lines, in this order:
 
-1. `AllovWapp 1.0.1 listening on port <port>`
+1. `AllovWapp 1.1.0 listening on port <port>`
 2. `Database connected`
 3. `Migrations applied: <count>` (or `Migrations up to date` on later starts)
 4. `Owner account ready`
