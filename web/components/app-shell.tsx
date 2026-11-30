@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, type LucideIcon } from 'lucide-react';
+import { KeyRound, LayoutDashboard, MessageSquare, Settings, Smartphone, Webhook, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { runtimeConfig } from '../lib/config';
 import { useSession } from '../lib/session';
@@ -21,9 +21,15 @@ export function AppShell() {
 
   const items: NavItem[] = [
     { to: prefix, label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: `${prefix}/sessions`, label: 'Sessions', icon: Smartphone },
+    { to: `${prefix}/messages`, label: 'Messages', icon: MessageSquare },
+    { to: `${prefix}/api-keys`, label: 'API keys', icon: KeyRound },
+    { to: `${prefix}/webhooks`, label: 'Webhooks', icon: Webhook },
     { to: `${prefix}/settings`, label: 'Settings', icon: Settings },
   ];
-  const title = location.pathname.replace(/\/+$/, '').endsWith('/settings') ? 'Settings' : 'Overview';
+  const path = location.pathname.replace(/\/+$/, '');
+  const title =
+    items.find((item) => !item.end && (path === item.to || path.startsWith(`${item.to}/`)))?.label ?? 'Overview';
   useDocumentTitle(title);
 
   const username = session.data?.user.username ?? '';
@@ -113,14 +119,14 @@ export function AppShell() {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface md:hidden"
       >
-        <ul className="grid grid-cols-2">
+        <ul className="grid grid-cols-6">
           {items.map((item) => (
             <li key={item.to}>
               <NavLink
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-4 text-xs no-underline ${
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-4 px-0.5 text-center text-xs no-underline ${
                     isActive
                       ? 'border-brand font-semibold text-ink'
                       : 'border-transparent text-muted'
