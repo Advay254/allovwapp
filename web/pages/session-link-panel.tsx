@@ -7,7 +7,6 @@ import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { TextField } from '../components/field';
 import { QrCode } from '../components/qr-code';
-import { SelectField } from '../components/select-field';
 import { CardSkeleton } from '../components/skeleton';
 import { ApiError, api } from '../lib/api';
 import { formatCountdown } from '../lib/format';
@@ -38,7 +37,8 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
   const link = useQuery({
     queryKey: ['gw-link', session.id],
     queryFn: () => api.get<LinkStatus>(`/sessions/${session.id}/link`),
-    refetchInterval: (query) => (query.state.data?.active ? 2000 : false),
+    // 2 seconds while an attempt is running, 10 seconds otherwise. React Query pauses both while the tab is hidden.
+    refetchInterval: (query) => (query.state.data?.active ? 2000 : 10_000),
   });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['gw-link', session.id] });
@@ -70,8 +70,8 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
     (capabilities.data?.items ?? []).filter((item) => item.available).map((item) => item.id),
   );
   const methods = [
-    ...(available.has('session.link.pairing_code') ? [{ value: 'pairing_code', label: 'Pairing code (type 8 characters on the phone)' }] : []),
-    ...(available.has('session.link.qr') ? [{ value: 'qr', label: 'QR code (scan with the phone)' }] : []),
+    ...(available.has('session.link.pairing_code') ? [{ value: 'pairing_code', label: 'Pairing code' }] : []),
+    ...(available.has('session.link.qr') ? [{ value: 'qr', label: 'QR code' }] : []),
   ];
   const phoneInvalid = method === 'pairing_code' && !/^[1-9][0-9]{6,14}$/.test(phone);
 
@@ -140,12 +140,39 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
             <Banner tone="info" title="Linking is not available">This connection provider cannot link phones.</Banner>
           ) : (
             <>
-              <SelectField
-                label="How to link"
-                value={method}
-                options={methods}
-                onChange={(event) => setMethod(event.target.value as LinkMethod)}
-              />
+              <div>
+                <p id="link-method-label" className="text-sm font-medium text-ink">How to link</p>
+                <div
+                  role="tablist"
+                  aria-labelledby="link-method-label"
+                  className="mt-1 flex rounded-md border border-line-strong bg-canvas p-1"
+                  onKeyDown={(event) => {
+                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                    const index = methods.findIndex((item) => item.value === method);
+                    const next = methods[(index + (event.key === 'ArrowRight' ? 1 : methods.length - 1)) % methods.length];
+                    if (next) setMethod(next.value as LinkMethod);
+                  }}
+                >
+                  {methods.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      role="tab"
+                      id={`link-tab-${item.value}`}
+                      aria-selected={method === item.value}
+                      aria-controls="link-tab-panel"
+                      tabIndex={method === item.value ? 0 : -1}
+                      onClick={() => setMethod(item.value as LinkMethod)}
+                      className={`min-h-11 flex-1 rounded-sm px-3 text-sm ${
+                        method === item.value ? 'bg-surface font-semibold text-ink shadow-card' : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div id="link-tab-panel" role="tabpanel" aria-labelledby={`link-tab-${method}`} className="space-y-4">
               {method === 'pairing_code' ? (
                 <TextField
                   label="Phone number"
@@ -163,6 +190,10 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                   }}
                 />
               ) : null}
+              {method === 'qr' ? (
+                <p className="text-sm text-muted">A QR code will appear here. You scan it from WhatsApp on the phone.</p>
+              ) : null}
+              </div>
               <div aria-live="polite" className="space-y-2">
                 {start.error instanceof ApiError ? (
                   <Banner tone="danger" title={start.error.message}>
