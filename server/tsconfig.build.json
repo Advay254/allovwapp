@@ -16,7 +16,12 @@
     "auth/*.ts",
     "workspaces/*.ts",
     "audit/*.ts",
-    "system/*.ts"
+    "system/*.ts",
+    "provider/*.ts",
+    "sessions/*.ts",
+    "keys/*.ts",
+    "messages/*.ts",
+    "webhooks/*.ts"
   ],
   "exclude": ["dist", "node_modules", "test"]
 }
