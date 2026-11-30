@@ -1,92 +1,99 @@
-# Deploying AllovWapp on Render
+# Deploying AllovWapp
 
-This guide assumes you only have a phone. You use the GitHub app or website and the Render dashboard. You never run a command or SQL.
+AllovWapp is one Node.js process plus a PostgreSQL database. It runs anywhere that can run Node 22, reach Postgres and put HTTPS in front of the service. This guide describes the host independent steps first, then short notes for common setups.
 
-## Before you start
+## Requirements
 
-You need:
+- Node.js 22 (pinned in `.node-version` and `package.json`).
+- A PostgreSQL database. The app creates its own tables in a schema called `allov`, so a database that already holds other applications is fine.
+- A host that keeps the process running all the time. WhatsApp sessions are live connections. A host that puts the service to sleep when idle, or that runs it only per request, will disconnect the sessions. Use an always on plan.
+- HTTPS in front of the service, from the platform or a reverse proxy. Session cookies are marked Secure when the public address starts with `https://`.
 
-- This repository on your GitHub account.
-- A Postgres database. Copy its connection string.
-- Two secrets you make up yourself: `ENCRYPTION_KEY` (at least 32 characters, 64 random hex characters is best) and `ADMIN_PASSWORD` (at least 12 characters, 16 or more is better).
+## Install, build and start
 
-## Node version
+These two commands are all the service needs, on any host:
 
-The project needs Node.js 22. It is pinned in `.node-version` and in `package.json`. Render reads `.node-version`, so nothing else is needed. If a build ever shows a different Node version, add the environment variable `NODE_VERSION` with the value `22`.
+```
+npm install     # installs dependencies and builds the shared package, the server and the dashboard
+npm start       # starts the service from the repository root
+```
 
-## Option A: Blueprint (recommended)
+`npm install` runs the build as a post install step. The repository's `.npmrc` makes sure development dependencies are installed even when `NODE_ENV=production`, because the build needs them. If your host runs a separate build step, `npm install` or `npm run build` both work.
 
-1. In Render choose New, then Blueprint.
-2. Connect GitHub and pick the `allovwapp` repository. Branch: `main`.
-3. Render reads `render.yaml` and asks for three values: `DATABASE_URL`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Fill them in.
-4. Choose Apply. Render creates `ENCRYPTION_KEY` for you and sets everything else to its default.
-5. Wait for the deploy, then check the Logs tab (see "First start and confirmation").
+The service listens on `PORT` (default 3000) and answers `GET /health` with HTTP 200 as soon as it is up. Use that path for the platform health check.
 
-## Option B: manual web service
+## Configuration
 
-1. In Render choose New, then Web Service.
-2. Connect GitHub and pick the `allovwapp` repository. Branch: `main`. Runtime: Node.
-3. Leave Build Command at `npm install` and Start Command at `npm start`. The build runs inside `npm install`, so you type nothing.
-4. Set Health Check Path to `/health`.
-5. In the Environment tab add four values: `DATABASE_URL`, `ENCRYPTION_KEY` (64 random hex characters), `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
-6. Deploy.
+Four values are required. Everything else has a default. The full list is in `ENVIRONMENT.md` and `.env.example`.
 
-`BASE_URL` is not needed. Render provides the address and the app finds it. Set `BASE_URL` only if you use your own domain, and then start it with `https://`.
+| Name | Meaning |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string. |
+| `ENCRYPTION_KEY` | At least 32 characters, 64 random hex characters is best. Never change it after first use. |
+| `ADMIN_USERNAME` | Username of the first owner account. |
+| `ADMIN_PASSWORD` | At least 12 characters, 16 or more is better. |
 
-Never share these values and never put them in the repository.
+`BASE_URL` is optional. Set it to the public address (for example `https://gateway.example.com`) when you use your own domain. When it is missing, the service tries an address that Render, Railway or Fly expose in the environment, and otherwise falls back to `http://localhost:PORT` with a warning in the log.
 
-## Database setup
+Generate an encryption key with, for example, `openssl rand -hex 32`. Keep these values secret and out of the repository.
 
-- Use any managed Postgres. The app creates its own tables in a schema called `allov`, so it is safe to use a database that already holds other applications.
-- If you use a connection pooler such as Supabase, choose session mode on port 5432. Do not use transaction mode.
-- `DATABASE_SSL` controls encryption. Leave it unset for `require` (encrypted, certificate not checked), which works with most managed providers. Use `verify` together with `DATABASE_CA_CERT` when you want the certificate checked. Use `off` only on a private network.
+## Hosting notes
+
+### Render
+
+The repository contains a `render.yaml` Blueprint. In the Render dashboard choose New, then Blueprint, pick the repository and enter `DATABASE_URL`, `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Render generates `ENCRYPTION_KEY` and the rest use defaults. Alternatively create a Web Service by hand: leave the build command at `npm install` and the start command at `npm start`, set the health check path to `/health`, and add the four required values. Use an always on instance type.
+
+### Other platforms (Railway, Fly.io, Heroku style, container hosts)
+
+Use the same two commands (`npm install`, `npm start`), set the health check to `/health`, add the four required values and set `NODE_VERSION` or the platform's equivalent to 22 if it does not read `.node-version`. Only the Render Blueprint ships in the repository.
+
+### Your own server or VPS
+
+Install Node 22, clone the repository, run `npm install`, export the environment values and run `npm start` under a process manager (systemd, pm2 or similar) so it restarts on failure. Put a reverse proxy such as Nginx or Caddy in front for HTTPS and forward to `PORT`. Set `BASE_URL` to the public address.
+
+## Database notes
+
+- If you use a connection pooler, choose session mode (usually port 5432). Transaction mode is not supported.
+- `DATABASE_SSL` controls encryption. The default `require` encrypts without checking the certificate and works with most managed providers. Use `verify` with `DATABASE_CA_CERT` to check the certificate. Use `off` only on a private network.
 - Any `sslmode` or `ssl` text inside `DATABASE_URL` is ignored on purpose. Use `DATABASE_SSL` instead.
-- You do not run migrations. The app applies them when it starts.
+- Migrations run automatically at start under a database lock. You do not run them yourself.
 
 ## First start and confirmation
 
-Deploy, then open the Logs tab. A healthy start prints these lines in order:
+A healthy start logs these lines in order:
 
 ```
-AllovWapp 1.1.0 listening on port 10000
+AllovWapp 1.1.0 listening on port 3000
 Database connected
-Migrations applied: 1
+Migrations applied: 2
 Owner account ready
 ```
 
-On later starts the third line reads `Migrations up to date`. If the database is slow, the service still goes live first and connects in the background. Open `/health` to see the state: `database` is `connecting`, `ready` or `error` with a short reason.
+On later starts the third line reads `Migrations up to date`. If the database is slow, the service still goes live first and keeps connecting in the background. `GET /health` shows the state: `database` is `connecting`, `ready` or `error` with a short reason.
 
 ## First sign in
 
-Open `https://your-service.onrender.com/app/login` (or your `ADMIN_PATH` followed by `/login`). Sign in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Sessions last 6 hours.
-
-After 5 failed attempts sign in pauses, first for 1 minute, then 5, 15 and 60 minutes on repeated failures. The page shows a countdown.
+Open `<your public address>/app/login` (or your `ADMIN_PATH` followed by `/login`) and sign in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`. Sessions last 6 hours. After 5 failed attempts sign in pauses, first for 1 minute, then 5, 15 and 60 minutes on repeated failures.
 
 ## Recover access
 
-If you forget the password or want to sign everyone out:
+To reset the owner password or sign everyone out, change `ADMIN_PASSWORD` in the environment and restart the service. On start the app updates the stored password hash and signs out every session, and logs `Owner password updated from the environment and all sessions were signed out`. This works for the account named in `ADMIN_USERNAME`.
 
-1. In Render open Environment and change `ADMIN_PASSWORD`.
-2. Save. Render redeploys.
-3. On start the app updates the stored password hash and signs out every session. The logs show `Owner password updated from the environment and all sessions were signed out`.
-4. Sign in with the new password.
+## Roll back
 
-This only works for the account named in `ADMIN_USERNAME`.
+Redeploy the previous version with your platform's rollback or by checking out the earlier tag. Migrations only add tables and columns, so an older version keeps working with a newer schema. Do not change `ENCRYPTION_KEY` when rolling back.
 
-## Roll back a deploy
+## Running API and worker separately (optional)
 
-In Render open the service, go to Events or Deploys, find the last good deploy and choose Rollback. Database migrations in this version only add tables, so an older version keeps working with the newer schema.
-
-## Running two roles (optional)
-
-By default one process runs the API and the worker (`ALLOV_ROLE=all`). Later you can run two services from the same repository, one with `ALLOV_ROLE=api` and one with `ALLOV_ROLE=worker`. The worker only runs the hourly maintenance sweep.
+By default one process runs everything (`ALLOV_ROLE=all`). You can run two services from the same repository: one with `ALLOV_ROLE=api` for HTTP, and one with `ALLOV_ROLE=worker` for WhatsApp connections, message sending, webhook delivery and maintenance. Both need the same `DATABASE_URL` and `ENCRYPTION_KEY`. Leases in the database make sure only one worker runs each session.
 
 ## Troubleshooting
 
-| You see                                                        | Meaning                                                                      |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `AllovWapp cannot start. X is required`                        | Variable `X` is missing or empty. Add it and redeploy.                       |
-| `ENCRYPTION_KEY is too weak`                                   | Use at least 32 characters with some variety.                                |
-| `/health` shows `database: error` with `authentication failed` | The username or password in `DATABASE_URL` is wrong.                         |
-| `/health` shows `secure connection failed`                     | Try `DATABASE_SSL=require`, or check `DATABASE_CA_CERT` when using `verify`. |
-| Sign in page shows a banner about the database                 | The database is not ready yet. The service keeps retrying.                   |
+| You see | Meaning |
+|---|---|
+| `AllovWapp cannot start. X is required` | Variable `X` is missing or empty. Add it and restart. |
+| `ENCRYPTION_KEY is too weak` | Use at least 32 characters with some variety. |
+| `/health` shows `database: error` with `authentication failed` | The username or password in `DATABASE_URL` is wrong. |
+| `/health` shows `secure connection failed` | Try `DATABASE_SSL=require`, or check `DATABASE_CA_CERT` when using `verify`. |
+| Sign in page shows a banner about the database | The database is not ready yet. The service keeps retrying. |
+| Sessions disconnect when the service is idle | The host is putting the service to sleep. Use an always on plan. |

@@ -2,8 +2,6 @@
 
 All configuration is read in one place (`server/config/index.ts`) and checked when the service starts. A missing or invalid required value stops the start with one message that names the variable. Weak optional settings only print a warning. Secret values are never logged.
 
-The names match the ones used on the owner's other service, so hosting settings carry over.
-
 | Variable               | Required | Meaning                                                                                                                                                                                                                                                                             |
 | ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`         | yes      | Postgres connection string. Must start with `postgresql://` or `postgres://`.                                                                                                                                                                                                       |
@@ -14,8 +12,8 @@ The names match the ones used on the owner's other service, so hosting settings 
 | `ADMIN_USERNAME`       | yes      | Username of the first owner account. 3 to 64 letters, digits, dots, underscores, at signs or hyphens. Stored in lowercase.                                                                                                                                                          |
 | `ADMIN_PASSWORD`       | yes      | Owner password. At least 12 characters. A warning appears below 16. Changing it and redeploying resets the stored password and signs out all sessions.                                                                                                                              |
 | `ADMIN_PATH`           | no       | Private path prefix for the sign in page and dashboard. Lowercase letters, digits, hyphens, underscores, up to three segments. Default `/app`. It cannot start with `api`, `assets` or `health`.                                                                                    |
-| `BASE_URL`             | no       | Public address of the service. Used for canonical links, the sitemap and the cookie Secure decision. When missing, the address Render sets automatically (`RENDER_EXTERNAL_URL`) is used, and failing that `http://localhost:PORT` with a warning. Set it only for a custom domain. |
-| `PORT`                 | no       | Port to listen on. Default 3000. Render sets this itself.                                                                                                                                                                                                                           |
+| `BASE_URL`             | no       | Public address of the service. Used for canonical links, the sitemap and the cookie Secure decision. When missing, an address exposed by Render, Railway or Fly is used (`RENDER_EXTERNAL_URL`, `RAILWAY_PUBLIC_DOMAIN`, `FLY_APP_NAME`), and failing that `http://localhost:PORT` with a warning. Set it for a custom domain or any other host. |
+| `PORT`                 | no       | Port to listen on. Default 3000. Many platforms set this themselves.                                                                                                                                                                                                                           |
 | `ALLOV_ROLE`           | no       | `all` (default), `api` or `worker`.                                                                                                                                                                                                                                                 |
 | `AUDIT_RETENTION_DAYS` | no       | Days to keep audit entries. Default 90.                                                                                                                                                                                                                                             |
 | `LOG_LEVEL`            | no       | `warn` (default), `error`, `info`, `debug`. The start up lines in the deployment guide always print.                                                                                                                                                                                |
@@ -29,11 +27,11 @@ The names match the ones used on the owner's other service, so hosting settings 
 Minimal:
 
 ```
-DATABASE_URL=postgresql://postgres.abcd:secret@aws-0-eu.pooler.supabase.com:5432/postgres
+DATABASE_URL=postgresql://user:secret@db.example.com:5432/postgres
 ENCRYPTION_KEY=9f2c1d7a5b8e4c3f0a6d9b2e7c1f4a8d3b5e0c9a7f1d2b6e8c4a0f3d5b7e9c1a
 ADMIN_USERNAME=owner
 ADMIN_PASSWORD=a-long-password-you-will-remember
-# BASE_URL=https://allovwapp.onrender.com (optional on Render)
+# BASE_URL=https://gateway.example.com (optional)
 ```
 
 Private dashboard path and verified TLS:
