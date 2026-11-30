@@ -43,7 +43,7 @@ const HINTS: Record<string, string> = {
   ENCRYPTION_KEY: 'Use at least 32 characters, for example 64 random hex characters.',
   ADMIN_USERNAME: 'Use 3 to 64 letters, digits, dots, underscores, at signs or hyphens.',
   ADMIN_PASSWORD: 'Use at least 12 characters.',
-  BASE_URL: 'Use the public address of the service, for example https://allovwapp.onrender.com',
+  BASE_URL: 'Use the public address of the service, for example https://gateway.example.com',
   PORT: 'Use a whole number from 1 to 65535.',
   ALLOV_ROLE: 'Use all, api or worker.',
   AUDIT_RETENTION_DAYS: 'Use a whole number from 1 to 3650.',
@@ -121,6 +121,17 @@ function isWeakKey(key: string): boolean {
   return key.length < 32 || new Set(key).size < 8;
 }
 
+/** Public address that some hosting platforms put in the environment. Used only when BASE_URL is not set. */
+function detectHostUrl(get: (name: string) => string | undefined): string | undefined {
+  const full = get('RENDER_EXTERNAL_URL');
+  if (full) return full;
+  const railway = get('RAILWAY_PUBLIC_DOMAIN');
+  if (railway) return `https://${railway}`;
+  const fly = get('FLY_APP_NAME');
+  if (fly) return `https://${fly}.fly.dev`;
+  return undefined;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warnings: string[] } {
   const get = (name: string): string | undefined => {
     const value = env[name];
@@ -137,12 +148,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
     }
   }
 
-  // BASE_URL wins. Otherwise use the address Render sets by itself, then a local guess.
+  // BASE_URL always wins. Otherwise use an address the hosting platform exposes, then a local guess.
   const port = Number(get('PORT') ?? 3000);
   const explicitBaseUrl = get('BASE_URL');
-  const renderBaseUrl = get('RENDER_EXTERNAL_URL');
+  const hostBaseUrl = detectHostUrl(get);
   const baseUrlValue =
-    explicitBaseUrl ?? renderBaseUrl ?? `http://localhost:${Number.isFinite(port) ? port : 3000}`;
+    explicitBaseUrl ?? hostBaseUrl ?? `http://localhost:${Number.isFinite(port) ? port : 3000}`;
 
   const candidate = {
     DATABASE_URL: get('DATABASE_URL') as string,
@@ -222,9 +233,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
       'DATABASE_SSL is verify without DATABASE_CA_CERT. Only certificates trusted by the system will be accepted.',
     );
   }
-  if (!explicitBaseUrl && !renderBaseUrl) {
+  if (!explicitBaseUrl && !hostBaseUrl) {
     warnings.push(
-      `BASE_URL is not set and RENDER_EXTERNAL_URL is missing. Using ${config.baseUrl} as a guess for canonical links and the secure cookie decision.`,
+      `BASE_URL is not set and the hosting platform did not provide a public address. Using ${config.baseUrl} as a guess for canonical links and the secure cookie decision. Set BASE_URL to the public address.`,
     );
   } else if (!config.secureCookies) {
     warnings.push('BASE_URL does not use https. Session cookies are not marked Secure.');
