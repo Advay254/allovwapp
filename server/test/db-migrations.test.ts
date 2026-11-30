@@ -27,8 +27,8 @@ suite('migrations (real database)', () => {
       runMigrations(ctx.database.pool),
       runMigrations(second.pool),
     ]);
-    expect(a.applied + b.applied).toBe(1);
-    expect(a.total).toBe(1);
+    expect(a.applied + b.applied).toBe(2);
+    expect(a.total).toBe(2);
     const tables = await ctx.database.pool.query<{ table_name: string }>(
       `select table_name from information_schema.tables where table_schema = 'allov' order by 1`,
     );
@@ -49,7 +49,7 @@ suite('migrations (real database)', () => {
   it('changes nothing when run again', async () => {
     const again = await runMigrations(ctx.database.pool);
     expect(again.applied).toBe(0);
-    expect(again.total).toBe(1);
+    expect(again.total).toBe(2);
   });
 
   it('keeps every table inside the allov schema', async () => {
