@@ -60,6 +60,8 @@ export function registerPublicRoutes(
     app.get(`${config.adminPath}${sub}`, serveDashboard);
     app.get(`${config.adminPath}${sub}/`, serveDashboard);
   }
+  // A session's own page, for example /admin/sessions/<id>.
+  app.get(`${config.adminPath}/sessions/*`, serveDashboard);
 
   if (webDist) {
     for (const file of PUBLIC_FILES) {

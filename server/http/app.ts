@@ -7,8 +7,13 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { API_PREFIX, REQUEST_ID_HEADER } from '@allov/shared';
 import { registerAuditRoutes } from '../audit/audit-routes.js';
 import { registerAuthRoutes } from '../auth/auth-routes.js';
+import { registerApiKeyRoutes } from '../keys/apikey-routes.js';
+import { registerMessageRoutes } from '../messages/message-routes.js';
+import { registerSessionRoutes } from '../sessions/session-routes.js';
+import { registerWebhookRoutes } from '../webhooks/webhook-routes.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
+import { createCryptoBox } from '../lib/crypto-box.js';
 import { registerSystemRoutes } from '../system/system-routes.js';
 import { registerWorkspaceRoutes } from '../workspaces/workspace-routes.js';
 import { registerErrorHandling } from './error-handler.js';
@@ -17,6 +22,8 @@ import { applySecurityHeaders } from './security-headers.js';
 import { createSpa, findWebDist } from './spa.js';
 
 const BODY_LIMIT_BYTES = 1_048_576;
+/** The one route that takes a file as its body. Every other route keeps the 1 MB limit. */
+const UPLOAD_PATH = /^\/api\/v1\/sessions\/[0-9a-fA-F-]{36}\/messages\/upload(\?|$)/;
 
 export interface BuildAppOptions {
   /** Folder holding the built dashboard. Defaults to web/dist. Null means not built. */
@@ -43,6 +50,7 @@ export async function buildApp(
   });
 
   app.decorateRequest('auth', null);
+  app.decorateRequest('principal', null);
   await app.register(cookie);
 
   app.addHook('onRequest', async (request, reply) => {
@@ -59,7 +67,8 @@ export async function buildApp(
     }
     // Refuse an oversized body from its declared length, before anything else runs.
     const declared = Number(request.headers['content-length'] ?? 0);
-    if (Number.isFinite(declared) && declared > BODY_LIMIT_BYTES) {
+    const limit = UPLOAD_PATH.test(request.url) ? ctx.config.maxMediaBytes : BODY_LIMIT_BYTES;
+    if (Number.isFinite(declared) && declared > limit) {
       throw new AppError('payload_too_large');
     }
   });
@@ -103,6 +112,11 @@ export async function buildApp(
       registerWorkspaceRoutes(api, ctx);
       registerAuditRoutes(api, ctx);
       registerSystemRoutes(api, ctx);
+      const box = createCryptoBox(ctx.config.encryptionKey);
+      registerSessionRoutes(api, ctx, box);
+      registerMessageRoutes(api, ctx);
+      registerApiKeyRoutes(api, ctx);
+      registerWebhookRoutes(api, ctx, box);
     },
     { prefix: API_PREFIX },
   );

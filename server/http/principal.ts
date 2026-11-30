@@ -1,0 +1,144 @@
+import { and, eq, isNull, or, lt, sql } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
+import { API_KEY_PREFIX, WORKSPACE_HEADER, type ApiKeyScope, type WorkspaceRole } from '@allov/shared';
+import { apiKeys } from '../db/schema.js';
+import { AppError } from '../lib/app-error.js';
+import type { AppContext } from '../lib/context.js';
+import { safeEqual, sha256Hex } from '../lib/crypto.js';
+import { getMemberRole, listWorkspacesForUser } from '../workspaces/workspace-service.js';
+import { authenticate } from './auth-hook.js';
+
+/** Who is calling: a signed in person (cookie) or an API key. Both belong to one workspace. */
+export interface Principal {
+  kind: 'user' | 'key';
+  workspaceId: string;
+  userId: string | null;
+  /** Shown in audit entries. Never a secret. */
+  actor: string;
+  role: WorkspaceRole | null;
+  scopes: ReadonlySet<string> | null;
+  keyId: string | null;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    principal?: Principal | null;
+  }
+}
+
+const KEY_PATTERN = /^allov_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{43}$/;
+const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+const WRITE_ROLES: ReadonlySet<WorkspaceRole> = new Set(['owner', 'admin', 'developer']);
+
+export function keyPrefixOf(key: string): string {
+  return key.slice(0, API_KEY_PREFIX.length + 8);
+}
+
+/**
+ * Route hook for the gateway API. A Bearer API key wins when present. Otherwise the dashboard
+ * cookie and CSRF rules apply unchanged (the existing authenticate hook runs).
+ */
+export function authenticatePrincipal(ctx: AppContext) {
+  const cookieAuth = authenticate(ctx);
+  return async (request: FastifyRequest): Promise<void> => {
+    const header = request.headers.authorization;
+    if (typeof header === 'string' && /^Bearer\s/i.test(header)) {
+      request.principal = await principalFromKey(ctx, header.replace(/^Bearer\s+/i, '').trim());
+      return;
+    }
+    await cookieAuth(request);
+    const auth = request.auth;
+    if (!auth) throw new AppError('unauthenticated');
+    const db = ctx.database.db;
+    const asked = request.headers[WORKSPACE_HEADER.toLowerCase()];
+    let workspaceId: string | undefined;
+    if (typeof asked === 'string' && asked !== '') {
+      if (!UUID.test(asked)) throw new AppError('not_found');
+      workspaceId = asked;
+    } else {
+      workspaceId = (await listWorkspacesForUser(db, auth.userId))[0]?.id;
+    }
+    if (!workspaceId) throw new AppError('forbidden');
+    const role = await getMemberRole(db, auth.userId, workspaceId);
+    if (!role) throw new AppError('not_found');
+    request.principal = {
+      kind: 'user',
+      workspaceId,
+      userId: auth.userId,
+      actor: auth.username,
+      role,
+      scopes: null,
+      keyId: null,
+    };
+  };
+}
+
+async function principalFromKey(ctx: AppContext, key: string): Promise<Principal> {
+  if (!KEY_PATTERN.test(key)) throw new AppError('invalid_api_key');
+  const db = ctx.database.db;
+  const rows = await db
+    .select()
+    .from(apiKeys)
+    .where(and(eq(apiKeys.prefix, keyPrefixOf(key)), isNull(apiKeys.revokedAt)))
+    .limit(1);
+  const row = rows[0];
+  if (!row || !safeEqual(row.secretHash, sha256Hex(key))) throw new AppError('invalid_api_key');
+  // Written at most once a minute, so a busy key does not turn every call into a write.
+  await db
+    .update(apiKeys)
+    .set({ lastUsedAt: sql`now()` })
+    .where(
+      and(
+        eq(apiKeys.id, row.id),
+        or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, sql`now() - interval '60 seconds'`)),
+      ),
+    );
+  return {
+    kind: 'key',
+    workspaceId: row.workspaceId,
+    userId: null,
+    actor: `key:${row.name}`.slice(0, 80),
+    role: null,
+    scopes: new Set(row.scopes),
+    keyId: row.id,
+  };
+}
+
+export function requirePrincipal(request: FastifyRequest): Principal {
+  if (!request.principal) throw new AppError('unauthenticated');
+  return request.principal;
+}
+
+/** Roles that may change things. read_only reads only. */
+export function canWrite(principal: Principal): boolean {
+  return principal.kind === 'user' && principal.role !== null && WRITE_ROLES.has(principal.role);
+}
+
+/**
+ * Checks one permission. People need a changing role for writes. Keys need the scope.
+ * The scope sessions:write also allows reading sessions.
+ */
+export function authorize(principal: Principal, scope: ApiKeyScope, write: boolean): void {
+  if (principal.kind === 'user') {
+    if (write && !canWrite(principal)) throw new AppError('forbidden');
+    return;
+  }
+  const scopes = principal.scopes ?? new Set<string>();
+  const impliedRead = scope === 'sessions:read' && scopes.has('sessions:write');
+  if (!scopes.has(scope) && !impliedRead) {
+    throw new AppError('insufficient_scope', {
+      message: `This API key needs the "${scope}" scope for this action.`,
+    });
+  }
+}
+
+/** Only people and keys that may change sessions ever see a pairing code or QR. */
+export function mayViewChallenge(principal: Principal): boolean {
+  if (principal.kind === 'user') return canWrite(principal);
+  return principal.scopes?.has('sessions:write') === true;
+}
+
+/** Key management is for signed in people only, so a key can never create another key. */
+export function requireUserWriter(principal: Principal): void {
+  if (principal.kind !== 'user' || !canWrite(principal)) throw new AppError('forbidden');
+}
