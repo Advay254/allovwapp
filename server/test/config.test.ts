@@ -30,13 +30,18 @@ describe('configuration', () => {
     });
   }
 
-  it('uses BASE_URL when set, then RENDER_EXTERNAL_URL, then a warned local guess', () => {
+  it('uses BASE_URL when set, then a platform provided address, then a warned local guess', () => {
     const { BASE_URL: _unused, ...withoutBase } = VALID;
     void _unused;
     const render = loadConfig({ ...withoutBase, RENDER_EXTERNAL_URL: 'https://svc.onrender.com' });
     expect(render.config.baseUrl).toBe('https://svc.onrender.com');
     expect(render.config.secureCookies).toBe(true);
     expect(render.warnings).toHaveLength(0);
+
+    const railway = loadConfig({ ...withoutBase, RAILWAY_PUBLIC_DOMAIN: 'svc.up.railway.app' });
+    expect(railway.config.baseUrl).toBe('https://svc.up.railway.app');
+    const fly = loadConfig({ ...withoutBase, FLY_APP_NAME: 'allov' });
+    expect(fly.config.baseUrl).toBe('https://allov.fly.dev');
 
     const both = loadConfig({ ...VALID, RENDER_EXTERNAL_URL: 'https://svc.onrender.com' });
     expect(both.config.baseUrl).toBe('https://example.onrender.com');
