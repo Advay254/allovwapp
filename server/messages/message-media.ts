@@ -1,0 +1,78 @@
+import type { SendableType } from '@allov/shared';
+import { AppError } from '../lib/app-error.js';
+import { GuardError, guardedRequest } from '../lib/net-guard.js';
+
+/** Types that can be sent, by kind. Anything else is refused before it is queued. */
+const ALLOWED: Record<Exclude<SendableType, 'text'>, readonly string[]> = {
+  image: ['image/jpeg', 'image/png', 'image/webp'],
+  audio: ['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr'],
+  document: [
+    'application/pdf',
+    'text/plain',
+    'text/csv',
+    'application/zip',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-powerpoint',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  ],
+};
+
+/** "image/JPEG; charset=x" becomes "image/jpeg". */
+export function normalizeMimetype(raw: string | undefined | null): string {
+  return (raw ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+}
+
+export function assertAllowedMimetype(type: SendableType, mimetype: string): void {
+  if (type === 'text') return;
+  if (!ALLOWED[type].includes(mimetype)) {
+    throw new AppError('media_unsupported', {
+      message: `A ${type} cannot be sent as ${mimetype || 'an unknown type'}. Allowed: ${ALLOWED[type].join(', ')}.`,
+    });
+  }
+}
+
+export function safeFileName(raw: string | undefined, fallback: string): string {
+  const cleaned = (raw ?? '').replace(/[\\/\u0000-\u001f]/g, '').trim().slice(0, 200);
+  return cleaned || fallback;
+}
+
+export function fileNameFromUrl(url: string, fallback: string): string {
+  try {
+    const last = new URL(url).pathname.split('/').filter(Boolean).pop() ?? '';
+    return safeFileName(decodeURIComponent(last), fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+/** Downloads a file for sending. The address is checked, and size and time are limited. */
+export async function downloadMedia(
+  url: string,
+  maxBytes: number,
+): Promise<{ data: Buffer; mimetype: string }> {
+  try {
+    const response = await guardedRequest(url, {
+      method: 'GET',
+      headers: { 'User-Agent': 'AllovWapp', Accept: '*/*' },
+      timeoutMs: 30_000,
+      maxBytes,
+      requireHttps: false,
+      maxRedirects: 3,
+    });
+    if (response.status < 200 || response.status >= 300) {
+      throw new AppError('media_fetch_failed', { message: `The file address answered with status ${response.status}.` });
+    }
+    const type = response.headers['content-type'];
+    return { data: response.body, mimetype: normalizeMimetype(Array.isArray(type) ? type[0] : type) };
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    if (err instanceof GuardError) {
+      if (err.code === 'too_large') throw new AppError('media_too_large');
+      throw new AppError('media_fetch_failed', { message: err.message });
+    }
+    throw err;
+  }
+}
