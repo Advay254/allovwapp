@@ -25,6 +25,65 @@ export const ERROR_CODES = {
     status: 500,
     message: 'Something went wrong on the server. Try again, and report the request id if it continues.',
   },
+  insufficient_scope: {
+    status: 403,
+    message: 'This API key does not have the scope that this action needs.',
+  },
+  invalid_api_key: { status: 401, message: 'The API key is not valid, or it has been revoked.' },
+  session_limit_reached: {
+    status: 409,
+    message: 'The maximum number of sessions for this service has been reached.',
+  },
+  session_name_taken: { status: 409, message: 'A session with that name already exists.' },
+  session_already_linked: {
+    status: 409,
+    message: 'This session is already linked. Log it out first to link a different number.',
+  },
+  session_not_linked: { status: 409, message: 'This session is not linked yet. Link it first.' },
+  session_not_connected: {
+    status: 409,
+    message: 'This session is not connected to WhatsApp right now.',
+  },
+  link_in_progress: {
+    status: 409,
+    message: 'A link attempt is already running for this session. Cancel it or wait for it to end.',
+  },
+  link_not_active: { status: 409, message: 'There is no active link attempt for this session.' },
+  link_rate_limited: {
+    status: 429,
+    message: 'Too many link attempts. Wait before trying again.',
+  },
+  invalid_phone_number: {
+    status: 400,
+    message: 'Enter the phone number with digits only, including the country code, 7 to 15 digits.',
+  },
+  capability_unavailable: {
+    status: 501,
+    message: 'This connection provider does not support that action.',
+  },
+  send_limit_reached: {
+    status: 429,
+    message: 'The sending limit for this session has been reached. Try again later.',
+  },
+  cold_outreach_blocked: {
+    status: 409,
+    message: 'This message to a new contact was refused by the safety rules.',
+  },
+  duplicate_message: {
+    status: 429,
+    message: 'The same message was already sent to this recipient a moment ago.',
+  },
+  idempotency_conflict: {
+    status: 409,
+    message: 'That Idempotency-Key was already used for a different request.',
+  },
+  media_too_large: { status: 413, message: 'The file is larger than the allowed size.' },
+  media_unsupported: { status: 400, message: 'That file type cannot be sent.' },
+  media_fetch_failed: { status: 422, message: 'The file could not be downloaded from that address.' },
+  url_not_allowed: {
+    status: 400,
+    message: 'That address is not allowed. It must be a public http or https address.',
+  },
   database_unavailable: {
     status: 503,
     message: 'The database is not ready yet. Try again in a moment.',
