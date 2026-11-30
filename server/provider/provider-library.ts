@@ -1,0 +1,76 @@
+/**
+ * The one place that imports the WhatsApp library (@whiskeysockets/baileys, pinned to 6.7.22).
+ * It is loaded on first use, so a process that never connects a socket never loads it.
+ *
+ * The library is CommonJS. Under Node ESM its exports can appear on the namespace or under
+ * `default`, so both are merged and checked once, with a clear message if something is missing.
+ */
+
+export interface WaSocket {
+  ev: { on(event: string, handler: (arg: unknown) => void): void };
+  user?: { id?: string; name?: string };
+  authState: { creds: { registered?: boolean } };
+  requestPairingCode(phone: string): Promise<string>;
+  sendMessage(
+    jid: string,
+    content: Record<string, unknown>,
+  ): Promise<{ key?: { id?: string | null }; message?: unknown } | undefined>;
+  logout(): Promise<void>;
+  end(error: Error | undefined): void;
+  readMessages: unknown;
+  sendPresenceUpdate: unknown;
+}
+
+export interface WaKeyStore {
+  get(type: string, ids: string[]): Promise<Record<string, unknown>>;
+  set(data: Record<string, Record<string, unknown> | undefined>): Promise<void>;
+}
+
+export interface WaLibrary {
+  makeWASocket(config: Record<string, unknown>): WaSocket;
+  initAuthCreds(): Record<string, unknown>;
+  BufferJSON: {
+    replacer: (key: string, value: unknown) => unknown;
+    reviver: (key: string, value: unknown) => unknown;
+  };
+  proto: { Message: { AppStateSyncKeyData: { fromObject(value: unknown): unknown } } };
+  makeCacheableSignalKeyStore(store: WaKeyStore, logger: unknown): WaKeyStore;
+  Browsers: { macOS(name: string): [string, string, string] };
+}
+
+let loaded: Promise<WaLibrary> | null = null;
+
+export function loadLibrary(): Promise<WaLibrary> {
+  if (loaded) return loaded;
+  loaded = (async () => {
+    const namespace = (await import('@whiskeysockets/baileys')) as unknown as Record<string, unknown>;
+    const inner = namespace['default'];
+    const merged: Record<string, unknown> = {
+      ...(inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}),
+      ...namespace,
+    };
+    const makeWASocket =
+      typeof inner === 'function'
+        ? inner
+        : typeof (inner as { default?: unknown } | undefined)?.default === 'function'
+          ? (inner as { default: unknown }).default
+          : (merged['makeWASocket'] ?? merged['default']);
+    const needed = [
+      ['makeWASocket', makeWASocket],
+      ['initAuthCreds', merged['initAuthCreds']],
+      ['BufferJSON', merged['BufferJSON']],
+      ['proto', merged['proto']],
+      ['makeCacheableSignalKeyStore', merged['makeCacheableSignalKeyStore']],
+      ['Browsers', merged['Browsers']],
+    ] as const;
+    const missing = needed.filter(([, value]) => value === undefined).map(([name]) => name);
+    if (missing.length > 0) {
+      throw new Error(`The WhatsApp library did not expose: ${missing.join(', ')}.`);
+    }
+    return { ...merged, makeWASocket } as unknown as WaLibrary;
+  })();
+  loaded.catch(() => {
+    loaded = null;
+  });
+  return loaded;
+}
