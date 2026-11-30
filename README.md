@@ -1,6 +1,6 @@
 # AllovWapp
 
-One gateway. Every integration.
+One gateway. Every integration. 
 
 AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.1.0 adds the core gateway: it links WhatsApp numbers, keeps them connected, sends and receives messages, and tells your software about events through signed webhooks. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
 
