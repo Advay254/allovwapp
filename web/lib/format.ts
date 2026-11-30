@@ -50,6 +50,20 @@ const ACTION_LABELS: Record<string, string> = {
   'auth.password_updated_from_environment': 'Owner password updated from the environment',
   'workspace.created': 'Workspace created',
   'workspace.renamed': 'Workspace renamed',
+  'session.created': 'Session created',
+  'session.link_started': 'Linking started',
+  'session.link_cancelled': 'Linking cancelled',
+  'session.linked': 'Phone linked',
+  'session.connect_requested': 'Connect requested',
+  'session.disconnect_requested': 'Disconnect requested',
+  'session.logout_requested': 'Log out requested',
+  'session.deleted': 'Session deleted',
+  'api_key.created': 'API key created',
+  'api_key.revoked': 'API key revoked',
+  'webhook.created': 'Webhook added',
+  'webhook.updated': 'Webhook changed',
+  'webhook.deleted': 'Webhook removed',
+  'webhook.replayed': 'Webhook event replayed',
 };
 
 export function actionLabel(action: string): string {
@@ -83,3 +97,56 @@ export function describeDevice(userAgent: string | null): string {
   if (browser && os) return `${browser} on ${os}`;
   return browser ?? os ?? 'Unknown device';
 }
+
+export type PillTone = 'ok' | 'warn' | 'bad' | 'neutral';
+
+export const SESSION_STATUS_INFO: Record<string, { label: string; tone: PillTone; help: string }> = {
+  created: { label: 'Not linked', tone: 'neutral', help: 'Link a phone to start using this session.' },
+  connecting: { label: 'Connecting', tone: 'warn', help: 'Opening the connection to WhatsApp.' },
+  qr_required: { label: 'Waiting for scan', tone: 'warn', help: 'Scan the QR code with the phone.' },
+  connected: { label: 'Connected', tone: 'ok', help: 'The session is online and can send and receive.' },
+  reconnecting: { label: 'Reconnecting', tone: 'warn', help: 'The connection dropped. It will retry on its own.' },
+  disconnected: { label: 'Disconnected', tone: 'neutral', help: 'The session is stopped. Connect it to go online.' },
+  logged_out: { label: 'Logged out', tone: 'bad', help: 'The phone unlinked this device. Link it again to continue.' },
+  error: { label: 'Needs attention', tone: 'bad', help: 'WhatsApp refused the connection. Read the note below before you try again.' },
+};
+
+export function sessionStatusInfo(status: string) {
+  return SESSION_STATUS_INFO[status] ?? { label: status, tone: 'neutral' as PillTone, help: '' };
+}
+
+const CLOSE_CODES: Record<number, string> = {
+  401: 'WhatsApp logged this device out.',
+  403: 'WhatsApp refused the account.',
+  408: 'The connection timed out.',
+  411: 'The linked device data no longer matches.',
+  428: 'The connection was closed.',
+  440: 'Another session of the same account replaced this one.',
+  500: 'WhatsApp reported a bad session.',
+  515: 'WhatsApp asked for a restart.',
+};
+
+export function closeCodeLabel(code: number | null): string | null {
+  if (code === null) return null;
+  return CLOSE_CODES[code] ?? `Closed with code ${code}.`;
+}
+
+export function chatLabel(chatId: string): string {
+  if (chatId.endsWith('@s.whatsapp.net')) return chatId.replace('@s.whatsapp.net', '');
+  if (chatId.endsWith('@g.us')) return `Group ${chatId.replace('@g.us', '')}`;
+  return chatId;
+}
+
+export const SCOPE_LABELS: Record<string, string> = {
+  'sessions:read': 'Read sessions',
+  'sessions:write': 'Create and change sessions',
+  'messages:send': 'Send messages',
+  'messages:read': 'Read messages',
+  'webhooks:manage': 'Manage webhooks',
+};
+
+export const EVENT_LABELS: Record<string, string> = {
+  'message.received': 'Message received',
+  'message.status': 'Message status changed',
+  'session.status': 'Session status changed',
+};
