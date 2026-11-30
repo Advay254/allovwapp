@@ -9,6 +9,7 @@ Core gateway. The service now links WhatsApp numbers and sends and receives mess
 - New: reconnect rules. Backoff from 5 seconds to 5 minutes with jitter. Codes 401, 403 and 440 stop reconnecting. 515 restarts at once. Sessions start 20 to 60 seconds apart after a restart. Every status change is stored with its reason and shown as history, with a sentence when drops are evenly spaced.
 - New: messages. Text, image, document and audio, by URL or as an upload. Inbound messages are stored, view once messages keep metadata only. Delivery states are tracked. Idempotency-Key header.
 - New: sending safety rules ported from the older gateway: warm-up limits by number age, cold outreach limits, pacing, duplicate and bulk blocks.
+- Changed: deployment is described for any host. `render.yaml` stays as an optional Render Blueprint. `BASE_URL` falls back to an address exposed by Render, Railway or Fly, then to a local guess with a warning.
 - New: API keys with scopes. Only a hash is stored. Shown once.
 - New: signed webhooks (`X-Allov-Signature`), events stored first, up to 8 attempts with backoff, manual replay. Private network addresses are refused.
 - New: dashboard screens for Sessions, Messages, API keys and Webhooks.

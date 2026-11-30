@@ -1,12 +1,12 @@
-# AllovWapp on Render. Choose New, then Blueprint, pick this repository,
-# fill in the three values Render asks for, and deploy.
+# Optional Render Blueprint. Other hosts do not use this file.
+# In Render choose New, then Blueprint, pick this repository and enter the three values it asks for.
 services:
   - type: web
     name: allovwapp
     runtime: node
     plan: free
     branch: main
-    # Render's default commands. The build happens inside npm install.
+    # The build happens inside npm install.
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /health
