@@ -5,7 +5,7 @@
 The server has two logical roles with separate entry points.
 
 - `api` (`server/entry-api.ts`): the HTTP server. It serves the API under `/api/v1`, the built dashboard and the public page.
-- `worker` (`server/entry-worker.ts`): a small job runner with bounded concurrency. Its only job in this version is an hourly maintenance sweep.
+- `worker` (`server/entry-worker.ts`): a small job runner (hourly maintenance sweep and data retention), plus three loops that need to react faster: the session supervisor, the paced message sender and the webhook deliverer.
 
 `ALLOV_ROLE=all` (default) runs both in one process. `api` or `worker` run only one. A Postgres advisory lock makes sure only one instance sweeps at a time.
 
@@ -16,7 +16,7 @@ The server starts listening immediately and connects to the database in the back
 Nothing sits deeper than two levels below the repository root.
 
 ```
-server/   config  db  http  lib  auth  workspaces  audit  system  test
+server/   config  db  http  lib  auth  workspaces  audit  system  provider  sessions  messages  webhooks  keys  test
 web/      pages  components  lib  styles  public  test
 shared/   constants, error codes and TypeBox schemas used by both sides
 migrations/
@@ -24,14 +24,15 @@ migrations/
 
 ## Module rules
 
-- The feature folders `auth`, `workspaces`, `audit` and `system` talk to each other only through exported service functions. They never read each other's tables or files. For example, the maintenance sweep calls `pruneExpiredSessions` from auth and `pruneAuditLogs` from audit.
+- `provider` is the only folder that may import the WhatsApp library. Everything else uses its normalized types (`provider-types.ts`) and capability list (`provider-capabilities.ts`), so the library can be replaced.
+- The feature folders `auth`, `workspaces`, `audit`, `system`, `sessions`, `messages`, `webhooks` and `keys` talk to each other only through exported service functions. They never read each other's tables or files. For example, the maintenance sweep calls `pruneExpiredSessions` from auth and `pruneAuditLogs` from audit.
 - `http`, `db`, `lib` and `config` are shared infrastructure.
 - Every service function that touches workspace data takes a workspace id and enforces it in the query. A workspace id from the browser is never trusted without checking membership. A non member receives the same `not_found` as a missing workspace.
 - Create a folder only when it holds working code. When a feature grows, add files with a name prefix (`session-list.ts`) instead of a sub folder.
 
 ## Database
 
-Every table is in the Postgres schema `allov`: `users`, `workspaces`, `workspace_members`, `auth_sessions`, `login_attempts`, `audit_logs`, `system_meta`. Drizzle's bookkeeping table `__drizzle_migrations` is in the same schema.
+Every table is in the Postgres schema `allov`: `users`, `workspaces`, `workspace_members`, `auth_sessions`, `login_attempts`, `audit_logs`, `system_meta`, and from 1.1.0 `sessions`, `session_credentials`, `session_leases`, `session_challenges`, `session_events`, `api_keys`, `messages`, `webhook_endpoints`, `webhook_deliveries`. Every owned row carries `workspace_id`. Drizzle's bookkeeping table `__drizzle_migrations` is in the same schema.
 
 Migrations are SQL files in `migrations/` plus `migrations/meta/_journal.json`. They run at start on one dedicated connection that holds an advisory lock, so two instances starting together cannot collide. All pending migrations run in one transaction, so a failure leaves nothing half applied and stops the start with a message.
 
@@ -49,7 +50,11 @@ The initial migration was written by hand because the tooling could not be run w
 | Request id header | `X-Allov-Request-Id` |
 | Reserved secret token prefix | `allov_` |
 
-The prefix `allov_` is reserved for future secret tokens (for example API keys). Nothing uses it yet. Do not use it for anything that is not a secret token.
+The prefix `allov_` is reserved for secret tokens. Since 1.1.0 every API key starts with it. Do not use it for anything that is not a secret token.
+
+## Who calls the API
+
+`http/principal.ts` turns a request into one principal: a signed in person (cookie plus CSRF, unchanged) or an API key (`Authorization: Bearer allov_...`, no cookie, no CSRF). Both belong to one workspace. A key is limited by its scopes. A person is limited by role: `read_only` cannot change anything. Keys cannot manage keys.
 
 ## Authentication in short
 

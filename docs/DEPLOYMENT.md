@@ -48,7 +48,7 @@ Never share these values and never put them in the repository.
 Deploy, then open the Logs tab. A healthy start prints these lines in order:
 
 ```
-AllovWapp 1.0.1 listening on port 10000
+AllovWapp 1.1.0 listening on port 10000
 Database connected
 Migrations applied: 1
 Owner account ready
