@@ -95,7 +95,18 @@ describe('dashboard shell', () => {
     const labels = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent);
-    expect(labels).toEqual(['Overview', 'Sessions', 'Messages', 'API keys', 'Webhooks', 'Settings']);
+    expect(labels).toEqual([
+      'Overview',
+      'Sessions',
+      'Chats',
+      'Statuses',
+      'Messages',
+      'API keys',
+      'Webhooks',
+      'API reference',
+      'Settings',
+      'Activity',
+    ]);
 
     fireEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('heading', { name: 'Security' })).toBeTruthy();
