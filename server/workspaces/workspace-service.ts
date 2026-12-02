@@ -118,3 +118,8 @@ export async function renameWorkspace(
   const workspace = await getWorkspaceForMember(db, userId, workspaceId);
   return { workspace, previousName: current.name };
 }
+
+export async function listAllWorkspaceIds(db: Executor): Promise<string[]> {
+  const rows = await db.select({ id: workspaces.id }).from(workspaces);
+  return rows.map((row) => row.id);
+}
