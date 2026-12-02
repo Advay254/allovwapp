@@ -1,0 +1,95 @@
+/** The shapes the API returns. Only the fields clients use are listed. */
+
+export type MessageType =
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'document'
+  | 'audio'
+  | 'voice'
+  | 'location'
+  | 'contact';
+export type MessageStatus = 'queued' | 'sent' | 'delivered' | 'read' | 'failed';
+
+export interface Session {
+  id: string;
+  name: string;
+  status: string;
+  phoneNumber: string | null;
+  linked: boolean;
+  lastError: string | null;
+  retriesAnswered: number;
+  retriesUnanswered: number;
+}
+
+export interface Message {
+  id: string;
+  sessionId: string;
+  direction: 'inbound' | 'outbound';
+  chatId: string;
+  type: string;
+  text: string | null;
+  status: MessageStatus;
+  error: string | null;
+  providerMessageId: string | null;
+  quotedProviderId: string | null;
+  meta: Record<string, unknown> | null;
+  createdAt: string;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  readAt: string | null;
+  editedAt: string | null;
+  deletedAt: string | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  nextBefore: string | null;
+}
+
+export interface Chat {
+  sessionId: string;
+  chatId: string;
+  name: string | null;
+  isGroup: boolean;
+  lastText: string | null;
+  lastAt: string;
+  unread: number;
+  messageCount: number;
+}
+
+export interface StatusItem {
+  id: string;
+  sessionId: string;
+  senderJid: string;
+  senderName: string | null;
+  type: string;
+  text: string | null;
+  hasFile: boolean;
+  postedAt: string;
+  expiresAt: string;
+}
+
+export interface Webhook {
+  id: string;
+  url: string;
+  events: string[];
+  sessionId: string | null;
+  active: boolean;
+}
+
+export interface SendOptions {
+  /** Makes a retry safe. The same key with the same request returns the first message. */
+  idempotencyKey?: string;
+  /** The id of a stored message in the same chat, to quote it. */
+  replyTo?: string;
+  /** False skips the typing or recording indicator for this send. */
+  simulate?: boolean;
+}
+
+export type SendBody =
+  | { type?: 'text'; text: string }
+  | { type: 'image' | 'video' | 'audio' | 'voice'; url: string; caption?: string }
+  | { type: 'document'; url: string; fileName?: string; caption?: string }
+  | { type: 'location'; latitude: number; longitude: number; placeName?: string; address?: string }
+  | { type: 'contact'; contact: { name: string; phone: string } };
