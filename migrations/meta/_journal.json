@@ -15,6 +15,13 @@
       "when": 1764600000000,
       "tag": "0001_core_gateway",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1765200000000,
+      "tag": "0002_platform",
+      "breakpoints": true
     }
   ]
 }
