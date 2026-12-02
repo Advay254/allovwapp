@@ -8,6 +8,7 @@ import {
   IdParamsSchema,
 } from '@allov/shared';
 import { recordAudit } from '../audit/audit-service.js';
+import { requireConfirmation } from '../http/confirm-guard.js';
 import { authenticatePrincipal, requirePrincipal, requireUserWriter } from '../http/principal.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
@@ -71,6 +72,7 @@ export function registerApiKeyRoutes(app: FastifyInstance, ctx: AppContext): voi
     async (request) => {
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
+      requireConfirmation(request, principal, 'api_key.revoke', request.params.id);
       const db = ctx.database.db;
       const key = await revokeApiKey(db, principal.workspaceId, request.params.id);
       await recordAudit(

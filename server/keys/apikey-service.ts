@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { API_KEY_PREFIX, type ApiKeyDto, type ApiKeyScope } from '@allov/shared';
+import { forgetKeys } from './apikey-cache.js';
 import type { Executor } from '../db/connection.js';
 import { apiKeys } from '../db/schema.js';
 import { AppError } from '../lib/app-error.js';
@@ -71,6 +72,7 @@ export async function revokeApiKey(
     .where(and(eq(apiKeys.id, id), eq(apiKeys.workspaceId, workspaceId), isNull(apiKeys.revokedAt)))
     .returning();
   const row = rows[0];
+  forgetKeys();
   if (row) return toDto(row);
   const existing = await db
     .select()
