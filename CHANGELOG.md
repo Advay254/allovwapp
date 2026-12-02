@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.0
+
+Platform release. A live dashboard, automation, human like sending and tighter safety around destructive actions.
+
+- New: dashboard pages for Chats (list, search, unread badges, live thread, reply, react, edit, delete, typing indicator), Statuses, Activity and a rebuilt Overview (24 hour chart, delivery, session uptime, busiest chats, setup checklist). Pages load on demand: the first script is 92.3 kB gzipped, down from 110.2 kB.
+- New: live updates with Server Sent Events. If the stream drops, lists poll slowly until it returns.
+- New: sending. Video, voice notes, location, contact, reply (quote) and `simulate`. Typing or recording is shown before each send. Sends leave one at a time at an editable pace.
+- New: receiving. Reactions, edits, deletions, quoted references, location and contact cards, messages you write on your phone, statuses, typing indicators and contacts. Received files are streamed on request, never stored.
+- New: per session automation, all off by default: takeover, batching, auto view and react to statuses, commands in your own chat, always online, read receipts, declining calls.
+- New: S3 compatible storage for status files, a test button, files served through this service.
+- New: resend store in the database, so retry requests are answered after a restart. Answered and unanswered counts per session.
+- New: Settings for the sending pace, typing time, duplicate and bulk rules, request limits, storage and retention. Defaults are in `shared/settings.ts`.
+- New: rate limits per address, user, key and session with `RateLimit-*` headers.
+- New: password confirmation for destructive actions (`POST /auth/confirm`), API keys refused for them. Password change in Settings.
+- New: webhooks for one session, a test button, a payload viewer, and the payload can be cleared after delivery.
+- New: `/docs`, `/openapi.json`, `/llms.txt`.
+- New: hourly counters table, contacts CSV, retention by hours.
+- Changed: sending safety. The warm-up, daily, hourly, minute and cold outreach limits are gone. Duplicate and bulk rules remain and are editable. `send_limit_reached` and `cold_outreach_blocked` no longer exist, `duplicate_message` is now 409.
+- Changed: retention is in Settings (25 hours for temporary data, 48 hours for statuses). `AUDIT_RETENTION_DAYS`, `SESSION_EVENT_RETENTION_DAYS` and `MESSAGE_RETENTION_DAYS` are no longer read.
+- Changed: a password changed in the dashboard now survives a restart. `ADMIN_PASSWORD` is applied again only when its value changes.
+- Changed: `@fastify/rate-limit` was removed. `aws4fetch` and `@fastify/swagger` were added.
+- Changed: the supervisor and sender poll less when idle. The API key lookup is cached for 30 seconds and its last used time is written once a minute.
+- Changed: migration `0002_platform.sql` adds tables and columns and drops `messages.send_class`, `messages.fingerprint` and one unused index. Existing tests that counted two migrations and six navigation links now expect three migrations and nine links.
+- Verified here: type check, lint, the existing 50 server tests against a real Postgres 16, the 4 web tests, the production build, and a throwaway run (not shipped) of sending, pacing, duplicate and bulk refusal, inbound handling, reactions, edits, takeover, settings, step up confirmation and the docs endpoints.
+- Not verified: anything that needs a real WhatsApp account or an S3 bucket (sending video and voice, location and contact cards, status viewing and reacting, call rejecting, media download, the storage test button). No new test files were written, as requested.
+
 ## 1.1.0
 
 Core gateway. The service now links WhatsApp numbers and sends and receives messages.

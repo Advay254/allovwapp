@@ -1,6 +1,6 @@
 {
   "name": "allovwapp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "AllovWapp by Allovity. One gateway. Every integration.",
   "type": "module",
@@ -10,12 +10,13 @@
   "workspaces": [
     "server",
     "web",
-    "shared"
+    "shared",
+    "sdk"
   ],
   "scripts": {
-    "build": "npm run build -w @allov/shared && npm run build -w @allov/server && npm run build -w @allov/web",
+    "build": "npm run build -w @allov/shared && npm run build -w @allov/server && npm run build -w @allov/web && npm run build -w @allov/sdk",
     "start": "node server/dist/main.js",
-    "typecheck": "npm run build -w @allov/shared && npm run typecheck -w @allov/server && npm run typecheck -w @allov/web",
+    "typecheck": "npm run build -w @allov/shared && npm run typecheck -w @allov/server && npm run typecheck -w @allov/web && npm run typecheck -w @allov/sdk",
     "lint": "eslint .",
     "format": "prettier --check .",
     "format:write": "prettier --write .",

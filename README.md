@@ -1,8 +1,8 @@
 # AllovWapp
 
-One gateway. Every integration. 
+One gateway. Every integration.
 
-AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.1.0 adds the core gateway: it links WhatsApp numbers, keeps them connected, sends and receives messages, and tells your software about events through signed webhooks. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
+AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.2.0 turns the gateway into a platform: a live dashboard with chats, statuses and an overview, per session automation, human like sending, step up confirmation for destructive actions, editable limits and generated API documentation at `/docs`. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
 
 ## Deploy
 
@@ -17,21 +17,20 @@ Set at least `DATABASE_URL`, `ENCRYPTION_KEY`, `ADMIN_USERNAME` and `ADMIN_PASSW
 
 ## Environment variables
 
-| Variable               | Required | Meaning                                                                                    |
-| ---------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`         | yes      | Postgres connection string. Any `sslmode` in it is ignored.                                |
-| `DATABASE_SSL`         | no       | `require` (default), `verify` or `off`.                                                    |
-| `DATABASE_CA_CERT`     | no       | CA certificate for `DATABASE_SSL=verify`.                                                  |
-| `DATABASE_POOL_MAX`    | no       | Default 5.                                                                                 |
-| `ENCRYPTION_KEY`       | yes      | At least 32 characters. Never change it after first use.                                   |
-| `ADMIN_USERNAME`       | yes      | Username of the first owner account.                                                       |
-| `ADMIN_PASSWORD`       | yes      | Owner password, at least 12 characters. Changing it and redeploying resets access.         |
-| `ADMIN_PATH`           | no       | Private path prefix for sign in and dashboard. Default `/app`.                             |
-| `BASE_URL`             | no       | Public URL of the service. Set it when you use your own domain or the host does not expose one. |
-| `PORT`                 | no       | Default 3000.                                                                              |
-| `ALLOV_ROLE`           | no       | `all` (default), `api` or `worker`.                                                        |
-| `AUDIT_RETENTION_DAYS` | no       | Default 90.                                                                                |
-| `LOG_LEVEL`            | no       | `warn` (default), `error`, `info`, `debug`.                                                |
+| Variable            | Required | Meaning                                                                                         |
+| ------------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`      | yes      | Postgres connection string. Any `sslmode` in it is ignored.                                     |
+| `DATABASE_SSL`      | no       | `require` (default), `verify` or `off`.                                                         |
+| `DATABASE_CA_CERT`  | no       | CA certificate for `DATABASE_SSL=verify`.                                                       |
+| `DATABASE_POOL_MAX` | no       | Default 5.                                                                                      |
+| `ENCRYPTION_KEY`    | yes      | At least 32 characters. Never change it after first use.                                        |
+| `ADMIN_USERNAME`    | yes      | Username of the first owner account.                                                            |
+| `ADMIN_PASSWORD`    | yes      | Owner password, at least 12 characters. Changing it and redeploying resets access.              |
+| `ADMIN_PATH`        | no       | Private path prefix for sign in and dashboard. Default `/app`.                                  |
+| `BASE_URL`          | no       | Public URL of the service. Set it when you use your own domain or the host does not expose one. |
+| `PORT`              | no       | Default 3000.                                                                                   |
+| `ALLOV_ROLE`        | no       | `all` (default), `api` or `worker`.                                                             |
+| `LOG_LEVEL`         | no       | `warn` (default), `error`, `info`, `debug`.                                                     |
 
 Details and examples: `docs/ENVIRONMENT.md`.
 
@@ -39,7 +38,7 @@ Details and examples: `docs/ENVIRONMENT.md`.
 
 On a healthy start the logs contain these lines, in this order:
 
-1. `AllovWapp 1.1.0 listening on port <port>`
+1. `AllovWapp 1.2.0 listening on port <port>`
 2. `Database connected`
 3. `Migrations applied: <count>` (or `Migrations up to date` on later starts)
 4. `Owner account ready`
