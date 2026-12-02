@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { WebhookEventType } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
 import { webhookDeliveries, webhookEndpoints } from '../db/schema.js';
@@ -24,6 +24,12 @@ export async function enqueueWebhookEvent(
         eq(webhookEndpoints.workspaceId, workspaceId),
         eq(webhookEndpoints.active, true),
         sql`${type} = any(${webhookEndpoints.eventTypes})`,
+        typeof data['sessionId'] === 'string'
+          ? or(
+              isNull(webhookEndpoints.sessionId),
+              eq(webhookEndpoints.sessionId, data['sessionId']),
+            )
+          : isNull(webhookEndpoints.sessionId),
       ),
     );
   if (endpoints.length === 0) return 0;

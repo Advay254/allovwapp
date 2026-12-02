@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
   DeliveryListQuerySchema,
+  DeliveryDetailSchema,
   DeliveryListSchema,
   DeliverySchema,
   IdParamsSchema,
@@ -13,15 +14,24 @@ import {
   WebhookUpdateBodySchema,
 } from '@allov/shared';
 import { recordAudit } from '../audit/audit-service.js';
-import { authenticatePrincipal, authorize, requirePrincipal, type Principal } from '../http/principal.js';
+import { requireConfirmation } from '../http/confirm-guard.js';
+import {
+  authenticatePrincipal,
+  authorize,
+  requirePrincipal,
+  type Principal,
+} from '../http/principal.js';
 import type { AppContext } from '../lib/context.js';
 import type { CryptoBox } from '../lib/crypto-box.js';
+import { getSessionRow } from '../sessions/session-service.js';
 import {
   createEndpoint,
   deleteEndpoint,
+  getDelivery,
   hostOf,
   listDeliveries,
   listEndpoints,
+  queueTestDelivery,
   replayDelivery,
   updateEndpoint,
 } from './webhook-service.js';
@@ -55,6 +65,12 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
       request.log,
     );
 
+  // A session filter must point at a session of this workspace.
+  const checkedSession = async (workspaceId: string, id: string | null | undefined) => {
+    if (!id) return undefined;
+    return (await getSessionRow(dbOf(), workspaceId, id)).id;
+  };
+
   r.post(
     '/webhooks',
     {
@@ -69,6 +85,7 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
         userId: principal.userId,
         url: request.body.url,
         events: request.body.events,
+        sessionId: await checkedSession(principal.workspaceId, request.body.sessionId),
         requireHttps,
       });
       await audit(request, principal, 'webhook.created', created.endpoint.id, {
@@ -108,6 +125,31 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
     },
   );
 
+  r.get(
+    '/webhooks/deliveries/:id',
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: DeliveryDetailSchema } },
+    },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'webhooks:manage', false);
+      return getDelivery(dbOf(), principal.workspaceId, request.params.id);
+    },
+  );
+
+  r.post(
+    '/webhooks/:id/test',
+    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: DeliverySchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'webhooks:manage', true);
+      const delivery = await queueTestDelivery(dbOf(), principal.workspaceId, request.params.id);
+      await audit(request, principal, 'webhook.tested', delivery.endpointId, {});
+      return delivery;
+    },
+  );
+
   r.post(
     '/webhooks/deliveries/:id/replay',
     { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: DeliverySchema } } },
@@ -126,7 +168,11 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
     '/webhooks/:id',
     {
       onRequest: guard,
-      schema: { params: IdParamsSchema, body: WebhookUpdateBodySchema, response: { 200: WebhookEndpointSchema } },
+      schema: {
+        params: IdParamsSchema,
+        body: WebhookUpdateBodySchema,
+        response: { 200: WebhookEndpointSchema },
+      },
     },
     async (request) => {
       const principal = requirePrincipal(request);
@@ -139,6 +185,12 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
           ...(request.body.url !== undefined ? { url: request.body.url } : {}),
           ...(request.body.events ? { events: request.body.events } : {}),
           ...(request.body.active !== undefined ? { active: request.body.active } : {}),
+          ...(request.body.sessionId !== undefined
+            ? {
+                sessionId:
+                  (await checkedSession(principal.workspaceId, request.body.sessionId)) ?? null,
+              }
+            : {}),
         },
         requireHttps,
       );
@@ -155,7 +207,7 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
     { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: OkSchema } } },
     async (request) => {
       const principal = requirePrincipal(request);
-      authorize(principal, 'webhooks:manage', true);
+      requireConfirmation(request, principal, 'webhook.delete', request.params.id);
       const host = await deleteEndpoint(dbOf(), principal.workspaceId, request.params.id);
       await audit(request, principal, 'webhook.deleted', request.params.id, { host });
       return { ok: true };

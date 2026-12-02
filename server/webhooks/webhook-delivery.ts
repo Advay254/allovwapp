@@ -8,6 +8,8 @@ import {
   WEBHOOK_SIGNATURE_HEADER,
 } from '@allov/shared';
 import { webhookDeliveries, webhookEndpoints } from '../db/schema.js';
+import { getMetrics } from '../metrics/metrics-collector.js';
+import { getSettings } from '../settings/settings-store.js';
 import type { AppContext } from '../lib/context.js';
 import { aadWebhookSecret, type CryptoBox } from '../lib/crypto-box.js';
 import { describeError } from '../lib/log.js';
@@ -106,11 +108,20 @@ export class WebhookDeliverer {
     const found = await db
       .select()
       .from(webhookEndpoints)
-      .where(and(eq(webhookEndpoints.id, row.endpoint_id), eq(webhookEndpoints.workspaceId, row.workspace_id)))
+      .where(
+        and(
+          eq(webhookEndpoints.id, row.endpoint_id),
+          eq(webhookEndpoints.workspaceId, row.workspace_id),
+        ),
+      )
       .limit(1);
     const endpoint = found[0];
     if (!endpoint || !endpoint.active) {
-      await this.finish(row.id, { status: 'failed', attempts: row.attempts, error: 'The endpoint is turned off or was removed.' });
+      await this.finish(row, {
+        status: 'failed',
+        attempts: row.attempts,
+        error: 'The endpoint is turned off or was removed.',
+      });
       return;
     }
     const body = JSON.stringify(row.payload);
@@ -135,25 +146,31 @@ export class WebhookDeliverer {
         maxRedirects: 0,
       });
       if (response.status >= 200 && response.status < 300) {
-        await this.finish(row.id, { status: 'delivered', attempts, statusCode: response.status });
+        await this.finish(row, { status: 'delivered', attempts, statusCode: response.status });
         return;
       }
-      await this.retryOrGiveUp(row.id, attempts, response.status, `The receiver answered with status ${response.status}.`);
+      await this.retryOrGiveUp(
+        row,
+        attempts,
+        response.status,
+        `The receiver answered with status ${response.status}.`,
+      );
     } catch (err) {
-      const message = err instanceof GuardError ? err.message : 'The request could not be completed.';
-      await this.retryOrGiveUp(row.id, attempts, null, message);
+      const message =
+        err instanceof GuardError ? err.message : 'The request could not be completed.';
+      await this.retryOrGiveUp(row, attempts, null, message);
     }
   }
 
   private async retryOrGiveUp(
-    id: string,
+    row: Claimed,
     attempts: number,
     statusCode: number | null,
     error: string,
   ): Promise<void> {
     const delay = nextRetryDelaySeconds(attempts, WEBHOOK_MAX_ATTEMPTS);
     if (delay === null) {
-      await this.finish(id, { status: 'failed', attempts, statusCode, error });
+      await this.finish(row, { status: 'failed', attempts, statusCode, error });
       return;
     }
     await this.ctx.database.db
@@ -165,16 +182,32 @@ export class WebhookDeliverer {
         nextAttemptAt: new Date(Date.now() + delay * 1000),
         updatedAt: new Date(),
       })
-      .where(eq(webhookDeliveries.id, id));
+      .where(eq(webhookDeliveries.id, row.id));
   }
 
   private async finish(
-    id: string,
-    result: { status: 'delivered' | 'failed'; attempts: number; statusCode?: number | null; error?: string },
+    row: Claimed,
+    result: {
+      status: 'delivered' | 'failed';
+      attempts: number;
+      statusCode?: number | null;
+      error?: string;
+    },
   ): Promise<void> {
+    const settings = await getSettings(this.ctx).forWorkspace(row.workspace_id);
+    const data = (row.payload as { data?: { sessionId?: unknown } } | null)?.data;
+    const sessionId = typeof data?.sessionId === 'string' ? data.sessionId : null;
+    getMetrics(this.ctx).add(
+      row.workspace_id,
+      sessionId,
+      result.status === 'delivered' ? 'webhooksOk' : 'webhooksFailed',
+    );
     await this.ctx.database.db
       .update(webhookDeliveries)
       .set({
+        ...(result.status === 'delivered' && settings.retention.clearWebhookPayloadOnSuccess
+          ? { payload: null }
+          : {}),
         status: result.status,
         attempts: result.attempts,
         lastStatusCode: result.statusCode ?? null,
@@ -183,7 +216,6 @@ export class WebhookDeliverer {
         deliveredAt: result.status === 'delivered' ? new Date() : null,
         updatedAt: new Date(),
       })
-      .where(eq(webhookDeliveries.id, id));
+      .where(eq(webhookDeliveries.id, row.id));
   }
 }
-
