@@ -1,25 +1,47 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { lazy, useState, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/app-shell';
 import { runtimeConfig } from './lib/config';
 import { RequireSession } from './lib/session';
-import { ApiKeysPage } from './pages/api-keys';
-import { MessagesPage } from './pages/messages';
 import { NotFoundPage } from './pages/not-found';
-import { OverviewPage } from './pages/overview';
 import { PublicHomePage } from './pages/public-home';
-import { SessionDetailPage } from './pages/session-detail';
-import { SessionsPage } from './pages/sessions';
-import { SettingsPage } from './pages/settings';
 import { SignInPage } from './pages/sign-in';
-import { WebhooksPage } from './pages/webhooks';
+
+const ApiKeysPage = lazy(() =>
+  import('./pages/api-keys').then((m) => ({ default: m.ApiKeysPage })),
+);
+const AuditPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.AuditPage })));
+const ChatsPage = lazy(() => import('./pages/chats').then((m) => ({ default: m.ChatsPage })));
+const MessagesPage = lazy(() =>
+  import('./pages/messages').then((m) => ({ default: m.MessagesPage })),
+);
+const OverviewPage = lazy(() =>
+  import('./pages/overview').then((m) => ({ default: m.OverviewPage })),
+);
+const SessionDetailPage = lazy(() =>
+  import('./pages/session-detail').then((m) => ({ default: m.SessionDetailPage })),
+);
+const SessionsPage = lazy(() =>
+  import('./pages/sessions').then((m) => ({ default: m.SessionsPage })),
+);
+const SettingsPage = lazy(() =>
+  import('./pages/settings').then((m) => ({ default: m.SettingsPage })),
+);
+const StatusesPage = lazy(() =>
+  import('./pages/statuses').then((m) => ({ default: m.StatusesPage })),
+);
+const WebhooksPage = lazy(() =>
+  import('./pages/webhooks').then((m) => ({ default: m.WebhooksPage })),
+);
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [client] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 15_000 } },
+        defaultOptions: {
+          queries: { retry: false, refetchOnWindowFocus: false, staleTime: 15_000 },
+        },
       }),
   );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -39,6 +61,9 @@ export function AppRoutes({ prefix }: { prefix: string }) {
         }
       >
         <Route index element={<OverviewPage />} />
+        <Route path="chats" element={<ChatsPage />} />
+        <Route path="statuses" element={<StatusesPage />} />
+        <Route path="audit" element={<AuditPage />} />
         <Route path="sessions" element={<SessionsPage />} />
         <Route path="sessions/:id" element={<SessionDetailPage />} />
         <Route path="messages" element={<MessagesPage />} />
