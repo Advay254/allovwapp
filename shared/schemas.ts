@@ -7,10 +7,12 @@ import {
   MESSAGE_TYPES,
   SENDABLE_TYPES,
   SESSION_STATUSES,
+  MAX_TEXT_LENGTH,
   WEBHOOK_EVENT_TYPES,
 } from './constants.js';
 
-const UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+const UUID_PATTERN =
+  '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
 const Uuid = Type.String({ pattern: UUID_PATTERN });
 const NullableString = Type.Union([Type.String(), Type.Null()]);
 
@@ -163,6 +165,8 @@ export const GatewaySessionSchema = Type.Object({
   lastCloseCode: NullableInt,
   lastError: NullableString,
   reconnectStreak: Type.Integer(),
+  retriesAnswered: Type.Integer(),
+  retriesUnanswered: Type.Integer(),
   createdAt: Iso,
   updatedAt: Iso,
 });
@@ -251,14 +255,31 @@ export const ApiKeyCreatedSchema = Type.Object({
 
 // Messages -------------------------------------------------------------------------------------
 
+const ContactCardSchema = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: 100 }),
+    phone: Type.String({ minLength: 5, maxLength: 20 }),
+  },
+  { additionalProperties: false },
+);
+
 export const SendMessageBodySchema = Type.Object(
   {
     to: Type.String({ minLength: 5, maxLength: 64 }),
     type: Type.Optional(SendableTypeSchema),
-    text: Type.Optional(Type.String({ maxLength: 4096 })),
+    text: Type.Optional(Type.String({ maxLength: MAX_TEXT_LENGTH })),
     caption: Type.Optional(Type.String({ maxLength: 1024 })),
     url: Type.Optional(Type.String({ maxLength: 2048 })),
     fileName: Type.Optional(Type.String({ maxLength: 200 })),
+    latitude: Type.Optional(Type.Number({ minimum: -90, maximum: 90 })),
+    longitude: Type.Optional(Type.Number({ minimum: -180, maximum: 180 })),
+    placeName: Type.Optional(Type.String({ maxLength: 120 })),
+    address: Type.Optional(Type.String({ maxLength: 240 })),
+    contact: Type.Optional(ContactCardSchema),
+    /** The id of a stored message to reply to (quote). */
+    replyTo: Type.Optional(Uuid),
+    /** Set false to skip the typing or recording indicator for this request. */
+    simulate: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },
 );
@@ -269,6 +290,8 @@ export const UploadQuerySchema = Type.Object(
     type: SendableTypeSchema,
     caption: Type.Optional(Type.String({ maxLength: 1024 })),
     fileName: Type.Optional(Type.String({ maxLength: 200 })),
+    replyTo: Type.Optional(Uuid),
+    simulate: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },
 );
@@ -281,6 +304,13 @@ export const MessageSchema = Type.Object({
   type: MessageTypeSchema,
   text: NullableString,
   mediaRef: NullableString,
+  hasMedia: Type.Boolean(),
+  mediaMimetype: NullableString,
+  mediaFilename: NullableString,
+  quotedProviderId: NullableString,
+  emoji: NullableString,
+  sender: NullableString,
+  meta: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]),
   providerMessageId: NullableString,
   status: MessageStatusSchema,
   error: NullableString,
@@ -289,6 +319,8 @@ export const MessageSchema = Type.Object({
   sentAt: NullableIso,
   deliveredAt: NullableIso,
   readAt: NullableIso,
+  editedAt: NullableIso,
+  deletedAt: NullableIso,
 });
 
 export const MessageListQuerySchema = Type.Object(
@@ -313,7 +345,12 @@ export const MessageListSchema = Type.Object({
 export const WebhookCreateBodySchema = Type.Object(
   {
     url: Type.String({ minLength: 8, maxLength: 2048 }),
-    events: Type.Array(WebhookEventTypeSchema, { minItems: 1, maxItems: WEBHOOK_EVENT_TYPES.length }),
+    events: Type.Array(WebhookEventTypeSchema, {
+      minItems: 1,
+      maxItems: WEBHOOK_EVENT_TYPES.length,
+    }),
+    /** Only events of this session. Leave out for every session. */
+    sessionId: Type.Optional(Uuid),
   },
   { additionalProperties: false },
 );
@@ -325,6 +362,7 @@ export const WebhookUpdateBodySchema = Type.Object(
       Type.Array(WebhookEventTypeSchema, { minItems: 1, maxItems: WEBHOOK_EVENT_TYPES.length }),
     ),
     active: Type.Optional(Type.Boolean()),
+    sessionId: Type.Optional(Type.Union([Uuid, Type.Null()])),
   },
   { additionalProperties: false },
 );
@@ -333,6 +371,7 @@ export const WebhookEndpointSchema = Type.Object({
   id: Uuid,
   url: Type.String(),
   events: Type.Array(Type.String()),
+  sessionId: Type.Union([Uuid, Type.Null()]),
   active: Type.Boolean(),
   createdAt: Iso,
   updatedAt: Iso,
@@ -369,6 +408,10 @@ export const DeliverySchema = Type.Object({
   deliveredAt: NullableIso,
 });
 export const DeliveryListSchema = Type.Object({ items: Type.Array(DeliverySchema) });
+export const DeliveryDetailSchema = Type.Intersect([
+  DeliverySchema,
+  Type.Object({ payload: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]) }),
+]);
 
 export type GatewaySession = Static<typeof GatewaySessionSchema>;
 export type GatewaySessionList = Static<typeof GatewaySessionListSchema>;
@@ -385,3 +428,4 @@ export type WebhookEndpointList = Static<typeof WebhookEndpointListSchema>;
 export type WebhookEndpointCreated = Static<typeof WebhookEndpointCreatedSchema>;
 export type DeliveryDto = Static<typeof DeliverySchema>;
 export type DeliveryList = Static<typeof DeliveryListSchema>;
+export type DeliveryDetail = Static<typeof DeliveryDetailSchema>;

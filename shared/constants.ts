@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export const PRODUCT_NAME = 'AllovWapp';
 export const TAGLINE = 'One gateway. Every integration.';
@@ -24,9 +24,12 @@ export const DASHBOARD_PATHS = [
   '/login',
   '/settings',
   '/sessions',
+  '/chats',
+  '/statuses',
   '/messages',
   '/api-keys',
   '/webhooks',
+  '/audit',
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -55,13 +58,25 @@ export const SESSION_STATUSES = [
 export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 /** What the worker has been asked to do with a session. */
-export const DESIRED_STATES = ['running', 'stopped', 'logout_requested', 'delete_requested'] as const;
+export const DESIRED_STATES = [
+  'running',
+  'stopped',
+  'logout_requested',
+  'delete_requested',
+] as const;
 export type DesiredState = (typeof DESIRED_STATES)[number];
 
 export const LINK_METHODS = ['pairing_code', 'qr'] as const;
 export type LinkMethod = (typeof LINK_METHODS)[number];
 
-export const LINK_STATES = ['requested', 'ready', 'linked', 'failed', 'cancelled', 'expired'] as const;
+export const LINK_STATES = [
+  'requested',
+  'ready',
+  'linked',
+  'failed',
+  'cancelled',
+  'expired',
+] as const;
 export type LinkState = (typeof LINK_STATES)[number];
 
 export const API_KEY_SCOPES = [
@@ -73,7 +88,16 @@ export const API_KEY_SCOPES = [
 ] as const;
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
-export const WEBHOOK_EVENT_TYPES = ['message.received', 'message.status', 'session.status'] as const;
+export const WEBHOOK_EVENT_TYPES = [
+  'message.received',
+  'message.status',
+  'message.reaction',
+  'message.edited',
+  'message.deleted',
+  'status.received',
+  'session.status',
+  'session.automation',
+] as const;
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 
 export const CAPABILITY_IDS = [
@@ -83,8 +107,16 @@ export const CAPABILITY_IDS = [
   'session.logout',
   'message.send.text',
   'message.send.media',
+  'message.send.location',
+  'message.send.contact',
+  'message.react',
+  'message.edit',
+  'message.delete',
   'message.receive',
   'message.status',
+  'chat.read',
+  'chat.presence',
+  'status.read',
 ] as const;
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 
@@ -96,14 +128,26 @@ export const MESSAGE_TYPES = [
   'image',
   'document',
   'audio',
+  'voice',
   'video',
   'sticker',
+  'location',
+  'contact',
   'view_once',
   'other',
 ] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
 /** Types that can be sent through the API. */
-export const SENDABLE_TYPES = ['text', 'image', 'document', 'audio'] as const;
+export const SENDABLE_TYPES = [
+  'text',
+  'image',
+  'video',
+  'document',
+  'audio',
+  'voice',
+  'location',
+  'contact',
+] as const;
 export type SendableType = (typeof SENDABLE_TYPES)[number];
 
 /** Link attempt limits, shown to people when a refusal happens. */
@@ -115,3 +159,36 @@ export const LINK_LIMITS = {
 } as const;
 
 export const WEBHOOK_MAX_ATTEMPTS = 8;
+
+// ---------------------------------------------------------------------------------------------
+// Platform (v1.2.0)
+// ---------------------------------------------------------------------------------------------
+
+export const CONFIRM_HEADER = 'X-Allov-Confirm';
+export const RATE_LIMIT_CODE = 'rate_limited';
+
+/** Actions that need the signed in admin's password again. Each token is bound to one of these. */
+export const CONFIRM_ACTIONS = [
+  'session.delete',
+  'session.logout',
+  'session.disconnect',
+  'api_key.revoke',
+  'webhook.delete',
+  'data.purge',
+] as const;
+export type ConfirmAction = (typeof CONFIRM_ACTIONS)[number];
+
+export const PRESENCE_STATES = [
+  'composing',
+  'recording',
+  'paused',
+  'available',
+  'unavailable',
+] as const;
+export type PresenceState = (typeof PRESENCE_STATES)[number];
+
+/** Anything the dashboard can purge by hand. */
+export const PURGE_TARGETS = ['messages', 'statuses', 'webhook_events'] as const;
+export type PurgeTarget = (typeof PURGE_TARGETS)[number];
+
+export const MAX_TEXT_LENGTH = 4096;

@@ -23,7 +23,8 @@ export const ERROR_CODES = {
   rate_limited: { status: 429, message: 'Too many requests. Slow down and try again shortly.' },
   internal_error: {
     status: 500,
-    message: 'Something went wrong on the server. Try again, and report the request id if it continues.',
+    message:
+      'Something went wrong on the server. Try again, and report the request id if it continues.',
   },
   insufficient_scope: {
     status: 403,
@@ -61,17 +62,37 @@ export const ERROR_CODES = {
     status: 501,
     message: 'This connection provider does not support that action.',
   },
-  send_limit_reached: {
-    status: 429,
-    message: 'The sending limit for this session has been reached. Try again later.',
-  },
-  cold_outreach_blocked: {
-    status: 409,
-    message: 'This message to a new contact was refused by the safety rules.',
-  },
   duplicate_message: {
-    status: 429,
+    status: 409,
     message: 'The same message was already sent to this recipient a moment ago.',
+  },
+  bulk_message_blocked: {
+    status: 409,
+    message: 'The same message was sent to too many different people in a short time.',
+  },
+  confirmation_required: {
+    status: 403,
+    message: 'Confirm with your password first. Use the confirmation dialog in the dashboard.',
+  },
+  confirmation_invalid: {
+    status: 403,
+    message: 'The confirmation is missing, expired or for a different action. Confirm again.',
+  },
+  dashboard_only: {
+    status: 403,
+    message: 'This action is only available from the signed in dashboard, not with an API key.',
+  },
+  storage_not_configured: {
+    status: 409,
+    message: 'File storage is not set up. Add it in Settings, Storage.',
+  },
+  media_unavailable: {
+    status: 404,
+    message: 'The file for this message is no longer available.',
+  },
+  message_not_editable: {
+    status: 409,
+    message: 'Only your own text messages that were sent can be edited.',
   },
   idempotency_conflict: {
     status: 409,
@@ -79,7 +100,10 @@ export const ERROR_CODES = {
   },
   media_too_large: { status: 413, message: 'The file is larger than the allowed size.' },
   media_unsupported: { status: 400, message: 'That file type cannot be sent.' },
-  media_fetch_failed: { status: 422, message: 'The file could not be downloaded from that address.' },
+  media_fetch_failed: {
+    status: 422,
+    message: 'The file could not be downloaded from that address.',
+  },
   url_not_allowed: {
     status: 400,
     message: 'That address is not allowed. It must be a public http or https address.',

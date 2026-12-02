@@ -1,0 +1,176 @@
+import { Type, type Static, type TObject, type TProperties } from '@sinclair/typebox';
+
+/**
+ * Everything an operator may tune. One schema is the single source for the defaults, the
+ * validation on the server, the Settings page and the OpenAPI document.
+ */
+
+const int = (minimum: number, maximum: number, description: string) =>
+  Type.Integer({ minimum, maximum, description });
+
+export const SecuritySettingsSchema = Type.Object(
+  {
+    publicPerMinute: int(
+      5,
+      10_000,
+      'Requests per minute from one address to public pages and documentation.',
+    ),
+    signInPerMinute: int(3, 1000, 'Sign in requests per minute from one address.'),
+    userPerMinute: int(30, 100_000, 'Requests per minute for one signed in dashboard user.'),
+    apiKeyPerMinute: int(30, 100_000, 'Requests per minute for one API key.'),
+    sessionSendPerMinute: int(1, 10_000, 'Messages a single session may accept per minute.'),
+  },
+  { additionalProperties: false },
+);
+
+export const HumanLikeSettingsSchema = Type.Object(
+  {
+    enabled: Type.Boolean({ description: 'Show typing or recording before every send.' }),
+    minMs: int(300, 60_000, 'Shortest time the typing or recording indicator is shown.'),
+    maxMs: int(1000, 120_000, 'Longest time the typing or recording indicator is shown.'),
+    speed: Type.Number({
+      minimum: 0.25,
+      maximum: 4,
+      description: 'Typing speed. 1 is average, 2 is twice as fast.',
+    }),
+  },
+  { additionalProperties: false },
+);
+
+export const MessagingSettingsSchema = Type.Object(
+  {
+    duplicateWindowSeconds: int(
+      0,
+      86_400,
+      'Refuse the same content to the same person inside this window. 0 turns the rule off.',
+    ),
+    bulkEnabled: Type.Boolean({
+      description: 'Refuse identical content sent to many different people.',
+    }),
+    bulkWindowMinutes: int(1, 1440, 'How far back the bulk rule looks.'),
+    bulkMaxRecipients: int(
+      2,
+      1000,
+      'Different people the same content may reach inside the window.',
+    ),
+    humanLike: HumanLikeSettingsSchema,
+    paceMinMs: int(0, 600_000, 'Shortest wait between two sends from one session.'),
+    paceMaxMs: int(0, 600_000, 'Longest wait between two sends from one session.'),
+  },
+  { additionalProperties: false },
+);
+
+export const StorageSettingsSchema = Type.Object(
+  {
+    endpoint: Type.String({
+      maxLength: 300,
+      description: 'S3 compatible endpoint, for example https://s3.example.com.',
+    }),
+    bucket: Type.String({ maxLength: 120, description: 'Bucket that holds status files.' }),
+    region: Type.String({ maxLength: 60, description: 'Region name, often auto or us-east-1.' }),
+    accessKeyId: Type.String({ maxLength: 200, description: 'Access key id.' }),
+    publicBaseUrl: Type.String({
+      maxLength: 300,
+      description:
+        'Optional public address of the bucket. Leave empty to serve files through this service.',
+    }),
+  },
+  { additionalProperties: false },
+);
+
+export const RetentionSettingsSchema = Type.Object(
+  {
+    statusHours: int(1, 720, 'Hours a status and its stored file are kept.'),
+    temporaryHours: int(
+      1,
+      720,
+      'Hours messages, chats, webhook events and other temporary data are kept.',
+    ),
+    auditDays: int(1, 3650, 'Days audit entries are kept.'),
+    clearWebhookPayloadOnSuccess: Type.Boolean({
+      description: 'Remove the stored payload of a webhook delivery once it succeeded.',
+    }),
+  },
+  { additionalProperties: false },
+);
+
+export const SettingsSchema = Type.Object(
+  {
+    security: SecuritySettingsSchema,
+    messaging: MessagingSettingsSchema,
+    storage: StorageSettingsSchema,
+    retention: RetentionSettingsSchema,
+  },
+  { additionalProperties: false },
+);
+export type Settings = Static<typeof SettingsSchema>;
+
+function partial<T extends TProperties>(schema: TObject<T>) {
+  return Type.Partial(schema, { additionalProperties: false });
+}
+
+export const SettingsPatchSchema = Type.Object(
+  {
+    security: Type.Optional(partial(SecuritySettingsSchema)),
+    messaging: Type.Optional(
+      Type.Partial(
+        Type.Object({
+          ...MessagingSettingsSchema.properties,
+          humanLike: partial(HumanLikeSettingsSchema),
+        }),
+        { additionalProperties: false },
+      ),
+    ),
+    storage: Type.Optional(partial(StorageSettingsSchema)),
+    retention: Type.Optional(partial(RetentionSettingsSchema)),
+    /** Write only. An empty string removes the stored secret. */
+    storageSecretAccessKey: Type.Optional(Type.String({ maxLength: 300 })),
+  },
+  { additionalProperties: false },
+);
+export type SettingsPatch = Static<typeof SettingsPatchSchema>;
+
+export const SettingsViewSchema = Type.Object({
+  values: SettingsSchema,
+  defaults: SettingsSchema,
+  /** The secret itself is never returned, only whether one is stored. */
+  storageSecretSet: Type.Boolean(),
+  storageReady: Type.Boolean(),
+});
+export type SettingsView = Static<typeof SettingsViewSchema>;
+
+export const SETTINGS_DEFAULTS: Settings = {
+  security: {
+    publicPerMinute: 60,
+    signInPerMinute: 10,
+    userPerMinute: 600,
+    apiKeyPerMinute: 600,
+    sessionSendPerMinute: 30,
+  },
+  messaging: {
+    duplicateWindowSeconds: 60,
+    bulkEnabled: true,
+    bulkWindowMinutes: 60,
+    bulkMaxRecipients: 5,
+    humanLike: { enabled: true, minMs: 900, maxMs: 9000, speed: 1 },
+    paceMinMs: 2000,
+    paceMaxMs: 6000,
+  },
+  storage: { endpoint: '', bucket: '', region: 'auto', accessKeyId: '', publicBaseUrl: '' },
+  retention: {
+    statusHours: 48,
+    temporaryHours: 25,
+    auditDays: 90,
+    clearWebhookPayloadOnSuccess: true,
+  },
+};
+
+/** Cross field rules the schema cannot express. Returns a sentence, or null when fine. */
+export function settingsProblem(s: Settings): string | null {
+  if (s.messaging.paceMaxMs < s.messaging.paceMinMs)
+    return 'The longest send pace must not be shorter than the shortest.';
+  if (s.messaging.humanLike.maxMs < s.messaging.humanLike.minMs) {
+    return 'The longest typing time must not be shorter than the shortest.';
+  }
+  return null;
+}
