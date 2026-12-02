@@ -17,9 +17,17 @@ const DESCRIPTIONS: Record<CapabilityId, string> = {
   'session.disconnect': 'Stop the connection without unlinking the phone.',
   'session.logout': 'Unlink the phone and delete the stored credentials.',
   'message.send.text': 'Send text messages.',
-  'message.send.media': 'Send images, documents and audio.',
-  'message.receive': 'Receive incoming messages.',
+  'message.send.media': 'Send images, video, documents, audio and voice notes.',
+  'message.send.location': 'Send a location.',
+  'message.send.contact': 'Send a contact card.',
+  'message.react': 'React to a message.',
+  'message.edit': 'Edit a message you sent.',
+  'message.delete': 'Delete a message for everyone.',
+  'message.receive': 'Receive incoming messages, reactions, edits and deletions.',
   'message.status': 'Report sent, delivered and read states of sent messages.',
+  'chat.read': 'Mark a chat as read.',
+  'chat.presence': 'Show typing or recording, and see when a contact is typing.',
+  'status.read': 'Receive, download and view WhatsApp statuses.',
 };
 
 /** The Baileys provider supports every capability in the list. */

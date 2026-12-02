@@ -1,20 +1,24 @@
 import { pino } from 'pino';
 import { loadAuthState } from './provider-auth-state.js';
 import { TtlCache } from './provider-cache.js';
-import { loadLibrary, type WaSocket } from './provider-library.js';
-import { normalizeInbound, normalizeStatusUpdate } from './provider-normalize.js';
+import { loadLibrary, type WaLibrary, type WaSocket } from './provider-library.js';
+import { normalizeStatusUpdate, normalizeUpsert } from './provider-normalize.js';
 import { getWhatsAppWebVersion } from './provider-version.js';
 import type {
+  MediaInfo,
+  MessageRef,
   OpenOptions,
   ProviderConnection,
   ProviderEvent,
+  QuotedRef,
   SendInput,
   WhatsAppProvider,
 } from './provider-types.js';
 import type { Logger } from '../lib/log.js';
 
 const DEVICE_CACHE_TTL_MS = 5 * 60 * 1000;
-const SENT_MEMORY = 1000;
+const WATCHED_CHATS = 2000;
+const STATUS_JID = 'status@broadcast';
 
 interface ConnectionUpdate {
   connection?: 'open' | 'close' | 'connecting';
@@ -28,13 +32,9 @@ function phoneOf(id: string | undefined): string | null {
   return /^[0-9]{5,20}$/.test(digits) ? digits : null;
 }
 
-/** Read receipts and presence are never sent on their own. The socket's own calls refuse. */
-function lockAutomaticSignals(sock: WaSocket): void {
-  const refuse = async (): Promise<never> => {
-    throw new Error('Automatic read receipts and presence updates are disabled.');
-  };
-  sock.readMessages = refuse;
-  sock.sendPresenceUpdate = refuse;
+function vcardFor(name: string, phone: string): string {
+  const clean = name.replace(/[\r\n;]/g, ' ').trim();
+  return `BEGIN:VCARD\nVERSION:3.0\nFN:${clean}\nTEL;type=CELL;waid=${phone}:+${phone}\nEND:VCARD`;
 }
 
 function contentFor(input: SendInput): Record<string, unknown> {
@@ -43,6 +43,8 @@ function contentFor(input: SendInput): Record<string, unknown> {
       return { text: input.text };
     case 'image':
       return { image: input.data, caption: input.caption, mimetype: input.mimetype };
+    case 'video':
+      return { video: input.data, caption: input.caption, mimetype: input.mimetype };
     case 'document':
       return {
         document: input.data,
@@ -52,7 +54,64 @@ function contentFor(input: SendInput): Record<string, unknown> {
       };
     case 'audio':
       return { audio: input.data, mimetype: input.mimetype, ptt: false };
+    case 'voice':
+      return { audio: input.data, mimetype: input.mimetype, ptt: true };
+    case 'location':
+      return {
+        location: {
+          degreesLatitude: input.latitude,
+          degreesLongitude: input.longitude,
+          name: input.name,
+          address: input.address,
+        },
+      };
+    case 'contact':
+      return {
+        contacts: {
+          displayName: input.name,
+          contacts: [{ vcard: vcardFor(input.name, input.phone) }],
+        },
+      };
   }
+}
+
+/** A stand in for the quoted message. WhatsApp shows the quoted text from it. */
+function quotedFor(quoted: QuotedRef): Record<string, unknown> {
+  return {
+    key: {
+      remoteJid: quoted.chatId,
+      id: quoted.providerMessageId,
+      fromMe: quoted.fromMe,
+      ...(quoted.sender && !quoted.fromMe && quoted.chatId.endsWith('@g.us')
+        ? { participant: quoted.sender }
+        : {}),
+    },
+    message: { conversation: quoted.text ?? '' },
+  };
+}
+
+function keyOf(ref: MessageRef): Record<string, unknown> {
+  return {
+    remoteJid: ref.chatId,
+    id: ref.providerMessageId,
+    fromMe: ref.fromMe,
+    ...(ref.sender && !ref.fromMe && ref.chatId.endsWith('@g.us')
+      ? { participant: ref.sender }
+      : {}),
+  };
+}
+
+function plain(library: WaLibrary, value: unknown): Record<string, unknown> {
+  return JSON.parse(JSON.stringify(value, library.BufferJSON.replacer)) as Record<string, unknown>;
+}
+
+function revive(library: WaLibrary, value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value), library.BufferJSON.reviver);
+}
+
+/** Makes the stored descriptor of a file JSON safe, once, before it leaves this folder. */
+function packMedia(library: WaLibrary, media: MediaInfo | null): MediaInfo | null {
+  return media ? { ...media, descriptor: plain(library, media.descriptor) } : null;
 }
 
 export function createBaileysProvider(log: Logger): WhatsAppProvider {
@@ -63,10 +122,17 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
       const version = await getWhatsAppWebVersion(log);
       const auth = await loadAuthState(library, options.credentials, options.onCredentialError);
       const silent = pino({ level: 'silent' });
-      // Messages this socket sent, kept briefly so the library can answer a retry request.
-      const sent = new Map<string, unknown>();
+      const watched = new Set<string>();
 
-      const sock = library.makeWASocket({
+      const emit = (event: ProviderEvent): void => {
+        try {
+          options.onEvent(event);
+        } catch {
+          /* A failing listener must never break the socket. */
+        }
+      };
+
+      const sock: WaSocket = library.makeWASocket({
         version,
         logger: silent,
         printQRInTerminal: false,
@@ -87,17 +153,14 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         userDevicesCache: new TtlCache(DEVICE_CACHE_TTL_MS),
         transactionOpts: { maxCommitRetries: 3, delayBetweenTriesMs: 500 },
         auth: { creds: auth.creds, keys: library.makeCacheableSignalKeyStore(auth.keys, silent) },
-        getMessage: async (key: { id?: string | null }) => (key.id ? sent.get(key.id) : undefined),
+        // WhatsApp asks for a message again when a recipient could not read it. The stored copy
+        // answers it. A miss is counted, so the dashboard can show how many went unanswered.
+        getMessage: async (key: { id?: string | null }) => {
+          const stored = key.id ? await options.resend.load(key.id) : null;
+          emit({ kind: 'retry.request', answered: stored !== null });
+          return stored ? (revive(library, JSON.parse(stored)) as unknown) : undefined;
+        },
       });
-      lockAutomaticSignals(sock);
-
-      const emit = (event: ProviderEvent): void => {
-        try {
-          options.onEvent(event);
-        } catch {
-          /* A failing listener must never break the socket. */
-        }
-      };
 
       sock.ev.on('creds.update', () => {
         void auth.saveCreds();
@@ -118,10 +181,22 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
       });
       sock.ev.on('messages.upsert', (arg) => {
         const upsert = arg as { type?: string; messages?: unknown[] };
-        if (upsert.type !== 'notify') return;
+        if (upsert.type !== 'notify' && upsert.type !== 'append') return;
         for (const raw of upsert.messages ?? []) {
-          const message = normalizeInbound(raw);
-          if (message) emit({ kind: 'message.received', message });
+          const event = normalizeUpsert(raw);
+          if (!event) continue;
+          if (event.kind === 'message.received') {
+            // Messages found while catching up on history are not new. Only live ones count.
+            const message = { ...event.message, media: packMedia(library, event.message.media) };
+            emit({ kind: 'message.received', message });
+          } else if (event.kind === 'status.posted') {
+            emit({
+              kind: 'status.posted',
+              status: { ...event.status, media: packMedia(library, event.status.media) },
+            });
+          } else {
+            emit(event);
+          }
         }
       });
       sock.ev.on('messages.update', (arg) => {
@@ -130,6 +205,52 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
           if (update) emit({ kind: 'message.status', update });
         }
       });
+      sock.ev.on('presence.update', (arg) => {
+        const update = arg as {
+          id?: string;
+          presences?: Record<string, { lastKnownPresence?: string }>;
+        };
+        if (!update.id) return;
+        for (const [jid, presence] of Object.entries(update.presences ?? {})) {
+          emit({
+            kind: 'presence.update',
+            chatId: update.id,
+            sender: jid,
+            state: presence.lastKnownPresence ?? 'unavailable',
+          });
+        }
+      });
+      const onContacts = (arg: unknown): void => {
+        const list = (Array.isArray(arg) ? arg : []) as Array<{
+          id?: string;
+          name?: string;
+          notify?: string;
+        }>;
+        const contacts = list
+          .filter((c) => typeof c.id === 'string' && c.id.endsWith('@s.whatsapp.net'))
+          .map((c) => ({ jid: c.id as string, name: c.name ?? c.notify ?? null }));
+        if (contacts.length > 0) emit({ kind: 'contacts.update', contacts });
+      };
+      sock.ev.on('contacts.upsert', onContacts);
+      sock.ev.on('contacts.update', onContacts);
+      sock.ev.on('call', (arg) => {
+        for (const call of (Array.isArray(arg) ? arg : []) as Array<{
+          id?: string;
+          from?: string;
+          status?: string;
+        }>) {
+          if (call.status === 'offer' && call.id && call.from) {
+            emit({ kind: 'call.offer', callId: call.id, from: call.from });
+          }
+        }
+      });
+
+      const statusKey = (ref: { senderJid: string; providerMessageId: string }) => ({
+        remoteJid: STATUS_JID,
+        id: ref.providerMessageId,
+        participant: ref.senderJid,
+        fromMe: false,
+      });
 
       return {
         get registered() {
@@ -137,17 +258,54 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         },
         requestPairingCode: (phone) => sock.requestPairingCode(phone),
         async send(input) {
-          const result = await sock.sendMessage(input.to, contentFor(input));
+          const content = contentFor(input);
+          const result = input.quoted
+            ? await sock.sendMessage(input.to, content, { quoted: quotedFor(input.quoted) })
+            : await sock.sendMessage(input.to, content);
           const id = result?.key?.id;
           if (!id) throw new Error('WhatsApp did not return a message id.');
-          sent.set(id, result.message);
-          while (sent.size > SENT_MEMORY) {
-            const oldest = sent.keys().next().value;
-            if (oldest === undefined) break;
-            sent.delete(oldest);
-          }
-          return { providerMessageId: id };
+          const stored = result.message
+            ? JSON.stringify(result.message, library.BufferJSON.replacer)
+            : null;
+          return { providerMessageId: id, stored };
         },
+        async react(ref, emoji) {
+          await sock.sendMessage(ref.chatId, { react: { text: emoji, key: keyOf(ref) } });
+        },
+        async edit(ref, text) {
+          await sock.sendMessage(ref.chatId, { text, edit: keyOf(ref) });
+        },
+        async deleteForEveryone(ref) {
+          await sock.sendMessage(ref.chatId, { delete: keyOf(ref) });
+        },
+        async markRead(refs) {
+          if (refs.length > 0) await sock.readMessages(refs.map(keyOf));
+        },
+        async sendPresence(to, state) {
+          if (to) await sock.sendPresenceUpdate(state, to);
+          else await sock.sendPresenceUpdate(state);
+        },
+        async watchPresence(chatId) {
+          if (watched.has(chatId) || chatId.endsWith('@g.us')) return;
+          if (watched.size >= WATCHED_CHATS) watched.clear();
+          watched.add(chatId);
+          await sock.presenceSubscribe(chatId);
+        },
+        async downloadMedia(info) {
+          const type = info.kind === 'sticker' ? 'sticker' : info.kind;
+          return library.downloadContentFromMessage(revive(library, info.descriptor), type);
+        },
+        async viewStatus(ref) {
+          await sock.readMessages([statusKey(ref)]);
+        },
+        async reactToStatus(ref, emoji) {
+          await sock.sendMessage(
+            ref.senderJid,
+            { react: { text: emoji, key: statusKey(ref) } },
+            { statusJidList: [ref.senderJid] },
+          );
+        },
+        rejectCall: (callId, from) => sock.rejectCall(callId, from),
         close() {
           try {
             sock.end(undefined);

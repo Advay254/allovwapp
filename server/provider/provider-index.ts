@@ -7,9 +7,16 @@ export { hasCapability, listCapabilities } from './provider-capabilities.js';
 export type {
   CredentialStore,
   InboundMessage,
+  InboundStatus,
+  MediaInfo,
+  MessageRef,
+  PresenceKind,
   ProviderConnection,
   ProviderEvent,
+  QuotedRef,
+  ResendSource,
   SendInput,
+  SendResult,
   WhatsAppProvider,
 } from './provider-types.js';
 

@@ -14,11 +14,14 @@ export interface WaSocket {
   sendMessage(
     jid: string,
     content: Record<string, unknown>,
+    options?: Record<string, unknown>,
   ): Promise<{ key?: { id?: string | null }; message?: unknown } | undefined>;
   logout(): Promise<void>;
   end(error: Error | undefined): void;
-  readMessages: unknown;
-  sendPresenceUpdate: unknown;
+  readMessages(keys: unknown[]): Promise<void>;
+  sendPresenceUpdate(state: string, jid?: string): Promise<void>;
+  presenceSubscribe(jid: string): Promise<void>;
+  rejectCall(callId: string, from: string): Promise<void>;
 }
 
 export interface WaKeyStore {
@@ -35,6 +38,7 @@ export interface WaLibrary {
   };
   proto: { Message: { AppStateSyncKeyData: { fromObject(value: unknown): unknown } } };
   makeCacheableSignalKeyStore(store: WaKeyStore, logger: unknown): WaKeyStore;
+  downloadContentFromMessage(descriptor: unknown, type: string): Promise<AsyncIterable<Buffer>>;
   Browsers: { macOS(name: string): [string, string, string] };
 }
 
@@ -43,7 +47,10 @@ let loaded: Promise<WaLibrary> | null = null;
 export function loadLibrary(): Promise<WaLibrary> {
   if (loaded) return loaded;
   loaded = (async () => {
-    const namespace = (await import('@whiskeysockets/baileys')) as unknown as Record<string, unknown>;
+    const namespace = (await import('@whiskeysockets/baileys')) as unknown as Record<
+      string,
+      unknown
+    >;
     const inner = namespace['default'];
     const merged: Record<string, unknown> = {
       ...(inner && typeof inner === 'object' ? (inner as Record<string, unknown>) : {}),
@@ -62,6 +69,7 @@ export function loadLibrary(): Promise<WaLibrary> {
       ['proto', merged['proto']],
       ['makeCacheableSignalKeyStore', merged['makeCacheableSignalKeyStore']],
       ['Browsers', merged['Browsers']],
+      ['downloadContentFromMessage', merged['downloadContentFromMessage']],
     ] as const;
     const missing = needed.filter(([, value]) => value === undefined).map(([name]) => name);
     if (missing.length > 0) {
