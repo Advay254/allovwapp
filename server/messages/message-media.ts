@@ -1,11 +1,21 @@
 import type { SendableType } from '@allov/shared';
+
+export type MediaSendType = 'image' | 'video' | 'document' | 'audio' | 'voice';
+
+export function isMediaType(type: SendableType): type is MediaSendType {
+  return ['image', 'video', 'document', 'audio', 'voice'].includes(type);
+}
 import { AppError } from '../lib/app-error.js';
 import { GuardError, guardedRequest } from '../lib/net-guard.js';
 
 /** Types that can be sent, by kind. Anything else is refused before it is queued. */
-const ALLOWED: Record<Exclude<SendableType, 'text'>, readonly string[]> = {
+const AUDIO = ['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr'];
+
+const ALLOWED: Record<MediaSendType, readonly string[]> = {
   image: ['image/jpeg', 'image/png', 'image/webp'],
-  audio: ['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr'],
+  video: ['video/mp4', 'video/3gpp', 'video/quicktime'],
+  audio: AUDIO,
+  voice: AUDIO,
   document: [
     'application/pdf',
     'text/plain',
@@ -25,13 +35,17 @@ export function normalizeMimetype(raw: string | undefined | null): string {
   return (raw ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
 }
 
-export function assertAllowedMimetype(type: SendableType, mimetype: string): void {
-  if (type === 'text') return;
+export function assertAllowedMimetype(type: MediaSendType, mimetype: string): void {
   if (!ALLOWED[type].includes(mimetype)) {
     throw new AppError('media_unsupported', {
       message: `A ${type} cannot be sent as ${mimetype || 'an unknown type'}. Allowed: ${ALLOWED[type].join(', ')}.`,
     });
   }
+}
+
+/** Voice notes must be labelled as Opus in Ogg for WhatsApp to play them as a voice note. */
+export function providerMimetype(type: MediaSendType, mimetype: string): string {
+  return type === 'voice' && mimetype === 'audio/ogg' ? 'audio/ogg; codecs=opus' : mimetype;
 }
 
 export function safeFileName(raw: string | undefined, fallback: string): string {
@@ -66,10 +80,15 @@ export async function downloadMedia(
       maxRedirects: 3,
     });
     if (response.status < 200 || response.status >= 300) {
-      throw new AppError('media_fetch_failed', { message: `The file address answered with status ${response.status}.` });
+      throw new AppError('media_fetch_failed', {
+        message: `The file address answered with status ${response.status}.`,
+      });
     }
     const type = response.headers['content-type'];
-    return { data: response.body, mimetype: normalizeMimetype(Array.isArray(type) ? type[0] : type) };
+    return {
+      data: response.body,
+      mimetype: normalizeMimetype(Array.isArray(type) ? type[0] : type),
+    };
   } catch (err) {
     if (err instanceof AppError) throw err;
     if (err instanceof GuardError) {

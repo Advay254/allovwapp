@@ -1,210 +1,165 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { MessageStatus } from '@allov/shared';
-import { messages } from '../db/schema.js';
+import type { Settings } from '@allov/shared';
+import { messages, resendStore } from '../db/schema.js';
+import { touchChat } from '../chats/chat-store.js';
+import { publish } from '../events/event-bus.js';
 import type { AppContext } from '../lib/context.js';
 import { describeError } from '../lib/log.js';
 import { onWake } from '../lib/wake.js';
-import type {
-  InboundMessage,
-  ProviderConnection,
-  SendInput,
-} from '../provider/provider-index.js';
+import { getMetrics } from '../metrics/metrics-collector.js';
+import type { ProviderConnection, QuotedRef, SendInput } from '../provider/provider-index.js';
+import { getAutomation } from '../sessions/session-automation.js';
 import type { SessionRef, SupervisorHooks } from '../sessions/session-supervisor.js';
-import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
-import { assertAllowedMimetype, downloadMedia } from './message-media.js';
-import { QUEUE_ITEM_TTL_MS, randomGapMs, type SendClass } from './message-safety.js';
+import { getSettings } from '../settings/settings-store.js';
+import { InboundProcessor } from './message-inbound.js';
+import { recordingMs, typingMs } from './message-human.js';
+import {
+  downloadMedia,
+  isMediaType,
+  providerMimetype,
+  assertAllowedMimetype,
+} from './message-media.js';
+import type { MessageRow } from './message-store.js';
 
-const TICK_MS = 1000;
+const BUSY_MS = 1000;
+const QUIET_MS = 4000;
+const SAMPLE_MS = 60_000;
 const ERROR_MAX = 300;
-const EARLY_MAX = 1000;
-const EARLY_KEEP_MS = 2 * 60 * 1000;
-
-type Row = typeof messages.$inferSelect;
-type Reported = 'sent' | 'delivered' | 'read' | 'failed';
-
-/** Statuses a message may move forward from, for each new status. */
-const MAY_MOVE_FROM: Record<Reported, MessageStatus[]> = {
-  sent: ['queued'],
-  delivered: ['queued', 'sent'],
-  read: ['queued', 'sent', 'delivered'],
-  failed: ['queued', 'sent'],
-};
+/** A queued message that has not left after this long is failed, not sent late. */
+const QUEUE_ITEM_TTL_MS = 30 * 60 * 1000;
 
 class SendRefused extends Error {}
 
+const between = (min: number, max: number): number => min + Math.random() * Math.max(0, max - min);
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface ConnectionSource {
+  getConnection(sessionId: string): ProviderConnection | null;
+  connectedRefs(): SessionRef[];
+}
+
 /**
- * Inbound messages and the paced sender. Inbound messages and delivery states arrive from the
- * sessions worker through the hooks. Queued messages are sent one at a time per session, spaced
- * like a person would send them.
+ * The sending side. Queued messages leave one at a time per session, spaced by the pace in the
+ * settings, with typing or recording shown first. Everything that comes in is handled by the
+ * inbound processor. The loop sleeps longer when nothing is queued and wakes at once when the API
+ * queues a message in the same process.
  */
 export class MessageEngine {
+  readonly inbound: InboundProcessor;
   private timer: NodeJS.Timeout | null = null;
+  private sampler: NodeJS.Timeout | null = null;
   private unsubscribe: (() => void) | null = null;
   private running = false;
   private again = false;
   private stopping = false;
-  private connectionOf: (sessionId: string) => ProviderConnection | null = () => null;
+  private source: ConnectionSource = { getConnection: () => null, connectedRefs: () => [] };
   private readonly busy = new Set<string>();
-  private readonly pace = new Map<string, { lastAt: number; gaps: Map<string, number> }>();
-  private readonly early = new Map<string, { status: Reported; at: number }>();
+  private readonly lastEnd = new Map<string, number>();
+  private readonly gaps = new Map<string, number>();
 
-  constructor(private readonly ctx: AppContext) {}
+  constructor(private readonly ctx: AppContext) {
+    this.inbound = new InboundProcessor(ctx);
+  }
 
   readonly hooks: SupervisorHooks = {
-    onInbound: (session, message) => this.onInbound(session, message),
-    onStatus: (session, update) => this.onStatus(session, update),
+    onEvent: (session, event, conn) => this.inbound.handle(session, event, conn),
+    onConnection: () => {
+      this.wakeSoon();
+    },
+    resendFor: (session) => ({
+      load: async (providerMessageId) => {
+        const rows = await this.ctx.database.db
+          .select({ payload: resendStore.payload })
+          .from(resendStore)
+          .where(
+            and(
+              eq(resendStore.sessionId, session.id),
+              eq(resendStore.providerMessageId, providerMessageId),
+            ),
+          )
+          .limit(1);
+        return rows[0]?.payload ?? null;
+      },
+    }),
   };
 
-  setConnectionSource(source: (sessionId: string) => ProviderConnection | null): void {
-    this.connectionOf = source;
+  setConnectionSource(source: ConnectionSource): void {
+    this.source = source;
   }
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.run(), TICK_MS);
-    this.unsubscribe = onWake('messages', () => setImmediate(() => void this.run()));
+    this.unsubscribe = onWake('messages', () => this.wakeSoon());
+    this.sampler = setInterval(() => void this.sample(), SAMPLE_MS);
+    this.sampler.unref();
+    this.schedule(BUSY_MS);
   }
 
   async stop(): Promise<void> {
     this.stopping = true;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
+    if (this.sampler) clearInterval(this.sampler);
     this.timer = null;
     this.unsubscribe?.();
-    while (this.running) await new Promise((resolve) => setTimeout(resolve, 50));
+    this.inbound.batcher.flushAll();
+    while (this.running || this.busy.size > 0) await sleep(50);
+    await this.inbound.flushRetries();
+    await getMetrics(this.ctx).flush();
   }
 
-  // Inbound -------------------------------------------------------------------------------------
-
-  private async onInbound(session: SessionRef, message: InboundMessage): Promise<void> {
-    const db = this.ctx.database.db;
-    await db.transaction(async (tx) => {
-      const inserted = await tx
-        .insert(messages)
-        .values({
-          workspaceId: session.workspaceId,
-          sessionId: session.id,
-          direction: 'inbound',
-          chatId: message.chatId,
-          type: message.type,
-          // A view once message keeps metadata only. There is no text and never a file.
-          text: message.viewOnce ? null : (message.text?.slice(0, 20_000) ?? null),
-          providerMessageId: message.providerMessageId,
-          status: 'delivered',
-          createdAt: new Date(Math.min(message.timestamp.getTime(), Date.now())),
-        })
-        .onConflictDoNothing()
-        .returning();
-      const row = inserted[0];
-      if (!row) return;
-      await enqueueWebhookEvent(tx, session.workspaceId, 'message.received', {
-        sessionId: session.id,
-        messageId: row.id,
-        providerMessageId: message.providerMessageId,
-        chatId: message.chatId,
-        from: message.sender,
-        type: message.type,
-        text: row.text,
-        timestamp: message.timestamp.toISOString(),
-      });
-    });
+  private schedule(ms: number): void {
+    if (this.stopping) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.run(), ms);
+    this.timer.unref();
   }
 
-  // Delivery states -----------------------------------------------------------------------------
+  private wakeSoon(): void {
+    if (!this.stopping) setImmediate(() => void this.run());
+  }
 
-  private async onStatus(
-    session: SessionRef,
-    update: { providerMessageId: string; chatId: string; status: Reported },
-  ): Promise<void> {
-    const applied = await this.applyStatus(session.id, update.providerMessageId, update.status);
-    if (!applied) {
-      // The state can arrive before our own record of the send is saved. Keep it briefly.
-      this.rememberEarly(session.id, update.providerMessageId, update.status);
+  /** Once a minute: count connected time, and keep sessions that should look online online. */
+  private async sample(): Promise<void> {
+    if (!this.ctx.database.isReady()) return;
+    for (const ref of this.source.connectedRefs()) {
+      getMetrics(this.ctx).add(ref.workspaceId, ref.id, 'connectedSeconds', SAMPLE_MS / 1000);
+      try {
+        const automation = await getAutomation(this.ctx.database.db, ref.id);
+        if (automation.presence.alwaysOnline)
+          await this.source.getConnection(ref.id)?.sendPresence(null, 'available');
+      } catch {
+        /* The next sample tries again. */
+      }
     }
   }
-
-  private rememberEarly(sessionId: string, providerId: string, status: Reported): void {
-    const now = Date.now();
-    for (const [key, value] of this.early) if (now - value.at > EARLY_KEEP_MS) this.early.delete(key);
-    while (this.early.size >= EARLY_MAX) {
-      const oldest = this.early.keys().next().value;
-      if (oldest === undefined) break;
-      this.early.delete(oldest);
-    }
-    this.early.set(`${sessionId}|${providerId}`, { status, at: now });
-  }
-
-  /** Moves a sent message forward. Returns false when no such message is stored yet. */
-  private async applyStatus(sessionId: string, providerId: string, status: Reported): Promise<boolean> {
-    const db = this.ctx.database.db;
-    const found = await db
-      .select()
-      .from(messages)
-      .where(
-        and(
-          eq(messages.sessionId, sessionId),
-          eq(messages.direction, 'outbound'),
-          eq(messages.providerMessageId, providerId),
-        ),
-      )
-      .limit(1);
-    if (!found[0]) return false;
-    const now = new Date();
-    const changed = await db
-      .update(messages)
-      .set({
-        status,
-        updatedAt: now,
-        ...(status === 'sent' ? { sentAt: now } : {}),
-        ...(status === 'delivered' ? { deliveredAt: now } : {}),
-        ...(status === 'read' ? { readAt: now, deliveredAt: found[0].deliveredAt ?? now } : {}),
-        ...(status === 'failed' ? { error: 'WhatsApp reported that the message failed.' } : {}),
-      })
-      .where(and(eq(messages.id, found[0].id), inArray(messages.status, MAY_MOVE_FROM[status])))
-      .returning();
-    if (changed[0]) await this.emitStatus(changed[0]);
-    return true;
-  }
-
-  private async emitStatus(row: Row): Promise<void> {
-    try {
-      await enqueueWebhookEvent(this.ctx.database.db, row.workspaceId, 'message.status', {
-        sessionId: row.sessionId,
-        messageId: row.id,
-        providerMessageId: row.providerMessageId,
-        chatId: row.chatId,
-        status: row.status,
-        error: row.error,
-      });
-    } catch (err) {
-      this.ctx.logger.warn({ err: describeError(err) }, 'Could not queue the message.status event');
-    }
-  }
-
-  // Sending -------------------------------------------------------------------------------------
 
   private async run(): Promise<void> {
-    if (this.stopping || !this.ctx.database.isReady()) return;
+    if (this.stopping || !this.ctx.database.isReady()) {
+      this.schedule(QUIET_MS);
+      return;
+    }
     if (this.running) {
       this.again = true;
       return;
     }
     this.running = true;
+    let queued = 0;
     try {
       do {
         this.again = false;
         await this.failStale();
-        await this.pass();
+        queued = await this.pass();
       } while (this.again && !this.stopping);
     } catch (err) {
       this.ctx.logger.warn({ err: describeError(err) }, 'Message sender failed');
     } finally {
       this.running = false;
+      this.schedule(queued > 0 || this.busy.size > 0 ? BUSY_MS : QUIET_MS);
     }
   }
 
   private async failStale(): Promise<void> {
-    const db = this.ctx.database.db;
-    const failed = await db
+    const failed = await this.ctx.database.db
       .update(messages)
       .set({
         status: 'failed',
@@ -220,52 +175,84 @@ export class MessageEngine {
         ),
       )
       .returning();
-    for (const row of failed) await this.emitStatus(row);
+    for (const row of failed) await this.inbound.statuses.announce(row);
   }
 
-  private async pass(): Promise<void> {
-    const db = this.ctx.database.db;
-    const waiting = await db
+  /** Starts one send per waiting session. Returns how many sessions have queued messages. */
+  private async pass(): Promise<number> {
+    const waiting = await this.ctx.database.db
       .selectDistinct({ sessionId: messages.sessionId })
       .from(messages)
       .where(and(eq(messages.direction, 'outbound'), eq(messages.status, 'queued')))
       .limit(50);
-    await Promise.all(waiting.map(({ sessionId }) => this.serve(sessionId)));
+    for (const { sessionId } of waiting) void this.serve(sessionId);
+    return waiting.length;
   }
 
   private async serve(sessionId: string): Promise<void> {
-    if (this.busy.has(sessionId)) return;
-    const conn = this.connectionOf(sessionId);
+    if (this.busy.has(sessionId) || this.stopping) return;
+    const conn = this.source.getConnection(sessionId);
     if (!conn) return;
-    const db = this.ctx.database.db;
-    const next = await db
-      .select()
-      .from(messages)
-      .where(
-        and(eq(messages.sessionId, sessionId), eq(messages.direction, 'outbound'), eq(messages.status, 'queued')),
-      )
-      .orderBy(messages.createdAt)
-      .limit(1);
-    const row = next[0];
-    if (!row) return;
-    let pace = this.pace.get(sessionId);
-    if (!pace) {
-      pace = { lastAt: 0, gaps: new Map() };
-      this.pace.set(sessionId, pace);
-    }
-    let gap = pace.gaps.get(row.id);
-    if (gap === undefined) {
-      gap = randomGapMs((row.sendClass as SendClass | null) ?? 'reply');
-      pace.gaps.set(row.id, gap);
-    }
-    if (Date.now() - pace.lastAt < gap) return;
-
     this.busy.add(sessionId);
     try {
+      const db = this.ctx.database.db;
+      const next = await db
+        .select()
+        .from(messages)
+        .where(
+          and(
+            eq(messages.sessionId, sessionId),
+            eq(messages.direction, 'outbound'),
+            eq(messages.status, 'queued'),
+          ),
+        )
+        .orderBy(messages.createdAt)
+        .limit(1);
+      const row = next[0];
+      if (!row) return;
+      const rules = (await getSettings(this.ctx).forWorkspace(row.workspaceId)).messaging;
+      let gap = this.gaps.get(row.id);
+      if (gap === undefined) {
+        gap = between(rules.paceMinMs, Math.max(rules.paceMinMs, rules.paceMaxMs));
+        this.gaps.set(row.id, gap);
+      }
+      const wait = gap - (Date.now() - (this.lastEnd.get(sessionId) ?? 0));
+      if (wait > 0) await sleep(Math.min(wait, 10_000));
+      if (this.stopping) return;
+      await this.send(conn, row, rules);
+    } catch (err) {
+      this.ctx.logger.warn({ err: describeError(err), sessionId }, 'Send loop failed');
+    } finally {
+      this.busy.delete(sessionId);
+      this.wakeSoon();
+    }
+  }
+
+  private async send(
+    conn: ProviderConnection,
+    row: MessageRow,
+    rules: Settings['messaging'],
+  ): Promise<void> {
+    const db = this.ctx.database.db;
+    try {
       const input = await this.buildInput(row);
+      const show = rules.humanLike.enabled && row.simulate;
+      const lasts =
+        show && input.type === 'text'
+          ? typingMs(input.text, rules.humanLike)
+          : show && input.type === 'voice'
+            ? recordingMs(input.data, rules.humanLike)
+            : 0;
+      if (lasts > 0) {
+        await conn
+          .sendPresence(input.to, input.type === 'voice' ? 'recording' : 'composing')
+          .catch(() => undefined);
+        await sleep(lasts);
+      }
       const result = await conn.send(input);
-      pace.lastAt = Date.now();
-      pace.gaps.delete(row.id);
+      if (lasts > 0) await conn.sendPresence(input.to, 'paused').catch(() => undefined);
+      this.lastEnd.set(row.sessionId, Date.now());
+      this.gaps.delete(row.id);
       const now = new Date();
       const updated = await db
         .update(messages)
@@ -279,46 +266,146 @@ export class MessageEngine {
         })
         .where(and(eq(messages.id, row.id), eq(messages.status, 'queued')))
         .returning();
-      if (updated[0]) await this.emitStatus(updated[0]);
-      const early = this.early.get(`${sessionId}|${result.providerMessageId}`);
-      if (early) {
-        this.early.delete(`${sessionId}|${result.providerMessageId}`);
-        await this.applyStatus(sessionId, result.providerMessageId, early.status);
+      if (result.stored) {
+        await db
+          .insert(resendStore)
+          .values({
+            sessionId: row.sessionId,
+            providerMessageId: result.providerMessageId,
+            workspaceId: row.workspaceId,
+            payload: result.stored,
+          })
+          .onConflictDoNothing();
       }
+      getMetrics(this.ctx).add(row.workspaceId, row.sessionId, 'sent');
+      await touchChat(db, {
+        workspaceId: row.workspaceId,
+        sessionId: row.sessionId,
+        chatId: row.chatId,
+        text: row.text ?? `[${row.type}]`,
+        type: row.type,
+        direction: 'outbound',
+        at: now,
+        unread: false,
+      });
+      publish(this.ctx, {
+        workspaceId: row.workspaceId,
+        type: 'chat',
+        data: { sessionId: row.sessionId, chatId: row.chatId },
+      });
+      if (updated[0]) await this.inbound.statuses.announce(updated[0]);
+      const early = this.inbound.statuses.takeEarly(row.sessionId, result.providerMessageId);
+      if (early) await this.inbound.statuses.apply(row.sessionId, result.providerMessageId, early);
     } catch (err) {
-      pace.lastAt = Date.now();
-      pace.gaps.delete(row.id);
-      const text = err instanceof SendRefused || (err as { name?: string }).name === 'AppError'
-        ? (err as Error).message
-        : describeError(err).message;
+      this.lastEnd.set(row.sessionId, Date.now());
+      this.gaps.delete(row.id);
+      const text =
+        err instanceof SendRefused || (err as { name?: string }).name === 'AppError'
+          ? (err as Error).message
+          : describeError(err).message;
       const failed = await db
         .update(messages)
-        .set({ status: 'failed', error: text.slice(0, ERROR_MAX), mediaData: null, updatedAt: new Date() })
+        .set({
+          status: 'failed',
+          error: text.slice(0, ERROR_MAX),
+          mediaData: null,
+          updatedAt: new Date(),
+        })
         .where(and(eq(messages.id, row.id), eq(messages.status, 'queued')))
         .returning();
-      if (failed[0]) await this.emitStatus(failed[0]);
-    } finally {
-      this.busy.delete(sessionId);
+      if (failed[0]) await this.inbound.statuses.announce(failed[0]);
     }
   }
 
-  private async buildInput(row: Row): Promise<SendInput> {
+  private async quoted(row: MessageRow): Promise<QuotedRef | undefined> {
+    if (!row.quotedProviderId) return undefined;
+    const found = await this.ctx.database.db
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.sessionId, row.sessionId),
+          // Naming the direction lets the lookup use the provider id index.
+          inArray(messages.direction, ['inbound', 'outbound']),
+          eq(messages.providerMessageId, row.quotedProviderId),
+        ),
+      )
+      .limit(1);
+    const target = found[0];
+    if (!target) return undefined;
+    return {
+      providerMessageId: row.quotedProviderId,
+      chatId: row.chatId,
+      fromMe: target.direction === 'outbound',
+      sender: target.sender,
+      text: target.text,
+    };
+  }
+
+  private async buildInput(row: MessageRow): Promise<SendInput> {
     const to = row.chatId;
-    if (row.type === 'text') return { type: 'text', to, text: row.text ?? '' };
-    if (row.type !== 'image' && row.type !== 'document' && row.type !== 'audio') {
+    const quoted = await this.quoted(row);
+    const base = quoted ? { to, quoted } : { to };
+    if (row.type === 'text') return { ...base, type: 'text', text: row.text ?? '' };
+    if (row.type === 'location') {
+      const meta = row.meta ?? {};
+      return {
+        ...base,
+        type: 'location',
+        latitude: Number(meta['latitude']),
+        longitude: Number(meta['longitude']),
+        name: String(meta['name'] ?? ''),
+        address: String(meta['address'] ?? ''),
+      };
+    }
+    if (row.type === 'contact') {
+      const meta = row.meta ?? {};
+      return {
+        ...base,
+        type: 'contact',
+        name: String(meta['name'] ?? ''),
+        phone: String(meta['phone'] ?? ''),
+      };
+    }
+    if (
+      row.type !== 'image' &&
+      row.type !== 'video' &&
+      row.type !== 'document' &&
+      row.type !== 'audio' &&
+      row.type !== 'voice'
+    ) {
       throw new SendRefused('This message type cannot be sent.');
     }
     let data = row.mediaData;
     let mimetype = row.mediaMimetype ?? '';
     if (!data) {
-      if (!row.mediaRef) throw new SendRefused('The file for this message is missing.');
+      if (!row.mediaRef || !isMediaType(row.type))
+        throw new SendRefused('The file for this message is missing.');
       const downloaded = await downloadMedia(row.mediaRef, this.ctx.config.maxMediaBytes);
       data = downloaded.data;
       mimetype = downloaded.mimetype;
     }
+    if (!isMediaType(row.type)) throw new SendRefused('This message type cannot be sent.');
     assertAllowedMimetype(row.type, mimetype);
-    if (row.type === 'image') return { type: 'image', to, data, mimetype, caption: row.text ?? '' };
-    if (row.type === 'audio') return { type: 'audio', to, data, mimetype };
-    return { type: 'document', to, data, mimetype, fileName: row.mediaFilename ?? 'file', caption: row.text ?? '' };
+    const caption = row.text ?? '';
+    switch (row.type) {
+      case 'image':
+        return { ...base, type: 'image', data, mimetype, caption };
+      case 'video':
+        return { ...base, type: 'video', data, mimetype, caption };
+      case 'audio':
+        return { ...base, type: 'audio', data, mimetype };
+      case 'voice':
+        return { ...base, type: 'voice', data, mimetype: providerMimetype('voice', mimetype) };
+      default:
+        return {
+          ...base,
+          type: 'document',
+          data,
+          mimetype,
+          fileName: row.mediaFilename ?? 'file',
+          caption,
+        };
+    }
   }
 }

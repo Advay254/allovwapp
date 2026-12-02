@@ -14,13 +14,17 @@ import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { parseRecipient } from '../lib/phone.js';
 import { normalizeMimetype } from './message-media.js';
-import { getMessage, listMessages, parseIdempotencyKey, queueMessage } from './message-service.js';
+import { getMessage, listMessages } from './message-store.js';
+import { parseIdempotencyKey, queueMessage } from './message-service.js';
+import { getSettings } from '../settings/settings-store.js';
+import { enforce, limiter } from '../http/rate-limit.js';
 
-function recipientOrThrow(raw: string) {
+export function recipientOrThrow(raw: string) {
   const recipient = parseRecipient(raw);
   if (!recipient) {
     throw new AppError('invalid_phone_number', {
-      message: 'The recipient must be a phone number in digits with the country code, or a group address.',
+      message:
+        'The recipient must be a phone number in digits with the country code, or a group address.',
     });
   }
   return recipient;
@@ -46,6 +50,11 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
       const principal = requirePrincipal(request);
       authorize(principal, 'messages:send', true);
       const body = request.body;
+      const settings = await getSettings(ctx).forWorkspace(principal.workspaceId);
+      enforce(
+        reply,
+        limiter.hit(`send:${request.params.id}`, settings.security.sessionSendPerMinute),
+      );
       const result = await queueMessage(dbOf(), {
         workspaceId: principal.workspaceId,
         sessionId: request.params.id,
@@ -55,8 +64,16 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
         caption: body.caption,
         url: body.url,
         fileName: body.fileName,
+        latitude: body.latitude,
+        longitude: body.longitude,
+        placeName: body.placeName,
+        address: body.address,
+        contact: body.contact,
+        replyTo: body.replyTo,
+        simulate: body.simulate,
         idempotencyKey: parseIdempotencyKey(request.headers[IDEMPOTENCY_HEADER.toLowerCase()]),
         maxMediaBytes: ctx.config.maxMediaBytes,
+        rules: settings.messaging,
       });
       if (result.replay) {
         reply.header('Idempotent-Replay', 'true');
@@ -91,9 +108,16 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
         authorize(principal, 'messages:send', true);
         const data = request.body;
         if (!Buffer.isBuffer(data)) {
-          throw new AppError('validation_failed', { message: 'Send the file as the request body.' });
+          throw new AppError('validation_failed', {
+            message: 'Send the file as the request body.',
+          });
         }
         const query = request.query;
+        const settings = await getSettings(ctx).forWorkspace(principal.workspaceId);
+        enforce(
+          reply,
+          limiter.hit(`send:${request.params.id}`, settings.security.sessionSendPerMinute),
+        );
         const result = await queueMessage(dbOf(), {
           workspaceId: principal.workspaceId,
           sessionId: request.params.id,
@@ -101,6 +125,9 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
           type: query.type,
           caption: query.caption,
           fileName: query.fileName,
+          replyTo: query.replyTo,
+          simulate: query.simulate,
+          rules: settings.messaging,
           upload: { data, mimetype: normalizeMimetype(request.headers['content-type']) },
           idempotencyKey: parseIdempotencyKey(request.headers[IDEMPOTENCY_HEADER.toLowerCase()]),
           maxMediaBytes: ctx.config.maxMediaBytes,
