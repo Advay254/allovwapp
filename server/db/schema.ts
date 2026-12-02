@@ -149,6 +149,9 @@ export const sessions = allov.table(
     lastCloseCode: integer('last_close_code'),
     lastError: text('last_error'),
     reconnectStreak: integer('reconnect_streak').notNull().default(0),
+    automation: jsonb('automation').$type<Record<string, unknown>>().notNull().default({}),
+    retriesAnswered: integer('retries_answered').notNull().default(0),
+    retriesUnanswered: integer('retries_unanswered').notNull().default(0),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
@@ -268,18 +271,24 @@ export const messages = allov.table(
     providerMessageId: text('provider_message_id'),
     status: text('status').notNull(),
     error: text('error'),
-    sendClass: text('send_class'),
-    fingerprint: text('fingerprint'),
+    quotedProviderId: text('quoted_provider_id'),
+    emoji: text('emoji'),
+    sender: text('sender'),
+    meta: jsonb('meta').$type<Record<string, unknown>>(),
+    mediaInfo: jsonb('media_info').$type<Record<string, unknown>>(),
+    mediaSize: integer('media_size'),
+    simulate: boolean('simulate').notNull().default(true),
     idempotencyKey: text('idempotency_key'),
     idempotencyHash: text('idempotency_hash'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     sentAt: timestamptz('sent_at'),
     deliveredAt: timestamptz('delivered_at'),
     readAt: timestamptz('read_at'),
+    editedAt: timestamptz('edited_at'),
+    deletedAt: timestamptz('deleted_at'),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    index('messages_session_created_idx').on(t.sessionId, t.createdAt.desc()),
     index('messages_workspace_created_idx').on(t.workspaceId, t.createdAt.desc()),
     index('messages_session_chat_idx').on(t.sessionId, t.chatId, t.createdAt.desc()),
     index('messages_queued_idx')
@@ -303,6 +312,7 @@ export const webhookEndpoints = allov.table(
     url: text('url').notNull(),
     secret: text('secret').notNull(),
     eventTypes: text('event_types').array().notNull(),
+    sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
     active: boolean('active').notNull().default(true),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
@@ -321,7 +331,7 @@ export const webhookDeliveries = allov.table(
       .references(() => webhookEndpoints.id, { onDelete: 'cascade' }),
     eventId: uuid('event_id').notNull(),
     eventType: text('event_type').notNull(),
-    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>(),
     status: text('status').notNull().default('pending'),
     attempts: integer('attempts').notNull().default(0),
     nextAttemptAt: timestamptz('next_attempt_at'),
@@ -332,8 +342,129 @@ export const webhookDeliveries = allov.table(
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    index('webhook_deliveries_due_idx').on(t.nextAttemptAt).where(sql`${t.status} = 'pending'`),
+    index('webhook_deliveries_due_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'pending'`),
     index('webhook_deliveries_workspace_idx').on(t.workspaceId, t.createdAt.desc()),
     index('webhook_deliveries_endpoint_idx').on(t.endpointId, t.createdAt.desc()),
+  ],
+);
+
+// ---------------------------------------------------------------------------------------------
+// Platform (v1.2.0). Migration 0002_platform.sql creates these tables.
+// ---------------------------------------------------------------------------------------------
+
+export const workspaceSettings = allov.table('workspace_settings', {
+  workspaceId: uuid('workspace_id')
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+  secrets: jsonb('secrets').$type<Record<string, string>>().notNull().default({}),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+});
+
+export const metricsHourly = allov.table(
+  'metrics_hourly',
+  {
+    workspaceId: ownerColumn(),
+    sessionId: uuid('session_id').notNull(),
+    hour: timestamptz('hour').notNull(),
+    sent: integer('sent').notNull().default(0),
+    received: integer('received').notNull().default(0),
+    delivered: integer('delivered').notNull().default(0),
+    read: integer('read').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    webhooksOk: integer('webhooks_ok').notNull().default(0),
+    webhooksFailed: integer('webhooks_failed').notNull().default(0),
+    connectedSeconds: integer('connected_seconds').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.sessionId, t.hour] }),
+    index('metrics_hourly_workspace_hour_idx').on(t.workspaceId, t.hour),
+  ],
+);
+
+export const chats = allov.table(
+  'chats',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    chatId: text('chat_id').notNull(),
+    workspaceId: ownerColumn(),
+    name: text('name'),
+    isGroup: boolean('is_group').notNull().default(false),
+    lastText: text('last_text'),
+    lastType: text('last_type'),
+    lastDirection: text('last_direction'),
+    lastAt: timestamptz('last_at').notNull(),
+    unread: integer('unread').notNull().default(0),
+    messageCount: integer('message_count').notNull().default(0),
+    pausedUntil: timestamptz('paused_until'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.chatId] }),
+    index('chats_session_last_idx').on(t.sessionId, t.lastAt.desc()),
+    index('chats_last_idx').on(t.lastAt),
+  ],
+);
+
+export const sessionContacts = allov.table(
+  'session_contacts',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    jid: text('jid').notNull(),
+    workspaceId: ownerColumn(),
+    name: text('name'),
+    seenAt: timestamptz('seen_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.jid] }),
+    index('session_contacts_seen_idx').on(t.seenAt),
+  ],
+);
+
+export const resendStore = allov.table(
+  'resend_store',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    providerMessageId: text('provider_message_id').notNull(),
+    workspaceId: ownerColumn(),
+    payload: text('payload').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.providerMessageId] }),
+    index('resend_store_created_idx').on(t.createdAt),
+  ],
+);
+
+export const statuses = allov.table(
+  'statuses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: ownerColumn(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    providerMessageId: text('provider_message_id').notNull(),
+    senderJid: text('sender_jid').notNull(),
+    senderName: text('sender_name'),
+    type: text('type').notNull(),
+    text: text('text'),
+    mimetype: text('mimetype'),
+    storageKey: text('storage_key'),
+    size: integer('size'),
+    postedAt: timestamptz('posted_at').notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('statuses_provider_id_idx').on(t.sessionId, t.providerMessageId),
+    index('statuses_workspace_posted_idx').on(t.workspaceId, t.postedAt.desc()),
+    index('statuses_expires_idx').on(t.expiresAt),
   ],
 );
