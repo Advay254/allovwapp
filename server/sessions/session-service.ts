@@ -1,9 +1,6 @@
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
-import type {
-  GatewaySession,
-  SessionEventList,
-  SessionStatus,
-} from '@allov/shared';
+import { deleteInBatches } from '../lib/batch-delete.js';
+import type { GatewaySession, SessionEventList, SessionStatus } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
 import { sessionEvents, sessions } from '../db/schema.js';
 import { AppError } from '../lib/app-error.js';
@@ -31,6 +28,8 @@ export function toSessionDto(row: SessionRow): GatewaySession {
     lastCloseCode: row.lastCloseCode,
     lastError: row.lastError,
     reconnectStreak: row.reconnectStreak,
+    retriesAnswered: row.retriesAnswered,
+    retriesUnanswered: row.retriesUnanswered,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -210,11 +209,30 @@ export async function listSessionEvents(
   };
 }
 
-/** Deletes session events older than the retention period. Part of the retention job. */
-export async function pruneSessionEvents(db: Executor, retentionDays: number): Promise<number> {
-  const removed = await db
-    .delete(sessionEvents)
-    .where(sql`${sessionEvents.at} < now() - make_interval(days => ${retentionDays})`)
-    .returning({ id: sessionEvents.id });
-  return removed.length;
+/** Deletes the session events of one workspace that are older than the cutoff. */
+export async function pruneSessionEvents(
+  db: Executor,
+  workspaceId: string,
+  cutoff: Date,
+): Promise<number> {
+  return deleteInBatches(
+    db,
+    'session_events',
+    sql`workspace_id = ${workspaceId} and at < ${cutoff}`,
+  );
+}
+
+/** Adds to the counters of resend requests WhatsApp made for this session. */
+export async function addRetryCounts(
+  db: Executor,
+  sessionId: string,
+  counts: { answered: number; unanswered: number },
+): Promise<void> {
+  await db
+    .update(sessions)
+    .set({
+      retriesAnswered: sql`${sessions.retriesAnswered} + ${counts.answered}`,
+      retriesUnanswered: sql`${sessions.retriesUnanswered} + ${counts.unanswered}`,
+    })
+    .where(eq(sessions.id, sessionId));
 }

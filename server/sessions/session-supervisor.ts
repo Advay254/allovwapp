@@ -9,9 +9,9 @@ import type { CryptoBox } from '../lib/crypto-box.js';
 import { describeError } from '../lib/log.js';
 import { onWake } from '../lib/wake.js';
 import type {
-  InboundMessage,
   ProviderConnection,
   ProviderEvent,
+  ResendSource,
   WhatsAppProvider,
 } from '../provider/provider-index.js';
 import {
@@ -39,6 +39,8 @@ import {
 import { listAllSessionRows, transitionStatus, type SessionRow } from './session-service.js';
 
 const TICK_MS = 2000;
+const IDLE_STEADY_MS = 5000;
+const IDLE_EMPTY_MS = 15_000;
 const BACKOFF_BASE_MS = 5000;
 const BACKOFF_MAX_MS = 300_000;
 const BACKOFF_JITTER = 0.3;
@@ -50,15 +52,22 @@ export interface SessionRef {
   id: string;
   workspaceId: string;
   name: string;
+  /** Digits of the linked number, once known. */
+  phone: string | null;
 }
 
 /** Messaging hooks, so this folder never reads another feature's tables. */
 export interface SupervisorHooks {
-  onInbound(session: SessionRef, message: InboundMessage): Promise<void>;
-  onStatus(
+  /** Every provider event that is not about the connection itself. */
+  onEvent(
     session: SessionRef,
-    update: { providerMessageId: string; chatId: string; status: 'sent' | 'delivered' | 'read' | 'failed' },
+    event: ProviderEvent,
+    conn: ProviderConnection | null,
   ): Promise<void>;
+  /** The socket of a session became ready (true) or went away (false). */
+  onConnection(session: SessionRef, connected: boolean): void;
+  /** Where the provider finds stored messages when WhatsApp asks for a resend. */
+  resendFor(session: SessionRef): ResendSource;
 }
 
 interface Attempt {
@@ -112,6 +121,7 @@ export class SessionSupervisor {
   readonly instanceId = `${hostname()}:${process.pid}:${randomBytes(4).toString('hex')}`;
   private readonly runtimes = new Map<string, Runtime>();
   private timer: NodeJS.Timeout | null = null;
+  private nextDelay = TICK_MS;
   private unsubscribe: (() => void) | null = null;
   private ticking = false;
   private again = false;
@@ -131,9 +141,16 @@ export class SessionSupervisor {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
     this.unsubscribe = onWake('sessions', () => setImmediate(() => void this.tick()));
     void this.tick();
+  }
+
+  /** Fast while something is changing, slow when every session is steady or there are none. */
+  private schedule(): void {
+    if (this.stopping) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.tick(), this.nextDelay);
+    this.timer.unref();
   }
 
   /** The live connection of a session, or null when it is not connected right now. */
@@ -142,9 +159,16 @@ export class SessionSupervisor {
     return runtime && runtime.conn && runtime.connectedSince > 0 ? runtime.conn : null;
   }
 
+  /** Sessions with a live connection right now. */
+  connectedRefs(): SessionRef[] {
+    return [...this.runtimes.values()]
+      .filter((runtime) => runtime.conn && runtime.connectedSince > 0)
+      .map((runtime) => runtime.ref);
+  }
+
   async stop(): Promise<void> {
     this.stopping = true;
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.unsubscribe?.();
     const all = [...this.runtimes.values()];
@@ -185,6 +209,7 @@ export class SessionSupervisor {
       } while (this.again && !this.stopping);
     } finally {
       this.ticking = false;
+      this.schedule();
     }
   }
 
@@ -195,6 +220,11 @@ export class SessionSupervisor {
     }
     try {
       const rows = await listAllSessionRows(this.db);
+      this.nextDelay = rows.some((row) => this.isChanging(row))
+        ? TICK_MS
+        : rows.length === 0
+          ? IDLE_EMPTY_MS
+          : IDLE_STEADY_MS;
       const known = new Set(rows.map((row) => row.id));
       for (const [id, runtime] of [...this.runtimes]) {
         if (!known.has(id)) this.forget(runtime);
@@ -204,13 +234,27 @@ export class SessionSupervisor {
         try {
           await this.handle(row);
         } catch (err) {
-          this.ctx.logger.warn({ sessionId: row.id, err: describeError(err) }, 'Session cycle failed');
+          this.ctx.logger.warn(
+            { sessionId: row.id, err: describeError(err) },
+            'Session cycle failed',
+          );
         }
       }
     } catch (err) {
-      this.ctx.logger.warn({ err: describeError(err) }, 'Session supervisor could not finish a cycle');
+      this.ctx.logger.warn(
+        { err: describeError(err) },
+        'Session supervisor could not finish a cycle',
+      );
     }
     this.enforceDeadlines();
+  }
+
+  private isChanging(row: SessionRow): boolean {
+    if (row.desiredState === 'logout_requested' || row.desiredState === 'delete_requested')
+      return true;
+    if (['connecting', 'qr_required', 'reconnecting'].includes(row.status)) return true;
+    const wantsRunning = row.desiredState === 'running';
+    return wantsRunning !== (row.status === 'connected');
   }
 
   /** Renews every lease we hold in one statement. A lease that is gone stops its socket. */
@@ -263,7 +307,7 @@ export class SessionSupervisor {
     let runtime = this.runtimes.get(row.id);
     if (!runtime) {
       runtime = {
-        ref: { id: row.id, workspaceId: row.workspaceId, name: row.name },
+        ref: { id: row.id, workspaceId: row.workspaceId, name: row.name, phone: row.phoneNumber },
         conn: null,
         creds: null,
         held: false,
@@ -320,7 +364,11 @@ export class SessionSupervisor {
           this.db,
           this.runtimeFor(row).ref,
           row.phoneNumber ? 'logged_out' : 'created',
-          { reason: 'Linking ended.', instanceId: this.instanceId, patch: { desiredState: 'stopped' } },
+          {
+            reason: 'Linking ended.',
+            instanceId: this.instanceId,
+            patch: { desiredState: 'stopped' },
+          },
           this.ctx.logger,
         );
         return;
@@ -366,7 +414,9 @@ export class SessionSupervisor {
   private nextBootSlot(): number {
     const now = Date.now();
     const [low, high] = BOOT_GAP_MS;
-    const slot = this.lastBootSlot ? Math.max(now, this.lastBootSlot + low + Math.random() * (high - low)) : now;
+    const slot = this.lastBootSlot
+      ? Math.max(now, this.lastBootSlot + low + Math.random() * (high - low))
+      : now;
     this.lastBootSlot = slot;
     return Math.round(slot);
   }
@@ -377,7 +427,13 @@ export class SessionSupervisor {
     const generation = (runtime.generation += 1);
     try {
       if (row.status !== status) {
-        await transitionStatus(this.db, runtime.ref, status, { instanceId: this.instanceId }, this.ctx.logger);
+        await transitionStatus(
+          this.db,
+          runtime.ref,
+          status,
+          { instanceId: this.instanceId },
+          this.ctx.logger,
+        );
       }
       if (runtime.creds) await runtime.creds.flush().catch(() => undefined);
       const creds = createCredentialStore(this.db, this.box, runtime.ref, this.ctx.logger);
@@ -386,10 +442,15 @@ export class SessionSupervisor {
         sessionId: row.id,
         credentials: creds,
         onEvent: (event) => this.enqueueEvent(runtime, generation, event),
-        onCredentialError: (message) =>
-          this.ctx.logger.error({ sessionId: row.id }, message),
+        onCredentialError: (message) => this.ctx.logger.error({ sessionId: row.id }, message),
+        resend: this.hooks.resendFor(runtime.ref),
       });
-      if (this.stopping || !runtime.held || runtime.generation !== generation || !this.runtimes.has(row.id)) {
+      if (
+        this.stopping ||
+        !runtime.held ||
+        runtime.generation !== generation ||
+        !this.runtimes.has(row.id)
+      ) {
         conn.close();
         return;
       }
@@ -399,7 +460,12 @@ export class SessionSupervisor {
       runtime.conn = null;
       const reason = describeError(err).message;
       if (runtime.attempt) {
-        await this.failAttempt(row, runtime, 'failed', 'The connection could not be started. Try again.');
+        await this.failAttempt(
+          row,
+          runtime,
+          'failed',
+          'The connection could not be started. Try again.',
+        );
         return;
       }
       const streak = row.reconnectStreak + 1;
@@ -420,11 +486,7 @@ export class SessionSupervisor {
     }
   }
 
-  private async stopSocket(
-    runtime: Runtime,
-    status: SessionStatus,
-    reason: string,
-  ): Promise<void> {
+  private async stopSocket(runtime: Runtime, status: SessionStatus, reason: string): Promise<void> {
     const uptime = this.uptimeSeconds(runtime);
     runtime.generation += 1;
     runtime.conn?.close();
@@ -447,7 +509,9 @@ export class SessionSupervisor {
   }
 
   private uptimeSeconds(runtime: Runtime): number | null {
-    return runtime.socketCreatedAt ? Math.round((Date.now() - runtime.socketCreatedAt) / 1000) : null;
+    return runtime.socketCreatedAt
+      ? Math.round((Date.now() - runtime.socketCreatedAt) / 1000)
+      : null;
   }
 
   // Linking -------------------------------------------------------------------------------------
@@ -482,7 +546,8 @@ export class SessionSupervisor {
       return;
     }
     const conn = runtime.conn;
-    if (!conn || attempt.method !== 'pairing_code' || attempt.codeRequested || conn.registered) return;
+    if (!conn || attempt.method !== 'pairing_code' || attempt.codeRequested || conn.registered)
+      return;
     // Asking for a code before the handshake settles looks fine but the phone is never notified.
     if (Date.now() - runtime.socketCreatedAt < LINK_LIMITS.settleMilliseconds) return;
     const phone = readPayload(this.box, challenge).phone;
@@ -556,7 +621,10 @@ export class SessionSupervisor {
         await this.processEvent(runtime, event);
       })
       .catch((err: unknown) => {
-        this.ctx.logger.warn({ sessionId: runtime.ref.id, err: describeError(err) }, 'Event failed');
+        this.ctx.logger.warn(
+          { sessionId: runtime.ref.id, err: describeError(err) },
+          'Event failed',
+        );
       });
   }
 
@@ -568,7 +636,13 @@ export class SessionSupervisor {
         const challenge = await readChallenge(this.db, ref.id);
         if (!challenge || !isActive(challenge)) return;
         await markChallengeReady(this.db, this.box, challenge, { qr: event.qr }, false);
-        await transitionStatus(this.db, ref, 'qr_required', { instanceId: this.instanceId }, this.ctx.logger);
+        await transitionStatus(
+          this.db,
+          ref,
+          'qr_required',
+          { instanceId: this.instanceId },
+          this.ctx.logger,
+        );
         return;
       }
       case 'connection.open': {
@@ -585,7 +659,10 @@ export class SessionSupervisor {
           const phone = event.phone;
           patch.linkedAt = now;
           patch.desiredState = 'running';
-          if (phone) patch.phoneNumber = phone;
+          if (phone) {
+            patch.phoneNumber = phone;
+            runtime.ref.phone = phone;
+          }
           runtime.attempt = null;
           await deleteChallenge(this.db, ref.id);
           await recordAudit(
@@ -601,25 +678,36 @@ export class SessionSupervisor {
             this.ctx.logger,
           );
         }
-        await transitionStatus(this.db, ref, 'connected', { patch, instanceId: this.instanceId }, this.ctx.logger);
+        await transitionStatus(
+          this.db,
+          ref,
+          'connected',
+          { patch, instanceId: this.instanceId },
+          this.ctx.logger,
+        );
+        this.hooks.onConnection(ref, true);
         return;
       }
       case 'connection.close':
         return this.onClose(runtime, event.code, event.reason);
-      case 'message.received':
-        return this.hooks.onInbound(ref, event.message);
-      case 'message.status':
-        return this.hooks.onStatus(ref, event.update);
+      default:
+        return this.hooks.onEvent(ref, event, runtime.conn);
     }
   }
 
   private async onClose(runtime: Runtime, code: number | null, reason: string): Promise<void> {
+    this.hooks.onConnection(runtime.ref, false);
     const ref = runtime.ref;
     const uptime = this.uptimeSeconds(runtime);
     runtime.conn = null;
     runtime.connectedSince = 0;
     await runtime.creds?.flush().catch(() => undefined);
-    const base = { closeCode: code, reason, socketUptimeSeconds: uptime, instanceId: this.instanceId };
+    const base = {
+      closeCode: code,
+      reason,
+      socketUptimeSeconds: uptime,
+      instanceId: this.instanceId,
+    };
     const closedAt = new Date();
     const terminal = code === 401 || code === 403 || code === 440;
     if (terminal && runtime.attempt) {
@@ -638,7 +726,12 @@ export class SessionSupervisor {
         'logged_out',
         {
           ...base,
-          patch: { linkedAt: null, desiredState: 'stopped', reconnectStreak: 0, lastDisconnectedAt: closedAt },
+          patch: {
+            linkedAt: null,
+            desiredState: 'stopped',
+            reconnectStreak: 0,
+            lastDisconnectedAt: closedAt,
+          },
         },
         this.ctx.logger,
       );
@@ -654,7 +747,8 @@ export class SessionSupervisor {
         'error',
         {
           ...base,
-          reason: 'WhatsApp refused this account (403). Connecting again was stopped. Wait before you try.',
+          reason:
+            'WhatsApp refused this account (403). Connecting again was stopped. Wait before you try.',
           patch: { desiredState: 'stopped', lastDisconnectedAt: closedAt },
         },
         this.ctx.logger,
@@ -671,7 +765,8 @@ export class SessionSupervisor {
         'disconnected',
         {
           ...base,
-          reason: 'Another session of the same account replaced this one. Connect again by hand when ready.',
+          reason:
+            'Another session of the same account replaced this one. Connect again by hand when ready.',
           patch: { desiredState: 'stopped', lastDisconnectedAt: closedAt },
         },
         this.ctx.logger,
@@ -683,7 +778,13 @@ export class SessionSupervisor {
       // WhatsApp asks for a restart, which is normal right after linking. Reconnect at once.
       runtime.nextAttemptAt = 0;
       if (!runtime.attempt) {
-        await transitionStatus(this.db, ref, 'reconnecting', { ...base, patch: { lastDisconnectedAt: closedAt } }, this.ctx.logger);
+        await transitionStatus(
+          this.db,
+          ref,
+          'reconnecting',
+          { ...base, patch: { lastDisconnectedAt: closedAt } },
+          this.ctx.logger,
+        );
       }
       this.again = true;
       setImmediate(() => void this.tick());
@@ -691,11 +792,21 @@ export class SessionSupervisor {
     }
     if (runtime.attempt) {
       // Never reconnect before linking is complete, so a failed attempt starts over from the dashboard.
-      const row = (await this.db.select().from(sessions).where(eq(sessions.id, ref.id)).limit(1))[0];
-      if (row) await this.failAttempt(row, runtime, 'failed', 'The connection closed before linking finished.');
+      const row = (
+        await this.db.select().from(sessions).where(eq(sessions.id, ref.id)).limit(1)
+      )[0];
+      if (row)
+        await this.failAttempt(
+          row,
+          runtime,
+          'failed',
+          'The connection closed before linking finished.',
+        );
       return;
     }
-    const current = (await this.db.select().from(sessions).where(eq(sessions.id, ref.id)).limit(1))[0];
+    const current = (
+      await this.db.select().from(sessions).where(eq(sessions.id, ref.id)).limit(1)
+    )[0];
     const streak = (current?.reconnectStreak ?? 0) + 1;
     const delay = backoffMs(streak);
     runtime.nextAttemptAt = Date.now() + delay;
@@ -757,8 +868,10 @@ export class SessionSupervisor {
     try {
       await withTimeout(runtime.conn.logout(), LOGOUT_TIMEOUT_MS);
     } catch (err) {
-      this.ctx.logger.warn({ sessionId: runtime.ref.id, err: describeError(err) }, 'WhatsApp logout did not finish cleanly');
+      this.ctx.logger.warn(
+        { sessionId: runtime.ref.id, err: describeError(err) },
+        'WhatsApp logout did not finish cleanly',
+      );
     }
   }
 }
-

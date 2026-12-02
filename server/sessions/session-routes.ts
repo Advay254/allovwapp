@@ -16,6 +16,7 @@ import {
 } from '@allov/shared';
 import { recordAudit } from '../audit/audit-service.js';
 import { sessions } from '../db/schema.js';
+import { requireConfirmation } from '../http/confirm-guard.js';
 import {
   authenticatePrincipal,
   authorize,
@@ -83,7 +84,12 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
     async (request, reply) => {
       const principal = requirePrincipal(request);
       authorize(principal, 'sessions:write', true);
-      const row = await createSessionRow(dbOf(), principal.workspaceId, request.body.name, ctx.config.maxSessions);
+      const row = await createSessionRow(
+        dbOf(),
+        principal.workspaceId,
+        request.body.name,
+        ctx.config.maxSessions,
+      );
       await audit(request, principal, 'session.created', row);
       return reply.status(201).send(toSessionDto(row));
     },
@@ -102,7 +108,10 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
 
   r.get(
     '/sessions/:id',
-    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } } },
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } },
+    },
     async (request) => {
       const principal = requirePrincipal(request);
       authorize(principal, 'sessions:read', false);
@@ -112,7 +121,10 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
 
   r.get(
     '/sessions/:id/capabilities',
-    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: CapabilityListSchema } } },
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: CapabilityListSchema } },
+    },
     async (request) => {
       const principal = requirePrincipal(request);
       authorize(principal, 'sessions:read', false);
@@ -125,7 +137,11 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
     '/sessions/:id/link',
     {
       onRequest: guard,
-      schema: { params: IdParamsSchema, body: LinkStartBodySchema, response: { 202: LinkStatusSchema } },
+      schema: {
+        params: IdParamsSchema,
+        body: LinkStartBodySchema,
+        response: { 202: LinkStatusSchema },
+      },
     },
     async (request, reply) => {
       const principal = requirePrincipal(request);
@@ -139,13 +155,19 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
         dbOf(),
         box,
         session,
-        { method, ...(request.body.phone !== undefined ? { phone: request.body.phone } : {}), userId: principal.userId },
+        {
+          method,
+          ...(request.body.phone !== undefined ? { phone: request.body.phone } : {}),
+          userId: principal.userId,
+        },
         ctx.logger,
       );
       // The phone number is never written to the audit entry.
       await audit(request, principal, 'session.link_started', session, { method });
       const fresh = await load(principal, session.id);
-      return reply.status(202).send(await getLinkStatus(dbOf(), box, fresh, mayViewChallenge(principal)));
+      return reply
+        .status(202)
+        .send(await getLinkStatus(dbOf(), box, fresh, mayViewChallenge(principal)));
     },
   );
 
@@ -175,13 +197,19 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
 
   r.post(
     '/sessions/:id/connect',
-    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } } },
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } },
+    },
     async (request) => {
       const principal = requirePrincipal(request);
       authorize(principal, 'sessions:write', true);
       const session = await load(principal, request.params.id);
       if (!session.linkedAt) throw new AppError('session_not_linked');
-      if (session.desiredState === 'logout_requested' || session.desiredState === 'delete_requested') {
+      if (
+        session.desiredState === 'logout_requested' ||
+        session.desiredState === 'delete_requested'
+      ) {
         throw new AppError('validation_failed', { message: 'This session is being removed.' });
       }
       await dbOf()
@@ -196,10 +224,13 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
 
   r.post(
     '/sessions/:id/disconnect',
-    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } } },
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } },
+    },
     async (request) => {
       const principal = requirePrincipal(request);
-      authorize(principal, 'sessions:write', true);
+      requireConfirmation(request, principal, 'session.disconnect', request.params.id);
       const session = await load(principal, request.params.id);
       if (!hasCapability('session.disconnect')) throw new AppError('capability_unavailable');
       if (session.desiredState === 'running') {
@@ -216,10 +247,13 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
 
   r.post(
     '/sessions/:id/logout',
-    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } } },
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: GatewaySessionSchema } },
+    },
     async (request) => {
       const principal = requirePrincipal(request);
-      authorize(principal, 'sessions:write', true);
+      requireConfirmation(request, principal, 'session.logout', request.params.id);
       const session = await load(principal, request.params.id);
       if (!hasCapability('session.logout')) throw new AppError('capability_unavailable');
       if (!session.linkedAt) throw new AppError('session_not_linked');
@@ -238,7 +272,7 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
     { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: DeleteResultSchema } } },
     async (request) => {
       const principal = requirePrincipal(request);
-      authorize(principal, 'sessions:write', true);
+      requireConfirmation(request, principal, 'session.delete', request.params.id);
       const session = await load(principal, request.params.id);
       await audit(request, principal, 'session.deleted', session);
       const idle =
@@ -258,7 +292,11 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
       const until = Date.now() + DELETE_WAIT_MS;
       while (Date.now() < until) {
         await sleep(500);
-        const left = await dbOf().select({ id: sessions.id }).from(sessions).where(eq(sessions.id, session.id)).limit(1);
+        const left = await dbOf()
+          .select({ id: sessions.id })
+          .from(sessions)
+          .where(eq(sessions.id, session.id))
+          .limit(1);
         if (left.length === 0) return { ok: true, pending: false };
       }
       return { ok: true, pending: true };
@@ -269,13 +307,22 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
     '/sessions/:id/events',
     {
       onRequest: guard,
-      schema: { params: IdParamsSchema, querystring: SessionEventsQuerySchema, response: { 200: SessionEventsSchema } },
+      schema: {
+        params: IdParamsSchema,
+        querystring: SessionEventsQuerySchema,
+        response: { 200: SessionEventsSchema },
+      },
     },
     async (request) => {
       const principal = requirePrincipal(request);
       authorize(principal, 'sessions:read', false);
       const session = await load(principal, request.params.id);
-      return listSessionEvents(dbOf(), principal.workspaceId, session.id, request.query.limit ?? 50);
+      return listSessionEvents(
+        dbOf(),
+        principal.workspaceId,
+        session.id,
+        request.query.limit ?? 50,
+      );
     },
   );
 }
