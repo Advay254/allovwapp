@@ -1,0 +1,110 @@
+import { AwsClient } from 'aws4fetch';
+import type { Settings } from '@allov/shared';
+import { AppError } from '../lib/app-error.js';
+import { GuardError, assertPublicUrl } from '../lib/net-guard.js';
+import type { AppContext } from '../lib/context.js';
+import { getSettings } from '../settings/settings-store.js';
+
+/**
+ * Files (status pictures and videos) live in an S3 compatible bucket the operator sets up. The
+ * database holds only the key. Requests are signed with aws4fetch and use path style addresses,
+ * which every S3 compatible service accepts.
+ */
+
+const TIMEOUT_MS = 30_000;
+
+export interface Bucket {
+  put(key: string, data: Buffer, mimetype: string): Promise<void>;
+  get(key: string): Promise<Response>;
+  remove(key: string): Promise<void>;
+}
+
+function base(settings: Settings['storage']): string {
+  const url = new URL(settings.endpoint);
+  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+    throw new Error('The endpoint must be http or https.');
+  return `${url.origin}${url.pathname.replace(/\/$/, '')}/${encodeURIComponent(settings.bucket)}`;
+}
+
+const objectUrl = (root: string, key: string): string =>
+  `${root}/${key.split('/').map(encodeURIComponent).join('/')}`;
+
+export function makeBucket(settings: Settings['storage'], secret: string): Bucket {
+  const client = new AwsClient({
+    accessKeyId: settings.accessKeyId,
+    secretAccessKey: secret,
+    region: settings.region || 'auto',
+    service: 's3',
+  });
+  const root = base(settings);
+  const call = (key: string, init: RequestInit): Promise<Response> =>
+    client.fetch(objectUrl(root, key), { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return {
+    async put(key, data, mimetype) {
+      const response = await call(key, {
+        method: 'PUT',
+        body: new Uint8Array(data),
+        headers: { 'content-type': mimetype },
+      });
+      if (!response.ok) throw new Error(`Storage answered ${response.status} when saving a file.`);
+    },
+    async get(key) {
+      const response = await call(key, { method: 'GET' });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`Storage answered ${response.status} when reading a file.`);
+      }
+      return response;
+    },
+    async remove(key) {
+      const response = await call(key, { method: 'DELETE' });
+      await response.body?.cancel();
+      if (!response.ok && response.status !== 404)
+        throw new Error(`Storage answered ${response.status} when removing a file.`);
+    },
+  };
+}
+
+/** The bucket of a workspace, or null when storage is not fully set up. */
+export async function bucketFor(ctx: AppContext, workspaceId: string): Promise<Bucket | null> {
+  const store = getSettings(ctx);
+  const values = (await store.forWorkspace(workspaceId)).storage;
+  const secret = await store.storageSecret(workspaceId);
+  if (!values.endpoint || !values.bucket || !values.accessKeyId || !secret) return null;
+  try {
+    // The endpoint is held to the same network rules as every other outbound address.
+    await assertPublicUrl(values.endpoint, false);
+    return makeBucket(values, secret);
+  } catch (err) {
+    if (!(err instanceof GuardError)) throw err;
+    return null;
+  }
+}
+
+export async function requireBucket(ctx: AppContext, workspaceId: string): Promise<Bucket> {
+  const bucket = await bucketFor(ctx, workspaceId);
+  if (!bucket) throw new AppError('storage_not_configured');
+  return bucket;
+}
+
+/** Writes and removes a tiny object, so a wrong key or bucket shows up here. */
+export async function testStorage(
+  ctx: AppContext,
+  workspaceId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const bucket = await bucketFor(ctx, workspaceId);
+  if (!bucket)
+    return { ok: false, message: 'Fill in the endpoint, bucket, access key id and secret first.' };
+  const key = `allov-check/${Date.now()}.txt`;
+  try {
+    await bucket.put(key, Buffer.from('ok'), 'text/plain');
+    await bucket.get(key).then((response) => response.arrayBuffer());
+    await bucket.remove(key);
+    return { ok: true, message: 'The bucket accepted a test file and returned it.' };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message.slice(0, 200) : 'The bucket did not answer.',
+    };
+  }
+}
