@@ -3,7 +3,13 @@
 Base path: `/api/v1`. Every response carries `X-Allov-Request-Id`. Errors always look like this:
 
 ```json
-{ "error": { "code": "session_not_connected", "message": "This session is not connected to WhatsApp right now.", "requestId": "req_1a2b3c" } }
+{
+  "error": {
+    "code": "session_not_connected",
+    "message": "This session is not connected to WhatsApp right now.",
+    "requestId": "req_1a2b3c"
+  }
+}
 ```
 
 ## Authentication
@@ -13,32 +19,32 @@ Base path: `/api/v1`. Every response carries `X-Allov-Request-Id`. Errors always
 
 A key belongs to one workspace and can do only what its scopes allow.
 
-| Scope | Allows |
-|---|---|
-| `sessions:read` | List and read sessions, history, link status (never the code or QR) |
-| `sessions:write` | Create, link, connect, disconnect, log out and delete sessions. Also reads. Sees the pairing code and QR. |
-| `messages:send` | Send messages |
-| `messages:read` | List and read messages |
-| `webhooks:manage` | Manage webhook endpoints and deliveries |
+| Scope             | Allows                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `sessions:read`   | List and read sessions, history, link status (never the code or QR)                                       |
+| `sessions:write`  | Create, link, connect, disconnect, log out and delete sessions. Also reads. Sees the pairing code and QR. |
+| `messages:send`   | Send messages                                                                                             |
+| `messages:read`   | List and read messages                                                                                    |
+| `webhooks:manage` | Manage webhook endpoints and deliveries                                                                   |
 
 Keys cannot create or revoke keys. People with the role `read_only` can read but not change anything.
 
 ## Sessions
 
-| Method and path | Purpose |
-|---|---|
-| `POST /sessions` `{ "name" }` | Create. 409 `session_limit_reached` at `MAX_SESSIONS`. |
-| `GET /sessions` | List, with `maxSessions`. |
-| `GET /sessions/:id` | One session. `status` is one of `created`, `connecting`, `qr_required`, `connected`, `reconnecting`, `disconnected`, `logged_out`, `error`. |
-| `GET /sessions/:id/capabilities` | What the connection provider can do. |
-| `POST /sessions/:id/link` `{ "method": "pairing_code" or "qr", "phone": "254712345678" }` | Start linking. `phone` is digits only with the country code. 202. |
-| `GET /sessions/:id/link` | Link state. Includes `pairingCode` or `qr` while the attempt is active, for callers with `sessions:write` or a changing role. Poll every 2 seconds. |
-| `DELETE /sessions/:id/link` | Cancel the attempt. |
-| `POST /sessions/:id/connect` | Go online. Only for a linked session. |
-| `POST /sessions/:id/disconnect` | Go offline without unlinking. |
-| `POST /sessions/:id/logout` | Unlink the phone and delete credentials. |
-| `DELETE /sessions/:id` | Delete. Linked sessions are logged out first, so the answer can be `{ "pending": true }`. |
-| `GET /sessions/:id/events?limit=50` | Status history and a `pattern` sentence when drops are evenly spaced. |
+| Method and path                                                                           | Purpose                                                                                                                                             |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /sessions` `{ "name" }`                                                             | Create. 409 `session_limit_reached` at `MAX_SESSIONS`.                                                                                              |
+| `GET /sessions`                                                                           | List, with `maxSessions`.                                                                                                                           |
+| `GET /sessions/:id`                                                                       | One session. `status` is one of `created`, `connecting`, `qr_required`, `connected`, `reconnecting`, `disconnected`, `logged_out`, `error`.         |
+| `GET /sessions/:id/capabilities`                                                          | What the connection provider can do.                                                                                                                |
+| `POST /sessions/:id/link` `{ "method": "pairing_code" or "qr", "phone": "254712345678" }` | Start linking. `phone` is digits only with the country code. 202.                                                                                   |
+| `GET /sessions/:id/link`                                                                  | Link state. Includes `pairingCode` or `qr` while the attempt is active, for callers with `sessions:write` or a changing role. Poll every 2 seconds. |
+| `DELETE /sessions/:id/link`                                                               | Cancel the attempt.                                                                                                                                 |
+| `POST /sessions/:id/connect`                                                              | Go online. Only for a linked session.                                                                                                               |
+| `POST /sessions/:id/disconnect`                                                           | Go offline without unlinking.                                                                                                                       |
+| `POST /sessions/:id/logout`                                                               | Unlink the phone and delete credentials.                                                                                                            |
+| `DELETE /sessions/:id`                                                                    | Delete. Linked sessions are logged out first, so the answer can be `{ "pending": true }`.                                                           |
+| `GET /sessions/:id/events?limit=50`                                                       | Status history and a `pattern` sentence when drops are evenly spaced.                                                                               |
 
 Link limits: one attempt at a time, an attempt ends after 3 minutes, a pairing code can be requested once every 60 seconds, and 5 attempts per hour (429 `link_rate_limited` with `Retry-After`).
 
@@ -63,7 +69,21 @@ Content-Type: image/jpeg
 
 Files: images `image/jpeg`, `image/png`, `image/webp`. Audio `audio/ogg`, `audio/mpeg`, `audio/mp4`, `audio/aac`, `audio/amr`. Documents: PDF, plain text, CSV, zip and Office files. Largest size is `MAX_MEDIA_MB`. URLs must be public: private, loopback and internal addresses are refused.
 
-Safety refusals have their own codes and explain the wait: `send_limit_reached` (429), `cold_outreach_blocked` (409), `duplicate_message` (429). See `docs/GATEWAY.md`.
+More types: `video`, `voice` (a voice note, recorded indicator), `location` (`latitude`, `longitude`, `placeName`, `address`) and `contact` (`contact: { name, phone }`). Add `replyTo` (the id of a stored message in the same chat) to quote it, and `simulate: false` to skip typing for one send. Video files are `video/mp4`, `video/3gpp` or `video/quicktime`.
+
+Refusals: `duplicate_message` and `bulk_message_blocked` (409, with `Retry-After`), `rate_limited` (429). See `docs/GATEWAY.md`.
+
+More message actions, each needing the live session:
+
+| Call                                                            | What it does                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `POST /sessions/:id/messages/:messageId/reaction` `{ "emoji" }` | React. An empty emoji removes the reaction.                       |
+| `PATCH /sessions/:id/messages/:messageId` `{ "text" }`          | Edit text you sent in the last 15 minutes.                        |
+| `DELETE /sessions/:id/messages/:messageId`                      | Delete for everyone.                                              |
+| `POST /sessions/:id/read` `{ "chatId" }`                        | Mark a chat read.                                                 |
+| `POST /sessions/:id/presence` `{ "to", "state" }`               | `composing`, `recording`, `paused`, `available` or `unavailable`. |
+| `GET /sessions/:id/messages/:messageId/media`                   | Stream a received file.                                           |
+| `GET /sessions/:id/contacts.csv`                                | Name, number and address of known contacts.                       |
 
 `GET /messages?sessionId=&direction=inbound|outbound&status=&chat=&limit=&before=` pages newest first. Use `nextBefore` as `before` for the next page. `GET /messages/:id` reads one.
 
@@ -78,7 +98,18 @@ Safety refusals have their own codes and explain the wait: `send_limit_reached` 
 Each delivery is a `POST` with a JSON body:
 
 ```json
-{ "id": "<event id>", "type": "message.received", "createdAt": "2026-12-01T08:00:00.000Z", "data": { "sessionId": "...", "chatId": "254712345678@s.whatsapp.net", "from": "254712345678@s.whatsapp.net", "type": "text", "text": "Hi" } }
+{
+  "id": "<event id>",
+  "type": "message.received",
+  "createdAt": "2026-12-01T08:00:00.000Z",
+  "data": {
+    "sessionId": "...",
+    "chatId": "254712345678@s.whatsapp.net",
+    "from": "254712345678@s.whatsapp.net",
+    "type": "text",
+    "text": "Hi"
+  }
+}
 ```
 
 Headers: `X-Allov-Signature: t=<unix seconds>,v1=<hex>`, `X-Allov-Event-Id`, `X-Allov-Event-Type`, `X-Allov-Delivery-Id`. The signature is HMAC-SHA256 with your signing secret over `"<t>.<raw body>"`. Verify it on the raw body and reject old timestamps:
@@ -97,3 +128,23 @@ function verify(secret, header, rawBody, toleranceSeconds = 300) {
 ```
 
 Answer with any 2xx within 10 seconds. Anything else is retried after 5 seconds, 30 seconds, 2 minutes, 10 minutes, 30 minutes, 1 hour and 2 hours, 8 attempts in total. Deliveries can arrive more than once, so use the event id to ignore repeats.
+
+## Chats, statuses, overview (read)
+
+`GET /chats?sessionId=&q=&before=&limit=` lists chats newest first with unread counts. `GET /chats/messages?sessionId=&chatId=&before=` reads one chat. `GET /statuses?sessionId=` lists statuses by sender and `GET /statuses/:id/file` serves a kept file. `GET /overview?hours=24` returns the counters the dashboard shows. `GET /events` is a live stream (Server Sent Events) for the dashboard.
+
+## Automation and settings (signed in people only)
+
+`GET` and `PUT /sessions/:id/automation`. `GET` and `PATCH /settings`, `POST /settings/storage/test`. `POST /auth/password`.
+
+## Confirmation for destructive actions
+
+Deleting a session, logging out, disconnecting, revoking a key, deleting a webhook and `POST /data/purge` are refused for API keys (403 `dashboard_only`). A signed in person first calls `POST /auth/confirm` with their password, the action (`session.delete`, `session.logout`, `session.disconnect`, `api_key.revoke`, `webhook.delete` or `data.purge`) and the id of the target. The answer is a single use token, good for 60 seconds on that instance, sent as the `X-Allov-Confirm` header of the real request. Without it the answer is 403 `confirmation_required`.
+
+## Webhook extras
+
+Events added in 1.2.0: `message.reaction`, `message.edited`, `message.deleted`, `status.received` and `session.automation`. A webhook can be limited to one session with `sessionId`. `POST /webhooks/:id/test` sends a signed test event. `GET /webhooks/deliveries/:id` returns the stored payload when it is still kept.
+
+## Rate limits and documentation
+
+Every answer carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The generated description is at `/openapi.json`, a readable page at `/docs` and a summary for language models at `/llms.txt`.

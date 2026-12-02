@@ -27,36 +27,53 @@ Limits: one attempt at a time, 3 minutes per attempt, one pairing code per 60 se
 
 Statuses: `created`, `connecting`, `qr_required`, `connected`, `reconnecting`, `disconnected`, `logged_out`, `error`. Every change is stored in `session_events` with the close code, a reason cut to 300 characters, how long the socket lived and which instance ran it.
 
-| Close code | What happens |
-|---|---|
-| 401 logged out | Credentials deleted, status `logged_out`, no reconnect. Link again. |
-| 403 forbidden | Status `error`, no reconnect until a person connects again. |
-| 440 replaced | Status `disconnected`, no reconnect. Another session of the same account took over. |
-| 515 restart required | Reconnect at once, no backoff. |
-| anything else | Backoff 5 seconds doubling to 5 minutes, plus or minus 30 percent. The streak resets after 10 healthy minutes. |
+| Close code           | What happens                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 401 logged out       | Credentials deleted, status `logged_out`, no reconnect. Link again.                                            |
+| 403 forbidden        | Status `error`, no reconnect until a person connects again.                                                    |
+| 440 replaced         | Status `disconnected`, no reconnect. Another session of the same account took over.                            |
+| 515 restart required | Reconnect at once, no backoff.                                                                                 |
+| anything else        | Backoff 5 seconds doubling to 5 minutes, plus or minus 30 percent. The streak resets after 10 healthy minutes. |
 
 After a service restart the first session connects at once and the others follow 20 to 60 seconds apart. When the last drops are evenly spaced (gaps within 2 minutes of each other) the session page says so, because that often points to a timeout on the host or network.
 
-## Sending rules
+## Sending
 
-These rules protect the number and are enforced when a message is queued:
+A send is stored as `queued` and answered at once. The worker sends one message at a time per session, with a random wait between sends (2 to 6 seconds by default). Before a text it shows typing for as long as the text would take to type (28 to 62 milliseconds a character, between 0.9 and 9 seconds). Before a voice note it shows recording for the length of the audio. Both are editable in Settings, and `simulate: false` skips them for one send. A message that waits more than 30 minutes for the session to connect fails.
 
-- **Warm-up by number age** (days since linking): day 1 to 3: 200 messages a day, 10 to new contacts. Day 4 to 7: 400 and 20. Day 8 to 14: 700 and 40. Day 15 to 21: 1000 and 60. After that 1500 and 100. Per hour an eighth of the day limit. Per minute 6 at first, up to 12.
-- **Cold outreach**: a new contact is anyone who never wrote to this session. A second message to a new contact who has not replied is refused for 25 hours. The same text to 5 different new contacts within an hour is refused.
-- **Replies** to people who wrote first are never held back by the cold outreach rules.
-- **Duplicates**: the same message to the same person within 60 seconds is refused.
-- **Pacing**: the sender waits 1.5 to 5 seconds before a reply, 3 to 10 seconds before a known contact and 8 to 25 seconds before a new contact, one message at a time per session.
-- A queued message that waits more than 30 minutes for the session to connect fails.
+Two rules protect the number, both in memory with a time limit and both editable:
 
-Refusals name the rule and how long to wait, and set `Retry-After` when waiting helps.
+- **Duplicates**: the same content to the same person within 60 seconds is refused (`duplicate_message`, 409).
+- **Bulk**: the same content to more than 5 different people within an hour is refused (`bulk_message_blocked`, 409).
+
+The older gateway's warm-up limits, daily and hourly caps and cold outreach rules are not used. Refusals name the rule and set `Retry-After`. Requests are also limited per session (30 messages a minute by default, 429).
+
+WhatsApp may restrict or ban accounts that send messages people do not want. These rules reduce the risk and do not remove it. What is sent, to whom, and whether recipients agreed to receive it is the responsibility of the operator.
+
+## Receiving
+
+Messages, reactions, edits and deletions are stored and sent to webhooks. A reaction is kept on the message it belongs to. Messages you write on your phone are stored as sent. A received file is not stored: `GET /sessions/:id/messages/:messageId/media` streams it from WhatsApp when asked for. View once messages keep metadata only. Typing indicators of the other person reach the dashboard live.
+
+## Automation (per session, off by default)
+
+Human takeover pauses the webhooks of a chat for a set time after you reply from your phone. Batching joins quick texts from one person into one event. Auto statuses view and react with allow and block lists. Commands typed in your own chat (marker `!!` by default) pause and resume chats. Always online, read receipts and declining calls with a reply are also here. There are no numeric caps in any module.
+
+## Statuses
+
+Statuses your contacts post are stored for 48 hours. Pictures and videos go to your S3 bucket when one is set up.
+
+## Resending
+
+WhatsApp asks for a message again when a recipient could not read it. Sent messages are kept in a resend store for as long as temporary data lives, so a retry is answered even after a restart. Answered and unanswered requests are counted per session.
 
 ## What changed from the older gateway
 
-- Webhook retries now run up to 8 attempts over about 3 hours (the old gateway retried for about 5 minutes).
-- The sending answer is 202 with a queued message. The old gateway held the request until the message left.
-- Not ported: health based slowdowns and protected pauses, status posting helpers, batching and takeover detection. The older gateway's protocol patches for interactive messages were left out, since this version sends only text, images, documents and audio.
+- Webhook retries run up to 8 attempts over about 3 hours.
+- The sending answer is 202 with a queued message.
+- Ported: typing and recording time, duplicate and bulk rules, batching, takeover, self commands, auto statuses, call rejecting, presence.
+- Not ported: warm-up limits by number age, daily, hourly and per minute caps, cold outreach rules, health based slowdowns, the older gateway's protocol patches for interactive messages. Polls, buttons and lists are not sent by this version.
 - `MAX_CONNECTIONS` is still read as a fallback name for `MAX_SESSIONS`.
 
 ## Known limits of this version
 
-Inbound media files are not downloaded, only their type and caption are stored. View once messages keep metadata only. Group messages are stored with the group as the chat.
+Group messages are stored with the group as the chat and typing indicators are only watched for direct chats. Contacts are the ones WhatsApp has told the session about recently, kept for the same hours as other temporary data. Reactions, edits, deleting, read receipts and file downloads need the API and worker in one process. Replying to a status and reacting to one use the library's status path, which was written from its documentation and has not been tried against a real phone.

@@ -26,12 +26,12 @@ The service listens on `PORT` (default 3000) and answers `GET /health` with HTTP
 
 Four values are required. Everything else has a default. The full list is in `ENVIRONMENT.md` and `.env.example`.
 
-| Name | Meaning |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string. |
+| Name             | Meaning                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`   | PostgreSQL connection string.                                                              |
 | `ENCRYPTION_KEY` | At least 32 characters, 64 random hex characters is best. Never change it after first use. |
-| `ADMIN_USERNAME` | Username of the first owner account. |
-| `ADMIN_PASSWORD` | At least 12 characters, 16 or more is better. |
+| `ADMIN_USERNAME` | Username of the first owner account.                                                       |
+| `ADMIN_PASSWORD` | At least 12 characters, 16 or more is better.                                              |
 
 `BASE_URL` is optional. Set it to the public address (for example `https://gateway.example.com`) when you use your own domain. When it is missing, the service tries an address that Render, Railway or Fly expose in the environment, and otherwise falls back to `http://localhost:PORT` with a warning in the log.
 
@@ -63,7 +63,7 @@ Install Node 22, clone the repository, run `npm install`, export the environment
 A healthy start logs these lines in order:
 
 ```
-AllovWapp 1.1.0 listening on port 3000
+AllovWapp 1.2.0 listening on port 3000
 Database connected
 Migrations applied: 2
 Owner account ready
@@ -89,11 +89,19 @@ By default one process runs everything (`ALLOV_ROLE=all`). You can run two servi
 
 ## Troubleshooting
 
-| You see | Meaning |
-|---|---|
-| `AllovWapp cannot start. X is required` | Variable `X` is missing or empty. Add it and restart. |
-| `ENCRYPTION_KEY is too weak` | Use at least 32 characters with some variety. |
-| `/health` shows `database: error` with `authentication failed` | The username or password in `DATABASE_URL` is wrong. |
-| `/health` shows `secure connection failed` | Try `DATABASE_SSL=require`, or check `DATABASE_CA_CERT` when using `verify`. |
-| Sign in page shows a banner about the database | The database is not ready yet. The service keeps retrying. |
-| Sessions disconnect when the service is idle | The host is putting the service to sleep. Use an always on plan. |
+| You see                                                        | Meaning                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `AllovWapp cannot start. X is required`                        | Variable `X` is missing or empty. Add it and restart.                        |
+| `ENCRYPTION_KEY is too weak`                                   | Use at least 32 characters with some variety.                                |
+| `/health` shows `database: error` with `authentication failed` | The username or password in `DATABASE_URL` is wrong.                         |
+| `/health` shows `secure connection failed`                     | Try `DATABASE_SSL=require`, or check `DATABASE_CA_CERT` when using `verify`. |
+| Sign in page shows a banner about the database                 | The database is not ready yet. The service keeps retrying.                   |
+| Sessions disconnect when the service is idle                   | The host is putting the service to sleep. Use an always on plan.             |
+
+## Storage for statuses (optional)
+
+Status pictures and videos are kept in an S3 compatible bucket you own (Cloudflare R2, Backblaze B2, MinIO, AWS S3). Create a bucket and an access key that can read, write and delete in it, then enter the endpoint, bucket, region, key id and secret in Settings, Storage, and press Test the bucket. Without a bucket statuses are still listed, but their files are not kept. Files are served through this service, so the bucket can stay private.
+
+## Two processes (optional)
+
+With `ALLOV_ROLE=api` and `ALLOV_ROLE=worker` as separate processes, live updates travel through Postgres (`LISTEN` and `NOTIFY`). Sending, webhooks and statuses work. Actions that need the live WhatsApp socket (reactions, edits, deleting a message, read receipts, downloading a received file) are answered by the process that holds the connection, so they need the default single process. Settings, API key and rate limit caches refresh within 30 seconds in the other process.

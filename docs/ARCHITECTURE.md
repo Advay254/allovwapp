@@ -16,7 +16,7 @@ The server starts listening immediately and connects to the database in the back
 Nothing sits deeper than two levels below the repository root.
 
 ```
-server/   config  db  http  lib  auth  workspaces  audit  system  provider  sessions  messages  webhooks  keys  test
+server/   config  db  http  lib  auth  workspaces  audit  system  provider  sessions  messages  chats  statuses  automation  metrics  settings  storage  events  webhooks  keys  test
 web/      pages  components  lib  styles  public  test
 shared/   constants, error codes and TypeBox schemas used by both sides
 migrations/
@@ -25,14 +25,14 @@ migrations/
 ## Module rules
 
 - `provider` is the only folder that may import the WhatsApp library. Everything else uses its normalized types (`provider-types.ts`) and capability list (`provider-capabilities.ts`), so the library can be replaced.
-- The feature folders `auth`, `workspaces`, `audit`, `system`, `sessions`, `messages`, `webhooks` and `keys` talk to each other only through exported service functions. They never read each other's tables or files. For example, the maintenance sweep calls `pruneExpiredSessions` from auth and `pruneAuditLogs` from audit.
+- The feature folders `auth`, `workspaces`, `audit`, `system`, `sessions`, `messages`, `chats`, `statuses`, `automation`, `metrics`, `settings`, `storage`, `events`, `webhooks` and `keys` talk to each other only through exported service functions. They never read each other's tables or files. For example, the maintenance sweep calls `pruneExpiredSessions` from auth and `pruneAuditLogs` from audit.
 - `http`, `db`, `lib` and `config` are shared infrastructure.
 - Every service function that touches workspace data takes a workspace id and enforces it in the query. A workspace id from the browser is never trusted without checking membership. A non member receives the same `not_found` as a missing workspace.
 - Create a folder only when it holds working code. When a feature grows, add files with a name prefix (`session-list.ts`) instead of a sub folder.
 
 ## Database
 
-Every table is in the Postgres schema `allov`: `users`, `workspaces`, `workspace_members`, `auth_sessions`, `login_attempts`, `audit_logs`, `system_meta`, and from 1.1.0 `sessions`, `session_credentials`, `session_leases`, `session_challenges`, `session_events`, `api_keys`, `messages`, `webhook_endpoints`, `webhook_deliveries`. Every owned row carries `workspace_id`. Drizzle's bookkeeping table `__drizzle_migrations` is in the same schema.
+Every table is in the Postgres schema `allov`: `users`, `workspaces`, `workspace_members`, `auth_sessions`, `login_attempts`, `audit_logs`, `system_meta`, and from 1.1.0 `sessions`, `session_credentials`, `session_leases`, `session_challenges`, `session_events`, `api_keys`, `messages`, `webhook_endpoints`, `webhook_deliveries`, and from 1.2.0 `workspace_settings`, `metrics_hourly`, `chats`, `session_contacts`, `resend_store`, `statuses`. Every owned row carries `workspace_id`. Drizzle's bookkeeping table `__drizzle_migrations` is in the same schema.
 
 Migrations are SQL files in `migrations/` plus `migrations/meta/_journal.json`. They run at start on one dedicated connection that holds an advisory lock, so two instances starting together cannot collide. All pending migrations run in one transaction, so a failure leaves nothing half applied and stops the start with a message.
 
@@ -40,15 +40,15 @@ The initial migration was written by hand because the tooling could not be run w
 
 ## Naming conventions
 
-| Thing | Name |
-|---|---|
-| Repository and root folder | `allovwapp` |
-| Packages | `@allov/server`, `@allov/web`, `@allov/shared` |
-| Postgres schema | `allov` |
-| Session cookie | `__Host-allov_session` over HTTPS, `allov_session` otherwise |
-| CSRF header | `X-Allov-CSRF` |
-| Request id header | `X-Allov-Request-Id` |
-| Reserved secret token prefix | `allov_` |
+| Thing                        | Name                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| Repository and root folder   | `allovwapp`                                                  |
+| Packages                     | `@allov/server`, `@allov/web`, `@allov/shared`               |
+| Postgres schema              | `allov`                                                      |
+| Session cookie               | `__Host-allov_session` over HTTPS, `allov_session` otherwise |
+| CSRF header                  | `X-Allov-CSRF`                                               |
+| Request id header            | `X-Allov-Request-Id`                                         |
+| Reserved secret token prefix | `allov_`                                                     |
 
 The prefix `allov_` is reserved for secret tokens. Since 1.1.0 every API key starts with it. Do not use it for anything that is not a secret token.
 
@@ -69,22 +69,28 @@ The prefix `allov_` is reserved for secret tokens. Since 1.1.0 every API key sta
 Every error has the same shape and a request id:
 
 ```json
-{ "error": { "code": "forbidden", "message": "Your role does not allow this action.", "requestId": "req_1a2b3c4d5e6f7a8b" } }
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Your role does not allow this action.",
+    "requestId": "req_1a2b3c4d5e6f7a8b"
+  }
+}
 ```
 
-| Code | Status | Meaning |
-|---|---|---|
-| `validation_failed` | 400 (415 for compressed bodies) | The request was not valid. |
-| `unauthenticated` | 401 | Not signed in or the session ended. |
-| `invalid_credentials` | 401 | Wrong username or password (the same answer for both). |
-| `csrf_failed` | 403 | The CSRF header is missing or wrong. |
-| `forbidden` | 403 | The member's role does not allow the action. |
-| `not_found` | 404 | Missing, or not visible to this user. |
-| `payload_too_large` | 413 | Body over 1 MB. |
-| `too_many_attempts` | 429 | Sign in paused. `Retry-After` says for how long. |
-| `rate_limited` | 429 | General API rate limit. |
-| `internal_error` | 500 | Unexpected failure. Details are only in the server log. |
-| `database_unavailable` | 503 | The database is not ready yet. |
+| Code                   | Status                          | Meaning                                                 |
+| ---------------------- | ------------------------------- | ------------------------------------------------------- |
+| `validation_failed`    | 400 (415 for compressed bodies) | The request was not valid.                              |
+| `unauthenticated`      | 401                             | Not signed in or the session ended.                     |
+| `invalid_credentials`  | 401                             | Wrong username or password (the same answer for both).  |
+| `csrf_failed`          | 403                             | The CSRF header is missing or wrong.                    |
+| `forbidden`            | 403                             | The member's role does not allow the action.            |
+| `not_found`            | 404                             | Missing, or not visible to this user.                   |
+| `payload_too_large`    | 413                             | Body over 1 MB.                                         |
+| `too_many_attempts`    | 429                             | Sign in paused. `Retry-After` says for how long.        |
+| `rate_limited`         | 429                             | General API rate limit.                                 |
+| `internal_error`       | 500                             | Unexpected failure. Details are only in the server log. |
+| `database_unavailable` | 503                             | The database is not ready yet.                          |
 
 Stack traces, SQL, file paths and library messages never reach the browser.
 
@@ -101,3 +107,15 @@ The general API rate limit (300 requests per minute per address, 20 for sign in)
 7. Record important actions with `recordAudit`.
 8. Add a page in `web/pages/` and a navigation item only when the page is real.
 9. Add tests in `server/test/` and `web/test/`, including a workspace isolation test.
+
+## Platform layer (1.2.0)
+
+- **Settings** live in `workspace_settings` (one row per workspace, validated by one schema in `shared/settings.ts`, defaults in the same file). A secret (the storage key) is encrypted. Settings are cached 30 seconds, and cleared at once in the process that changed them.
+- **Rate limits** are in memory (`server/http/rate-limit.ts`), counted per process: per address for public pages and sign in, per user, per API key and per session for sends. Answers carry `RateLimit-*` headers.
+- **Step up confirmation**: `POST /auth/confirm` checks the password again (with the same throttle as sign in) and issues a single use token bound to one action and one target. Tokens are kept as hashes in memory for 60 seconds.
+- **Live updates**: one Server Sent Events stream. The notices carry only ids. With separate API and worker processes they travel through Postgres `NOTIFY`.
+- **Counters**: events are counted in memory and written to `metrics_hourly` once a minute. The overview reads that table and never scans messages.
+- **Retention**: one job every hour deletes in batches of 1000 temporary data older than the hours in Settings, and expired statuses with their files. Permanent: accounts, sessions, keys, webhook endpoints, audit entries, hourly counters.
+- **Polling**: the sender sleeps 4 seconds when nothing is queued and wakes at once in the same process. The supervisor polls every 2 seconds only while a session is changing, otherwise every 5 seconds, and every 15 seconds with no sessions.
+- **Storage**: `server/storage` signs requests with `aws4fetch` and uses path style addresses.
+- **Documentation**: `/openapi.json` is generated from the route schemas by `@fastify/swagger`. `/docs` and `/llms.txt` are rendered by the server.
