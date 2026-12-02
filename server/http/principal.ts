@@ -1,7 +1,13 @@
-import { and, eq, isNull, or, lt, sql } from 'drizzle-orm';
-import type { FastifyRequest } from 'fastify';
-import { API_KEY_PREFIX, WORKSPACE_HEADER, type ApiKeyScope, type WorkspaceRole } from '@allov/shared';
-import { apiKeys } from '../db/schema.js';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  API_KEY_PREFIX,
+  WORKSPACE_HEADER,
+  type ApiKeyScope,
+  type WorkspaceRole,
+} from '@allov/shared';
+import { lookupKey, noteKeyUsed } from '../keys/apikey-cache.js';
+import { getSettings } from '../settings/settings-store.js';
+import { enforce, limiter } from './rate-limit.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { safeEqual, sha256Hex } from '../lib/crypto.js';
@@ -40,15 +46,32 @@ export function keyPrefixOf(key: string): string {
  */
 export function authenticatePrincipal(ctx: AppContext) {
   const cookieAuth = authenticate(ctx);
-  return async (request: FastifyRequest): Promise<void> => {
+  const settings = getSettings(ctx);
+  return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
     const header = request.headers.authorization;
     if (typeof header === 'string' && /^Bearer\s/i.test(header)) {
-      request.principal = await principalFromKey(ctx, header.replace(/^Bearer\s+/i, '').trim());
+      const security = settings.instance().security;
+      // Failed key checks count against the address, so a key cannot be guessed at speed.
+      try {
+        request.principal = await principalFromKey(ctx, header.replace(/^Bearer\s+/i, '').trim());
+      } catch (err) {
+        enforce(reply, limiter.hit(`public:${request.ip}`, security.publicPerMinute));
+        throw err;
+      }
+      const key = request.principal.keyId ?? '';
+      enforce(reply, limiter.hit(`key:${key}`, security.apiKeyPerMinute));
       return;
+    }
+    if (!request.cookies || Object.keys(request.cookies).length === 0) {
+      enforce(
+        reply,
+        limiter.hit(`public:${request.ip}`, settings.instance().security.publicPerMinute),
+      );
     }
     await cookieAuth(request);
     const auth = request.auth;
     if (!auth) throw new AppError('unauthenticated');
+    enforce(reply, limiter.hit(`user:${auth.userId}`, settings.instance().security.userPerMinute));
     const db = ctx.database.db;
     const asked = request.headers[WORKSPACE_HEADER.toLowerCase()];
     let workspaceId: string | undefined;
@@ -75,24 +98,9 @@ export function authenticatePrincipal(ctx: AppContext) {
 
 async function principalFromKey(ctx: AppContext, key: string): Promise<Principal> {
   if (!KEY_PATTERN.test(key)) throw new AppError('invalid_api_key');
-  const db = ctx.database.db;
-  const rows = await db
-    .select()
-    .from(apiKeys)
-    .where(and(eq(apiKeys.prefix, keyPrefixOf(key)), isNull(apiKeys.revokedAt)))
-    .limit(1);
-  const row = rows[0];
+  const row = await lookupKey(ctx.database.db, keyPrefixOf(key));
   if (!row || !safeEqual(row.secretHash, sha256Hex(key))) throw new AppError('invalid_api_key');
-  // Written at most once a minute, so a busy key does not turn every call into a write.
-  await db
-    .update(apiKeys)
-    .set({ lastUsedAt: sql`now()` })
-    .where(
-      and(
-        eq(apiKeys.id, row.id),
-        or(isNull(apiKeys.lastUsedAt), lt(apiKeys.lastUsedAt, sql`now() - interval '60 seconds'`)),
-      ),
-    );
+  noteKeyUsed(() => ctx.database.db, row.id);
   return {
     kind: 'key',
     workspaceId: row.workspaceId,

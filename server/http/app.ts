@@ -1,14 +1,20 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import cookie from '@fastify/cookie';
-import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import { API_PREFIX, REQUEST_ID_HEADER } from '@allov/shared';
 import { registerAuditRoutes } from '../audit/audit-routes.js';
 import { registerAuthRoutes } from '../auth/auth-routes.js';
 import { registerApiKeyRoutes } from '../keys/apikey-routes.js';
+import { registerChatRoutes } from '../chats/chat-routes.js';
+import { registerEventRoutes } from '../events/event-routes.js';
+import { registerMessageActionRoutes } from '../messages/message-action-routes.js';
 import { registerMessageRoutes } from '../messages/message-routes.js';
+import { registerMetricsRoutes } from '../metrics/metrics-routes.js';
+import { registerSettingsRoutes } from '../settings/settings-routes.js';
+import { registerStatusRoutes } from '../statuses/status-routes.js';
+import { registerAutomationRoutes } from '../sessions/session-automation-routes.js';
 import { registerSessionRoutes } from '../sessions/session-routes.js';
 import { registerWebhookRoutes } from '../webhooks/webhook-routes.js';
 import { AppError } from '../lib/app-error.js';
@@ -17,6 +23,7 @@ import { createCryptoBox } from '../lib/crypto-box.js';
 import { registerSystemRoutes } from '../system/system-routes.js';
 import { registerWorkspaceRoutes } from '../workspaces/workspace-routes.js';
 import { registerErrorHandling } from './error-handler.js';
+import { registerDocsRoutes } from './docs-routes.js';
 import { registerPublicRoutes } from './public-routes.js';
 import { applySecurityHeaders } from './security-headers.js';
 import { createSpa, findWebDist } from './spa.js';
@@ -40,11 +47,12 @@ export async function buildApp(
   const app = Fastify({
     // Typed as the base logger so the app keeps the plain FastifyInstance type everywhere.
     loggerInstance: ctx.logger as FastifyBaseLogger,
-    trustProxy: 1,
+    // Trust exactly one proxy hop, the platform's own. A client cannot add more.
+    trustProxy: (_address: string, hop: number) => hop < 1,
     bodyLimit: BODY_LIMIT_BYTES,
     // Ids are generated here and never taken from the client, so logs cannot be poisoned.
     genReqId: () => `req_${randomBytes(8).toString('hex')}`,
-    requestIdLogLabel: 'requestId',
+    logController: new LogController({ requestIdLogLabel: 'requestId' }),
     forceCloseConnections: 'idle',
     ajv: { customOptions: { removeAdditional: false, coerceTypes: 'array', allErrors: false } },
   });
@@ -87,24 +95,16 @@ export async function buildApp(
       index: false,
       allowedPath: (path) => !path.endsWith('.map'),
       setHeaders: (res) => {
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.header('Cache-Control', 'public, max-age=31536000, immutable');
       },
     });
   }
 
+  await registerDocsRoutes(app, ctx);
   registerPublicRoutes(app, ctx, spa, webDist);
 
   await app.register(
     async (api) => {
-      await api.register(rateLimit, {
-        max: 300,
-        timeWindow: '1 minute',
-        keyGenerator: (request) => request.ip,
-        errorResponseBuilder: (_request, context) =>
-          new AppError('rate_limited', {
-            headers: { 'Retry-After': String(Math.max(1, Math.ceil(context.ttl / 1000))) },
-          }),
-      });
       api.addHook('onRequest', async () => {
         if (!ctx.database.isReady()) throw new AppError('database_unavailable');
       });
@@ -117,6 +117,13 @@ export async function buildApp(
       registerMessageRoutes(api, ctx);
       registerApiKeyRoutes(api, ctx);
       registerWebhookRoutes(api, ctx, box);
+      registerChatRoutes(api, ctx);
+      registerMessageActionRoutes(api, ctx);
+      registerStatusRoutes(api, ctx);
+      registerSettingsRoutes(api, ctx);
+      registerMetricsRoutes(api, ctx);
+      registerAutomationRoutes(api, ctx);
+      registerEventRoutes(api, ctx);
     },
     { prefix: API_PREFIX },
   );

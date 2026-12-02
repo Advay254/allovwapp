@@ -1,9 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 import { APP_VERSION, DASHBOARD_PATHS } from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
+import { getSettings } from '../settings/settings-store.js';
+import { enforce, limiter } from './rate-limit.js';
 import type { Spa } from './spa.js';
 
-const PUBLIC_FILES = ['favicon.svg', 'logo.svg', 'logo-symbol.svg', 'logo-white.svg', 'logo-dark.svg'];
+const PUBLIC_FILES = [
+  'favicon.svg',
+  'logo.svg',
+  'logo-symbol.svg',
+  'logo-white.svg',
+  'logo-dark.svg',
+];
 
 export function registerPublicRoutes(
   app: FastifyInstance,
@@ -24,7 +32,11 @@ export function registerPublicRoutes(
     };
   });
 
-  app.get('/robots.txt', async (_request, reply) => {
+  app.get('/robots.txt', async (request, reply) => {
+    enforce(
+      reply,
+      limiter.hit(`public:${request.ip}`, getSettings(ctx).instance().security.publicPerMinute),
+    );
     // The dashboard path is never listed here. It is protected by sign in, not by secrecy.
     return reply
       .type('text/plain; charset=utf-8')
@@ -32,7 +44,11 @@ export function registerPublicRoutes(
       .send(`User-agent: *\nAllow: /\n\nSitemap: ${config.baseUrl}/sitemap.xml\n`);
   });
 
-  app.get('/sitemap.xml', async (_request, reply) => {
+  app.get('/sitemap.xml', async (request, reply) => {
+    enforce(
+      reply,
+      limiter.hit(`public:${request.ip}`, getSettings(ctx).instance().security.publicPerMinute),
+    );
     return reply
       .type('application/xml; charset=utf-8')
       .header('cache-control', 'public, max-age=3600')
@@ -40,11 +56,16 @@ export function registerPublicRoutes(
         '<?xml version="1.0" encoding="UTF-8"?>\n' +
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
           `  <url><loc>${config.baseUrl}/</loc></url>\n` +
+          `  <url><loc>${config.baseUrl}/docs</loc></url>\n` +
           '</urlset>\n',
       );
   });
 
-  app.get('/', async (_request, reply) => {
+  app.get('/', async (request, reply) => {
+    enforce(
+      reply,
+      limiter.hit(`public:${request.ip}`, getSettings(ctx).instance().security.publicPerMinute),
+    );
     return reply
       .type('text/html; charset=utf-8')
       .header('cache-control', 'public, max-age=300')
