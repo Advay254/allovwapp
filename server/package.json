@@ -1,6 +1,6 @@
 {
   "name": "@allov/server",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
@@ -10,16 +10,17 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@allov/shared": "1.1.0",
+    "@allov/shared": "1.2.0",
     "@fastify/cookie": "11.0.2",
-    "@fastify/rate-limit": "10.2.2",
-    "@fastify/static": "8.0.4",
+    "@fastify/static": "11.0.0",
+    "@fastify/swagger": "9.9.5",
     "@fastify/type-provider-typebox": "5.1.0",
     "@node-rs/argon2": "2.0.2",
     "@sinclair/typebox": "0.34.14",
     "@whiskeysockets/baileys": "6.7.24",
-    "drizzle-orm": "0.38.4",
-    "fastify": "5.2.1",
+    "aws4fetch": "1.0.20",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
     "pg": "8.13.1",
     "pino": "9.6.0"
   },

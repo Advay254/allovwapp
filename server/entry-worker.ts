@@ -4,6 +4,7 @@ import { createCryptoBox } from './lib/crypto-box.js';
 import { describeError } from './lib/log.js';
 import { MessageEngine } from './messages/message-engine.js';
 import { createProvider, installConsoleFilter } from './provider/provider-index.js';
+import { setConnectionSource } from './sessions/session-connections.js';
 import { SessionSupervisor } from './sessions/session-supervisor.js';
 import { createRetentionJob } from './system/system-retention.js';
 import { createSweepJob } from './system/system-sweep.js';
@@ -25,7 +26,11 @@ export function startWorker(ctx: AppContext): { stop: () => Promise<void> } {
   const box = createCryptoBox(ctx.config.encryptionKey);
   const engine = new MessageEngine(ctx);
   const supervisor = new SessionSupervisor(ctx, createProvider(ctx.logger), box, engine.hooks);
-  engine.setConnectionSource((sessionId) => supervisor.getConnection(sessionId));
+  engine.setConnectionSource({
+    getConnection: (sessionId) => supervisor.getConnection(sessionId),
+    connectedRefs: () => supervisor.connectedRefs(),
+  });
+  setConnectionSource((sessionId) => supervisor.getConnection(sessionId));
   const deliverer = new WebhookDeliverer(ctx, box);
 
   // The loops wait for the database themselves, so they can start right away.
@@ -37,7 +42,10 @@ export function startWorker(ctx: AppContext): { stop: () => Promise<void> } {
     stop: async () => {
       // Sockets first: they flush credentials and give back their leases while the database is open.
       await supervisor.stop().catch((err: unknown) => {
-        ctx.logger.error({ err: describeError(err) }, 'Could not stop the session supervisor cleanly');
+        ctx.logger.error(
+          { err: describeError(err) },
+          'Could not stop the session supervisor cleanly',
+        );
       });
       await engine.stop();
       await deliverer.stop();

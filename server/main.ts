@@ -5,6 +5,8 @@ import { warmPasswordHashing } from './auth/auth-password.js';
 import { ConfigError, loadConfig } from './config/index.js';
 import { Database } from './db/connection.js';
 import { startApi } from './entry-api.js';
+import { startEventLink } from './events/event-link.js';
+import { getSettings } from './settings/settings-store.js';
 import { startWorker } from './entry-worker.js';
 import type { AppContext } from './lib/context.js';
 import { createLogger, describeError } from './lib/log.js';
@@ -42,6 +44,16 @@ async function main(): Promise<void> {
     setInterval(() => undefined, 60 * 60 * 1000);
   }
   const worker = runsWorker ? startWorker(ctx) : null;
+  const link = startEventLink(ctx);
+
+  // Instance wide settings (rate limits) are read from memory. They are refreshed here.
+  const settings = getSettings(ctx);
+  database.onReady(async () => {
+    await settings.refreshInstance();
+  });
+  setInterval(() => {
+    if (database.isReady()) void settings.refreshInstance().catch(() => undefined);
+  }, 30_000).unref();
 
   void warmPasswordHashing().catch(() => undefined);
   if (runsApi) database.onReady(() => ensureOwnerAccount(ctx));
@@ -62,6 +74,7 @@ async function main(): Promise<void> {
     try {
       if (app) await app.close();
       if (worker) await worker.stop();
+      await link.stop();
       await database.close();
     } catch (err) {
       logger.error({ err: describeError(err) }, 'Error during shut down');
