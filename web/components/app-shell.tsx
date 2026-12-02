@@ -1,39 +1,132 @@
-import { KeyRound, LayoutDashboard, MessageSquare, Settings, Smartphone, Webhook, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  CircleDot,
+  Ellipsis,
+  History,
+  KeyRound,
+  LayoutDashboard,
+  MessageCircle,
+  MessageSquare,
+  Settings,
+  Smartphone,
+  Webhook,
+  type LucideIcon,
+} from 'lucide-react';
+import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { runtimeConfig } from '../lib/config';
+import { useLiveStream } from '../lib/live';
 import { useSession } from '../lib/session';
 import { useDocumentTitle } from '../lib/use-title';
 import { AccountMenu } from './account-menu';
+import { CommandPalette, type PaletteItem } from './command-palette';
 import { DbBanner } from './db-banner';
 import { Logo } from './logo';
+import { CardSkeleton } from './skeleton';
 
 interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  external?: boolean;
 }
+
+interface NavGroup {
+  /** Null for the first group, which has no heading. */
+  heading: string | null;
+  items: NavItem[];
+}
+
+const linkClass = (isActive: boolean) =>
+  `flex min-h-11 items-center gap-3 rounded-md border-l-4 px-3 text-sm no-underline ${
+    isActive
+      ? 'border-brand bg-canvas font-semibold text-ink'
+      : 'border-transparent text-muted hover:bg-canvas hover:text-ink'
+  }`;
 
 export function AppShell() {
   const session = useSession();
   const location = useLocation();
   const { prefix } = runtimeConfig();
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useLiveStream();
 
-  const items: NavItem[] = [
-    { to: prefix, label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: `${prefix}/sessions`, label: 'Sessions', icon: Smartphone },
-    { to: `${prefix}/messages`, label: 'Messages', icon: MessageSquare },
-    { to: `${prefix}/api-keys`, label: 'API keys', icon: KeyRound },
-    { to: `${prefix}/webhooks`, label: 'Webhooks', icon: Webhook },
-    { to: `${prefix}/settings`, label: 'Settings', icon: Settings },
+  const groups: NavGroup[] = [
+    { heading: null, items: [{ to: prefix, label: 'Overview', icon: LayoutDashboard, end: true }] },
+    {
+      heading: 'Messaging',
+      items: [
+        { to: `${prefix}/sessions`, label: 'Sessions', icon: Smartphone },
+        { to: `${prefix}/chats`, label: 'Chats', icon: MessageCircle },
+        { to: `${prefix}/statuses`, label: 'Statuses', icon: CircleDot },
+        { to: `${prefix}/messages`, label: 'Messages', icon: MessageSquare },
+      ],
+    },
+    {
+      heading: 'Developers',
+      items: [
+        { to: `${prefix}/api-keys`, label: 'API keys', icon: KeyRound },
+        { to: `${prefix}/webhooks`, label: 'Webhooks', icon: Webhook },
+        { to: '/docs', label: 'API reference', icon: BookOpen, external: true },
+      ],
+    },
+    {
+      heading: 'Workspace',
+      items: [
+        { to: `${prefix}/settings`, label: 'Settings', icon: Settings },
+        { to: `${prefix}/audit`, label: 'Activity', icon: History },
+      ],
+    },
   ];
+  const flat = groups.flatMap((group) => group.items);
   const path = location.pathname.replace(/\/+$/, '');
   const title =
-    items.find((item) => !item.end && (path === item.to || path.startsWith(`${item.to}/`)))?.label ?? 'Overview';
+    flat.find(
+      (item) => !item.end && !item.external && (path === item.to || path.startsWith(`${item.to}/`)),
+    )?.label ?? 'Overview';
   useDocumentTitle(title);
 
+  const palette: PaletteItem[] = groups.flatMap((group) =>
+    group.items.map((item) => ({
+      label: item.label,
+      to: item.to,
+      group: group.heading ?? 'Home',
+      external: item.external,
+    })),
+  );
   const username = session.data?.user.username ?? '';
   const workspace = session.data?.workspaces[0];
+  const toggle = (heading: string) =>
+    setCollapsed(
+      collapsed.includes(heading)
+        ? collapsed.filter((h) => h !== heading)
+        : [...collapsed, heading],
+    );
+
+  const renderLink = (item: NavItem, onClick?: () => void) =>
+    item.external ? (
+      <a href={item.to} className={linkClass(false)}>
+        <item.icon className="h-5 w-5" aria-hidden="true" />
+        {item.label}
+      </a>
+    ) : (
+      <NavLink
+        to={item.to}
+        end={item.end}
+        onClick={onClick}
+        className={({ isActive }) => linkClass(isActive)}
+      >
+        <item.icon className="h-5 w-5" aria-hidden="true" />
+        {item.label}
+      </NavLink>
+    );
+
+  const mobileMain = ['Overview', 'Sessions', 'Chats', 'Messages'];
+  const mobileItems = flat.filter((item) => mobileMain.includes(item.label));
+  const mobileMore = flat.filter((item) => !mobileMain.includes(item.label));
 
   return (
     <div className="min-h-screen bg-canvas text-ink lg:flex">
@@ -46,27 +139,35 @@ export function AppShell() {
         <div className="flex h-14 items-center px-5">
           <Logo />
         </div>
-        <nav aria-label="Primary" className="flex-1 px-3 py-4">
-          <ul className="space-y-1">
-            {items.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.end}
-                  className={({ isActive }) =>
-                    `flex min-h-11 items-center gap-3 rounded-md border-l-4 px-3 text-sm no-underline ${
-                      isActive
-                        ? 'border-brand bg-canvas font-semibold text-ink'
-                        : 'border-transparent text-muted hover:bg-canvas hover:text-ink'
-                    }`
-                  }
-                >
-                  <item.icon className="h-5 w-5" aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-2">
+          {groups.map((group) => {
+            const closed = group.heading !== null && collapsed.includes(group.heading);
+            const listId = `nav-${group.heading ?? 'home'}`;
+            return (
+              <div key={group.heading ?? 'home'} className="mb-2">
+                {group.heading ? (
+                  <button
+                    type="button"
+                    onClick={() => toggle(group.heading as string)}
+                    aria-expanded={!closed}
+                    aria-controls={listId}
+                    className="flex min-h-11 w-full items-center justify-between px-3 text-xs font-semibold uppercase tracking-wide text-muted"
+                  >
+                    {group.heading}
+                    <ChevronDown
+                      className={`h-4 w-4 ${closed ? '-rotate-90' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : null}
+                <ul id={listId} className="space-y-1" hidden={closed}>
+                  {group.items.map((item) => (
+                    <li key={item.to}>{renderLink(item)}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
         {workspace ? (
           <div className="border-t border-line px-5 py-4">
@@ -77,40 +178,56 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex min-h-14 items-center gap-4 border-b border-line bg-surface px-4 md:px-6">
+        <header className="sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 md:px-6">
           <Logo className="lg:hidden" />
           {/* 768 to 1023 pixels: links sit in the top bar */}
           <nav aria-label="Primary" className="hidden md:block lg:hidden">
             <ul className="flex gap-1">
-              {items.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      `inline-flex min-h-11 items-center rounded-md px-3 text-sm no-underline ${
-                        isActive
-                          ? 'bg-canvas font-semibold text-ink underline decoration-brand decoration-2 underline-offset-8'
-                          : 'text-muted hover:text-ink'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
+              {flat
+                .filter((item) => !item.external)
+                .map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        `inline-flex min-h-11 items-center rounded-md px-2 text-sm no-underline ${
+                          isActive
+                            ? 'bg-canvas font-semibold text-ink underline decoration-brand decoration-2 underline-offset-8'
+                            : 'text-muted hover:text-ink'
+                        }`
+                      }
+                    >
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
             </ul>
           </nav>
-          <h1 className="hidden font-display text-xl font-semibold lg:block">{title}</h1>
-          <div className="ml-auto">
+          <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
+            <ol className="flex items-center gap-2 text-sm text-muted">
+              <li>{workspace?.name ?? 'Workspace'}</li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page">
+                <h1 className="font-display text-xl font-semibold text-ink">{title}</h1>
+              </li>
+            </ol>
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <CommandPalette items={palette} />
             <AccountMenu username={username} />
           </div>
         </header>
 
         <DbBanner />
 
-        <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 pb-28 md:px-6 md:pb-10">
-          <Outlet />
+        <main
+          id="main"
+          className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 md:px-6 md:pb-10"
+        >
+          <Suspense fallback={<CardSkeleton rows={4} />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
@@ -119,18 +236,21 @@ export function AppShell() {
         aria-label="Primary"
         className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface md:hidden"
       >
-        <ul className="grid grid-cols-6">
-          {items.map((item) => (
+        {moreOpen ? (
+          <ul className="grid grid-cols-2 gap-1 border-b border-line p-2">
+            {mobileMore.map((item) => (
+              <li key={item.to}>{renderLink(item, () => setMoreOpen(false))}</li>
+            ))}
+          </ul>
+        ) : null}
+        <ul className="grid grid-cols-5">
+          {mobileItems.map((item) => (
             <li key={item.to}>
               <NavLink
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-4 px-0.5 text-center text-xs no-underline ${
-                    isActive
-                      ? 'border-brand font-semibold text-ink'
-                      : 'border-transparent text-muted'
-                  }`
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-4 px-0.5 text-center text-xs no-underline ${isActive ? 'border-brand font-semibold text-ink' : 'border-transparent text-muted'}`
                 }
               >
                 <item.icon className="h-5 w-5" aria-hidden="true" />
@@ -138,6 +258,17 @@ export function AppShell() {
               </NavLink>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen(!moreOpen)}
+              className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 border-t-4 border-transparent px-0.5 text-xs text-muted"
+            >
+              <Ellipsis className="h-5 w-5" aria-hidden="true" />
+              More
+            </button>
+          </li>
         </ul>
       </nav>
     </div>
