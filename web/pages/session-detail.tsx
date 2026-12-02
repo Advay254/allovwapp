@@ -6,7 +6,7 @@ import type { GatewaySession } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { Card, Stat } from '../components/card';
-import { Dialog } from '../components/dialog';
+import { ConfirmDialog } from '../components/confirm-dialog';
 import { ErrorBlock } from '../components/error-block';
 import { SessionStatus } from '../components/session-status';
 import { CardSkeleton } from '../components/skeleton';
@@ -15,10 +15,11 @@ import { runtimeConfig } from '../lib/config';
 import { absoluteTime, closeCodeLabel, relativeTime, sessionStatusInfo } from '../lib/format';
 import { useDocumentTitle } from '../lib/use-title';
 import { useCanWrite } from '../lib/use-write-access';
+import { AutomationPanel } from './session-automation';
 import { SessionHistory } from './session-history';
 import { SessionLinkPanel } from './session-link-panel';
 
-type Confirm = 'logout' | 'delete' | null;
+type Confirm = 'logout' | 'disconnect' | 'delete' | null;
 
 export function SessionDetailPage() {
   const { id = '' } = useParams();
@@ -40,23 +41,25 @@ export function SessionDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['gw-sessions'] });
     void queryClient.invalidateQueries({ queryKey: ['gw-events', id] });
   };
-  const action = useMutation({
-    mutationFn: (kind: 'connect' | 'disconnect' | 'logout') => api.post<GatewaySession>(`/sessions/${id}/${kind}`),
-    onSuccess: () => {
-      setConfirm(null);
-      refresh();
-    },
+  const connect = useMutation({
+    mutationFn: () => api.post<GatewaySession>(`/sessions/${id}/connect`),
+    onSuccess: refresh,
   });
-  const remove = useMutation({
-    mutationFn: () => api.del<{ ok: boolean; pending: boolean }>(`/sessions/${id}`),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['gw-sessions'] });
-      navigate(`${prefix}/sessions`);
-    },
-  });
+  const confirmed = (kind: 'disconnect' | 'logout') => async (token: string) => {
+    await api.post<GatewaySession>(`/sessions/${id}/${kind}`, {}, { confirm: token });
+    refresh();
+  };
+  const removeConfirmed = async (token: string) => {
+    await api.del<{ ok: boolean; pending: boolean }>(`/sessions/${id}`, { confirm: token });
+    void queryClient.invalidateQueries({ queryKey: ['gw-sessions'] });
+    navigate(`${prefix}/sessions`);
+  };
 
   const back = (
-    <Link to={`${prefix}/sessions`} className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm">
+    <Link
+      to={`${prefix}/sessions`}
+      className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm"
+    >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       All sessions
     </Link>
@@ -76,7 +79,9 @@ export function SessionDetailPage() {
       <>
         {back}
         {notFound ? (
-          <Banner tone="warning" title="That session was not found">It may have been deleted.</Banner>
+          <Banner tone="warning" title="That session was not found">
+            It may have been deleted.
+          </Banner>
         ) : (
           <ErrorBlock error={session.error} onRetry={() => void session.refetch()} />
         )}
@@ -87,7 +92,8 @@ export function SessionDetailPage() {
   const data = session.data;
   const info = sessionStatusInfo(data.status);
   const online = ['connected', 'connecting', 'reconnecting', 'qr_required'].includes(data.status);
-  const removing = data.desiredState === 'logout_requested' || data.desiredState === 'delete_requested';
+  const removing =
+    data.desiredState === 'logout_requested' || data.desiredState === 'delete_requested';
   const note = data.lastError ?? closeCodeLabel(data.lastCloseCode);
 
   return (
@@ -103,38 +109,66 @@ export function SessionDetailPage() {
 
       <div className="space-y-6">
         {note && ['error', 'logged_out', 'disconnected', 'reconnecting'].includes(data.status) ? (
-          <Banner tone={data.status === 'reconnecting' ? 'warning' : 'danger'} title="Last note from the connection">
+          <Banner
+            tone={data.status === 'reconnecting' ? 'warning' : 'danger'}
+            title="Last note from the connection"
+          >
             {note}
           </Banner>
         ) : null}
         {removing ? (
           <Banner tone="info" title="Working on it">
-            This session is being {data.desiredState === 'delete_requested' ? 'deleted' : 'logged out'}. The page updates when it is done.
+            This session is being{' '}
+            {data.desiredState === 'delete_requested' ? 'deleted' : 'logged out'}. The page updates
+            when it is done.
           </Banner>
         ) : null}
 
         <Card title="Details">
           <dl className="grid gap-4 sm:grid-cols-3">
-            <Stat label="Phone number">{data.phoneNumber ? `+${data.phoneNumber}` : 'Not linked'}</Stat>
+            <Stat label="Phone number">
+              {data.phoneNumber ? `+${data.phoneNumber}` : 'Not linked'}
+            </Stat>
             <Stat label="Linked">
-              {data.linkedAt ? <time dateTime={data.linkedAt} title={absoluteTime(data.linkedAt)}>{relativeTime(data.linkedAt)}</time> : 'No'}
+              {data.linkedAt ? (
+                <time dateTime={data.linkedAt} title={absoluteTime(data.linkedAt)}>
+                  {relativeTime(data.linkedAt)}
+                </time>
+              ) : (
+                'No'
+              )}
             </Stat>
             <Stat label="Last online">
               {data.lastConnectedAt ? (
-                <time dateTime={data.lastConnectedAt} title={absoluteTime(data.lastConnectedAt)}>{relativeTime(data.lastConnectedAt)}</time>
+                <time dateTime={data.lastConnectedAt} title={absoluteTime(data.lastConnectedAt)}>
+                  {relativeTime(data.lastConnectedAt)}
+                </time>
               ) : (
                 'Never'
               )}
             </Stat>
           </dl>
+          {data.linked ? (
+            <p className="mt-4 text-sm text-muted">
+              Resend requests from WhatsApp: {data.retriesAnswered} answered,{' '}
+              {data.retriesUnanswered} not answered.{' '}
+              <a
+                href={`/api/v1/sessions/${data.id}/contacts.csv`}
+                className="inline-flex min-h-11 items-center"
+                download
+              >
+                Download contacts (CSV)
+              </a>
+            </p>
+          ) : null}
           {canWrite && data.linked && !removing ? (
             <div className="mt-5 flex flex-wrap gap-3">
               {online ? (
-                <Button variant="secondary" icon={Plug} loading={action.isPending && action.variables === 'disconnect'} onClick={() => action.mutate('disconnect')}>
+                <Button variant="secondary" icon={Plug} onClick={() => setConfirm('disconnect')}>
                   Disconnect
                 </Button>
               ) : (
-                <Button icon={PlugZap} loading={action.isPending && action.variables === 'connect'} onClick={() => action.mutate('connect')}>
+                <Button icon={PlugZap} loading={connect.isPending} onClick={() => connect.mutate()}>
                   Connect
                 </Button>
               )}
@@ -144,15 +178,21 @@ export function SessionDetailPage() {
             </div>
           ) : null}
           <div aria-live="polite" className="mt-3">
-            {action.error instanceof ApiError ? <Banner tone="danger" title={action.error.message} /> : null}
+            {connect.error instanceof ApiError ? (
+              <Banner tone="danger" title={connect.error.message} />
+            ) : null}
           </div>
         </Card>
 
         <SessionLinkPanel session={data} />
+        <AutomationPanel session={data} />
         <SessionHistory sessionId={data.id} />
 
         {canWrite && !removing ? (
-          <Card title="Delete session" description="Removes the session, its stored credentials and its messages. This cannot be undone.">
+          <Card
+            title="Delete session"
+            description="Removes the session, its stored credentials and its messages. This cannot be undone."
+          >
             <Button variant="danger" icon={Trash2} onClick={() => setConfirm('delete')}>
               Delete session
             </Button>
@@ -160,29 +200,36 @@ export function SessionDetailPage() {
         ) : null}
       </div>
 
-      <Dialog open={confirm === 'logout'} onClose={() => setConfirm(null)} title="Log out this phone?">
-        <p className="text-sm text-muted">
-          The phone is unlinked from WhatsApp and the stored credentials are deleted. To use the number again you link it again.
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Button variant="secondary" onClick={() => setConfirm(null)}>Keep it linked</Button>
-          <Button variant="danger" loading={action.isPending && action.variables === 'logout'} onClick={() => action.mutate('logout')}>
-            Log out
-          </Button>
-        </div>
-      </Dialog>
-      <Dialog open={confirm === 'delete'} onClose={() => setConfirm(null)} title="Delete this session?">
-        <p className="text-sm text-muted">
-          {data.linked ? 'The phone is logged out first. ' : ''}The session, its credentials and its messages are removed for good.
-        </p>
-        {remove.error instanceof ApiError ? <div className="mt-3"><Banner tone="danger" title={remove.error.message} /></div> : null}
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Button variant="secondary" onClick={() => setConfirm(null)}>Cancel</Button>
-          <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate()}>
-            Delete session
-          </Button>
-        </div>
-      </Dialog>
+      <ConfirmDialog
+        open={confirm === 'disconnect'}
+        onClose={() => setConfirm(null)}
+        title="Disconnect this session?"
+        description="The connection is closed and stays closed until you connect it again. The phone stays linked."
+        action="session.disconnect"
+        targetId={id}
+        confirmLabel="Disconnect"
+        run={confirmed('disconnect')}
+      />
+      <ConfirmDialog
+        open={confirm === 'logout'}
+        onClose={() => setConfirm(null)}
+        title="Log out this phone?"
+        description="The phone is unlinked from WhatsApp and the stored credentials are deleted. To use the number again you link it again."
+        action="session.logout"
+        targetId={id}
+        confirmLabel="Log out"
+        run={confirmed('logout')}
+      />
+      <ConfirmDialog
+        open={confirm === 'delete'}
+        onClose={() => setConfirm(null)}
+        title="Delete this session?"
+        description={`${data.linked ? 'The phone is logged out first. ' : ''}The session, its credentials and its messages are removed for good.`}
+        action="session.delete"
+        targetId={id}
+        confirmLabel="Delete session"
+        run={removeConfirmed}
+      />
     </>
   );
 }

@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import type { PurgeTarget, Settings, SettingsView } from '@allov/shared';
+import { Banner } from '../components/banner';
+import { Button } from '../components/button';
+import { Card } from '../components/card';
+import { ConfirmDialog } from '../components/confirm-dialog';
+import { Toggle } from '../components/toggle';
+import { api } from '../lib/api';
+import { useSession } from '../lib/session';
+import { useCanWrite } from '../lib/use-write-access';
+import { Num, SectionCard } from './settings-section';
+
+const TARGETS: Array<{ id: PurgeTarget; label: string }> = [
+  { id: 'messages', label: 'Messages, chats and contacts' },
+  { id: 'statuses', label: 'Statuses and their files' },
+  { id: 'webhook_events', label: 'Webhook events' },
+];
+
+export function DataCard({ view }: { view: SettingsView }) {
+  const session = useSession();
+  const workspaceId = session.data?.workspaces[0]?.id ?? 'none';
+  const canWrite = useCanWrite();
+  const [picked, setPicked] = useState<PurgeTarget[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <>
+      <SectionCard
+        title="Data kept"
+        description="Temporary data is deleted by itself after the hours below. Accounts, sessions, keys, webhooks, audit entries and the hourly counters are not touched."
+        view={view}
+        build={(d) => ({ retention: d.retention })}
+      >
+        {(d, set, off) => {
+          const r = d.retention;
+          const put = (patch: Partial<Settings['retention']>) =>
+            set({ ...d, retention: { ...r, ...patch } });
+          return (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Num
+                  label="Messages, chats, events (hours)"
+                  value={r.temporaryHours}
+                  min={1}
+                  max={720}
+                  onChange={(v) => put({ temporaryHours: v })}
+                  disabled={off}
+                />
+                <Num
+                  label="Statuses and files (hours)"
+                  value={r.statusHours}
+                  min={1}
+                  max={720}
+                  onChange={(v) => put({ statusHours: v })}
+                  disabled={off}
+                />
+                <Num
+                  label="Audit entries (days)"
+                  value={r.auditDays}
+                  min={1}
+                  max={3650}
+                  onChange={(v) => put({ auditDays: v })}
+                  disabled={off}
+                />
+              </div>
+              <Toggle
+                label="Remove a webhook payload once it was delivered"
+                help="Keeps less message text on the server. A cleared event cannot be sent again."
+                checked={r.clearWebhookPayloadOnSuccess}
+                disabled={off}
+                onChange={(v) => put({ clearWebhookPayloadOnSuccess: v })}
+              />
+            </>
+          );
+        }}
+      </SectionCard>
+      {canWrite ? (
+        <Card
+          title="Delete data now"
+          description="Removes the chosen temporary data at once, without waiting for the hours above."
+        >
+          <fieldset>
+            <legend className="sr-only">What to delete</legend>
+            {TARGETS.map((target) => (
+              <label key={target.id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={picked.includes(target.id)}
+                  onChange={(e) =>
+                    setPicked(
+                      e.target.checked
+                        ? [...picked, target.id]
+                        : picked.filter((p) => p !== target.id),
+                    )
+                  }
+                />
+                {target.label}
+              </label>
+            ))}
+          </fieldset>
+          {done ? (
+            <div className="mt-3">
+              <Banner tone="success" title={done} />
+            </div>
+          ) : null}
+          <Button
+            variant="danger"
+            className="mt-3"
+            disabled={picked.length === 0}
+            onClick={() => {
+              setDone(null);
+              setConfirming(true);
+            }}
+          >
+            Delete selected data
+          </Button>
+          <ConfirmDialog
+            open={confirming}
+            onClose={() => setConfirming(false)}
+            title="Delete this data?"
+            description="This cannot be undone."
+            action="data.purge"
+            targetId={workspaceId}
+            confirmLabel="Delete"
+            run={async (token) => {
+              const result = await api.post<{ removed: Record<string, number> }>(
+                '/data/purge',
+                { targets: picked },
+                { confirm: token },
+              );
+              setDone(
+                `Removed: ${Object.entries(result.removed)
+                  .map(([k, v]) => `${v} ${k.replace('_', ' ')}`)
+                  .join(', ')}.`,
+              );
+              setPicked([]);
+            }}
+          />
+        </Card>
+      ) : null}
+    </>
+  );
+}

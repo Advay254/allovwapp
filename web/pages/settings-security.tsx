@@ -31,7 +31,9 @@ export function SettingsSecurity() {
     mutationFn: () => api.del<{ ok: boolean; count: number }>('/auth/sessions'),
     onSuccess: (data) => {
       setMessage(
-        data.count === 1 ? '1 other session was signed out.' : `${data.count} other sessions were signed out.`,
+        data.count === 1
+          ? '1 other session was signed out.'
+          : `${data.count} other sessions were signed out.`,
       );
       refresh();
     },

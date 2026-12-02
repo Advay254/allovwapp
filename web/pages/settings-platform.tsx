@@ -1,0 +1,21 @@
+import { ErrorBlock } from '../components/error-block';
+import { CardSkeleton } from '../components/skeleton';
+import { DataCard } from './settings-data';
+import { LimitsCard, MessagingCard } from './settings-messaging';
+import { useSettings } from './settings-section';
+import { StorageCard } from './settings-storage';
+
+export function SettingsPlatform() {
+  const settings = useSettings();
+  if (settings.isPending) return <CardSkeleton rows={4} />;
+  if (settings.isError)
+    return <ErrorBlock error={settings.error} onRetry={() => void settings.refetch()} />;
+  return (
+    <>
+      <MessagingCard view={settings.data} />
+      <LimitsCard view={settings.data} />
+      <StorageCard view={settings.data} />
+      <DataCard view={settings.data} />
+    </>
+  );
+}

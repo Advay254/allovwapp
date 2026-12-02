@@ -1,0 +1,272 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { AUTOMATION_COMMANDS, type Automation, type GatewaySession } from '@allov/shared';
+import { Banner } from '../components/banner';
+import { Button } from '../components/button';
+import { Card } from '../components/card';
+import { ErrorBlock } from '../components/error-block';
+import { TextField } from '../components/field';
+import { CardSkeleton } from '../components/skeleton';
+import { Toggle } from '../components/toggle';
+import { ApiError, api } from '../lib/api';
+import { useCanWrite } from '../lib/use-write-access';
+
+const toNumbers = (text: string): string[] => [
+  ...new Set(
+    text
+      .split(/[\s,]+/)
+      .map((part) => part.replace(/\D/g, ''))
+      .filter((part) => part.length >= 7 && part.length <= 15),
+  ),
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="border-t border-line pt-4 first:border-t-0 first:pt-0">
+      <legend className="font-display text-base font-semibold text-ink">{title}</legend>
+      <div className="mt-2 space-y-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function whole(value: string, fallback: number): number {
+  const n = Number.parseInt(value, 10);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function AutomationPanel({ session }: { session: GatewaySession }) {
+  const queryClient = useQueryClient();
+  const canWrite = useCanWrite();
+  const key = ['automation', session.id];
+  const saved = useQuery({
+    queryKey: key,
+    queryFn: () => api.get<Automation>(`/sessions/${session.id}/automation`),
+  });
+  const [draft, setDraft] = useState<Automation | null>(null);
+  const [allow, setAllow] = useState('');
+  const [block, setBlock] = useState('');
+  useEffect(() => {
+    if (saved.data) {
+      setDraft(saved.data);
+      setAllow(saved.data.autoStatus.allow.join('\n'));
+      setBlock(saved.data.autoStatus.block.join('\n'));
+    }
+  }, [saved.data]);
+
+  const save = useMutation({
+    mutationFn: (value: Automation) =>
+      api.put<Automation>(`/sessions/${session.id}/automation`, value),
+    onSuccess: (value) => queryClient.setQueryData(key, value),
+  });
+
+  if (saved.isPending || !draft)
+    return saved.isError ? (
+      <ErrorBlock error={saved.error} onRetry={() => void saved.refetch()} />
+    ) : (
+      <CardSkeleton rows={4} />
+    );
+  const set = <K extends keyof Automation>(section: K, patch: Partial<Automation[K]>) =>
+    setDraft({ ...draft, [section]: { ...draft[section], ...patch } });
+  const off = !canWrite;
+
+  return (
+    <Card
+      title="Automation"
+      description="Everything here is off until you turn it on. These settings belong to this session only."
+    >
+      <form
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate({
+            ...draft,
+            autoStatus: { ...draft.autoStatus, allow: toNumbers(allow), block: toNumbers(block) },
+          });
+        }}
+        noValidate
+      >
+        <Section title="Human takeover">
+          <Toggle
+            label="Pause a chat when you reply from your phone"
+            help="While you handle a chat yourself, its messages are stored but not sent to your webhooks."
+            checked={draft.takeover.enabled}
+            disabled={off}
+            onChange={(value) => set('takeover', { enabled: value })}
+          />
+          <TextField
+            label="Pause for (minutes)"
+            type="number"
+            min={5}
+            max={1440}
+            value={draft.takeover.pauseMinutes}
+            disabled={off || !draft.takeover.enabled}
+            onChange={(event) => set('takeover', { pauseMinutes: whole(event.target.value, 120) })}
+            className="max-w-xs"
+          />
+        </Section>
+        <Section title="Message batching">
+          <Toggle
+            label="Join quick messages from one person"
+            help="Several short texts in a row reach your webhook as one event, so a bot answers once."
+            checked={draft.batching.enabled}
+            disabled={off}
+            onChange={(value) => set('batching', { enabled: value })}
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label="Wait after the last message (seconds)"
+              type="number"
+              min={2}
+              max={15}
+              value={draft.batching.quietSeconds}
+              disabled={off || !draft.batching.enabled}
+              onChange={(event) => set('batching', { quietSeconds: whole(event.target.value, 4) })}
+            />
+            <TextField
+              label="Never hold longer than (seconds)"
+              type="number"
+              min={5}
+              max={30}
+              value={draft.batching.maxHoldSeconds}
+              disabled={off || !draft.batching.enabled}
+              onChange={(event) =>
+                set('batching', { maxHoldSeconds: whole(event.target.value, 12) })
+              }
+            />
+          </div>
+        </Section>
+        <Section title="Statuses">
+          <Toggle
+            label="View statuses automatically"
+            help="Contacts see that you watched their status."
+            checked={draft.autoStatus.view}
+            disabled={off}
+            onChange={(value) => set('autoStatus', { view: value })}
+          />
+          <Toggle
+            label="React to statuses you view"
+            checked={draft.autoStatus.react}
+            disabled={off || !draft.autoStatus.view}
+            onChange={(value) => set('autoStatus', { react: value })}
+          />
+          <TextField
+            label="Reaction"
+            value={draft.autoStatus.reaction}
+            maxLength={8}
+            disabled={off || !draft.autoStatus.react}
+            onChange={(event) => set('autoStatus', { reaction: event.target.value })}
+            className="max-w-xs"
+          />
+          <div>
+            <label className="block text-sm font-medium text-ink" htmlFor={`allow-${session.id}`}>
+              Only these numbers (optional)
+            </label>
+            <textarea
+              id={`allow-${session.id}`}
+              rows={2}
+              value={allow}
+              disabled={off}
+              onChange={(event) => setAllow(event.target.value)}
+              className="mt-1 w-full rounded-md border border-line-strong bg-surface p-3 font-mono text-sm"
+            />
+            <p className="mt-1 text-sm text-muted">
+              One number per line, digits with the country code. Empty means everyone.
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-ink" htmlFor={`block-${session.id}`}>
+              Never these numbers
+            </label>
+            <textarea
+              id={`block-${session.id}`}
+              rows={2}
+              value={block}
+              disabled={off}
+              onChange={(event) => setBlock(event.target.value)}
+              className="mt-1 w-full rounded-md border border-line-strong bg-surface p-3 font-mono text-sm"
+            />
+          </div>
+        </Section>
+        <Section title="Commands from your own chat">
+          <Toggle
+            label="Accept commands you type in your own chat"
+            help="Write the marker and a command in the chat with yourself, for example the marker followed by pause."
+            checked={draft.selfCommands.enabled}
+            disabled={off}
+            onChange={(value) => set('selfCommands', { enabled: value })}
+          />
+          <TextField
+            label="Marker"
+            value={draft.selfCommands.marker}
+            minLength={2}
+            maxLength={12}
+            disabled={off || !draft.selfCommands.enabled}
+            onChange={(event) => set('selfCommands', { marker: event.target.value })}
+            className="max-w-xs"
+          />
+          <div className="flex flex-wrap gap-x-5">
+            {AUTOMATION_COMMANDS.map((name) => (
+              <label key={name} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  disabled={off || !draft.selfCommands.enabled}
+                  checked={draft.selfCommands.allowed.includes(name)}
+                  onChange={(event) =>
+                    set('selfCommands', {
+                      allowed: event.target.checked
+                        ? [...draft.selfCommands.allowed, name]
+                        : draft.selfCommands.allowed.filter((n) => n !== name),
+                    })
+                  }
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        </Section>
+        <Section title="Presence">
+          <Toggle
+            label="Always show as online"
+            checked={draft.presence.alwaysOnline}
+            disabled={off}
+            onChange={(value) => set('presence', { alwaysOnline: value })}
+          />
+          <Toggle
+            label="Mark incoming messages as read"
+            help="Senders see blue ticks a few seconds after a message arrives."
+            checked={draft.presence.readReceipts}
+            disabled={off}
+            onChange={(value) => set('presence', { readReceipts: value })}
+          />
+        </Section>
+        <Section title="Calls">
+          <Toggle
+            label="Decline incoming calls"
+            checked={draft.calls.autoReject}
+            disabled={off}
+            onChange={(value) => set('calls', { autoReject: value })}
+          />
+          <TextField
+            label="Message to send after declining (optional)"
+            value={draft.calls.replyText}
+            maxLength={500}
+            disabled={off || !draft.calls.autoReject}
+            onChange={(event) => set('calls', { replyText: event.target.value })}
+          />
+        </Section>
+        <div aria-live="polite">
+          {save.error instanceof ApiError ? (
+            <Banner tone="danger" title={save.error.message} />
+          ) : null}
+          {save.isSuccess ? <Banner tone="success" title="Automation saved" /> : null}
+        </div>
+        {canWrite ? (
+          <Button type="submit" loading={save.isPending}>
+            Save automation
+          </Button>
+        ) : null}
+      </form>
+    </Card>
+  );
+}

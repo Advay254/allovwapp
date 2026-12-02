@@ -24,7 +24,8 @@ export function SettingsWorkspace({ workspaceId }: { workspaceId: string }) {
   }, [workspace.data]);
 
   const rename = useMutation({
-    mutationFn: (next: string) => api.patch<WorkspaceDto>(`/workspaces/${workspaceId}`, { name: next }),
+    mutationFn: (next: string) =>
+      api.patch<WorkspaceDto>(`/workspaces/${workspaceId}`, { name: next }),
     onSuccess: (data) => {
       queryClient.setQueryData(['workspace', workspaceId], data);
       void queryClient.invalidateQueries({ queryKey: ['audit', workspaceId] });
