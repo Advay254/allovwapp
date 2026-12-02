@@ -56,3 +56,17 @@ export async function countUsers(db: Executor): Promise<number> {
   const rows = await db.select({ n: count() }).from(users);
   return Number(rows[0]?.n ?? 0);
 }
+
+export async function findUserById(db: Executor, id: string): Promise<UserRecord | null> {
+  const rows = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      passwordHash: users.passwordHash,
+      disabledAt: users.disabledAt,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}

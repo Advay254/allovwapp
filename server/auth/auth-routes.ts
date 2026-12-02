@@ -1,8 +1,11 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
+  ConfirmBodySchema,
+  ConfirmResultSchema,
   CountSchema,
   LoginBodySchema,
+  PasswordChangeBodySchema,
   OkSchema,
   SESSION_TTL_SECONDS,
   SessionIdParamsSchema,
@@ -14,11 +17,9 @@ import { recordAudit } from '../audit/audit-service.js';
 import { authenticate, requireAuth } from '../http/auth-hook.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
-import {
-  listWorkspaceIdsForUser,
-  listWorkspacesForUser,
-} from '../workspaces/workspace-service.js';
-import { verifyPassword } from './auth-password.js';
+import { listWorkspaceIdsForUser, listWorkspacesForUser } from '../workspaces/workspace-service.js';
+import { CONFIRMATION_SECONDS, issueConfirmation } from './auth-confirm.js';
+import { hashPassword, verifyPassword } from './auth-password.js';
 import {
   cookieName,
   createSession,
@@ -27,13 +28,10 @@ import {
   revokeSession,
   type AuthContext,
 } from './auth-session.js';
-import {
-  clearFailures,
-  recordFailure,
-  secondsBlocked,
-  throttleKeys,
-} from './auth-throttle.js';
-import { findUserByUsername, markLoggedIn } from './auth-users.js';
+import { clearFailures, recordFailure, secondsBlocked, throttleKeys } from './auth-throttle.js';
+import { findUserById, findUserByUsername, markLoggedIn, setPasswordHash } from './auth-users.js';
+import { limiter, enforce } from '../http/rate-limit.js';
+import { getSettings } from '../settings/settings-store.js';
 
 function tooManyAttempts(seconds: number): AppError {
   return new AppError('too_many_attempts', { headers: { 'Retry-After': String(seconds) } });
@@ -98,9 +96,12 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     '/auth/login',
     {
       schema: { body: LoginBodySchema, response: { 200: SessionResponseSchema } },
-      config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
+      enforce(
+        reply,
+        limiter.hit(`signin:${request.ip}`, getSettings(ctx).instance().security.signInPerMinute),
+      );
       const db = ctx.database.db;
       const username = request.body.username.trim().toLowerCase();
       const keys = throttleKeys(ctx.config.encryptionKey, request.ip, username);
@@ -148,6 +149,72 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
         auth.csrfSecret,
         auth.expiresAt,
       );
+    },
+  );
+
+  r.post(
+    '/auth/confirm',
+    {
+      onRequest: guard,
+      schema: { body: ConfirmBodySchema, response: { 200: ConfirmResultSchema } },
+    },
+    async (request, reply) => {
+      const auth = currentSession(request);
+      enforce(
+        reply,
+        limiter.hit(`signin:${request.ip}`, getSettings(ctx).instance().security.signInPerMinute),
+      );
+      const db = ctx.database.db;
+      const keys = throttleKeys(ctx.config.encryptionKey, request.ip, auth.username);
+      const waiting = await secondsBlocked(db, keys);
+      if (waiting > 0) throw tooManyAttempts(waiting);
+      const user = await findUserById(db, auth.userId);
+      const valid = await verifyPassword(user ? user.passwordHash : null, request.body.password);
+      const meta = { action: request.body.action };
+      if (!user || !valid || user.disabledAt) {
+        const wait = await recordFailure(db, keys);
+        await auditForUser(ctx, request, auth.userId, 'auth.confirm_failed', auth.username, meta);
+        if (wait > 0) throw tooManyAttempts(wait);
+        throw new AppError('invalid_credentials');
+      }
+      await clearFailures(db, keys);
+      await auditForUser(ctx, request, auth.userId, 'auth.confirmed', auth.username, meta);
+      return {
+        token: issueConfirmation(auth.userId, request.body.action, request.body.targetId),
+        expiresInSeconds: CONFIRMATION_SECONDS,
+      };
+    },
+  );
+
+  r.post(
+    '/auth/password',
+    { onRequest: guard, schema: { body: PasswordChangeBodySchema, response: { 200: OkSchema } } },
+    async (request, reply) => {
+      const auth = currentSession(request);
+      enforce(
+        reply,
+        limiter.hit(`signin:${request.ip}`, getSettings(ctx).instance().security.signInPerMinute),
+      );
+      const db = ctx.database.db;
+      const keys = throttleKeys(ctx.config.encryptionKey, request.ip, auth.username);
+      const waiting = await secondsBlocked(db, keys);
+      if (waiting > 0) throw tooManyAttempts(waiting);
+      const user = await findUserById(db, auth.userId);
+      const valid = await verifyPassword(
+        user ? user.passwordHash : null,
+        request.body.currentPassword,
+      );
+      if (!user || !valid) {
+        const wait = await recordFailure(db, keys);
+        await auditForUser(ctx, request, auth.userId, 'auth.password_change_failed', auth.username);
+        if (wait > 0) throw tooManyAttempts(wait);
+        throw new AppError('invalid_credentials');
+      }
+      await clearFailures(db, keys);
+      await setPasswordHash(db, user.id, await hashPassword(request.body.newPassword));
+      await revokeOtherSessions(db, auth.userId, auth.sessionId);
+      await auditForUser(ctx, request, auth.userId, 'auth.password_changed', auth.username);
+      return { ok: true };
     },
   );
 
