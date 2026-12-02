@@ -58,6 +58,14 @@ const ACTION_LABELS: Record<string, string> = {
   'session.disconnect_requested': 'Disconnect requested',
   'session.logout_requested': 'Log out requested',
   'session.deleted': 'Session deleted',
+  'session.automation_updated': 'Session automation changed',
+  'settings.updated': 'Settings changed',
+  'data.purged': 'Data deleted by hand',
+  'auth.confirmed': 'Password confirmed for a sensitive action',
+  'auth.confirm_failed': 'Wrong password for a sensitive action',
+  'auth.password_changed': 'Password changed',
+  'auth.password_change_failed': 'Failed password change',
+  'webhook.tested': 'Webhook test sent',
   'api_key.created': 'API key created',
   'api_key.revoked': 'API key revoked',
   'webhook.created': 'Webhook added',
@@ -100,16 +108,45 @@ export function describeDevice(userAgent: string | null): string {
 
 export type PillTone = 'ok' | 'warn' | 'bad' | 'neutral';
 
-export const SESSION_STATUS_INFO: Record<string, { label: string; tone: PillTone; help: string }> = {
-  created: { label: 'Not linked', tone: 'neutral', help: 'Link a phone to start using this session.' },
-  connecting: { label: 'Connecting', tone: 'warn', help: 'Opening the connection to WhatsApp.' },
-  qr_required: { label: 'Waiting for scan', tone: 'warn', help: 'Scan the QR code with the phone.' },
-  connected: { label: 'Connected', tone: 'ok', help: 'The session is online and can send and receive.' },
-  reconnecting: { label: 'Reconnecting', tone: 'warn', help: 'The connection dropped. It will retry on its own.' },
-  disconnected: { label: 'Disconnected', tone: 'neutral', help: 'The session is stopped. Connect it to go online.' },
-  logged_out: { label: 'Logged out', tone: 'bad', help: 'The phone unlinked this device. Link it again to continue.' },
-  error: { label: 'Needs attention', tone: 'bad', help: 'WhatsApp refused the connection. Read the note below before you try again.' },
-};
+export const SESSION_STATUS_INFO: Record<string, { label: string; tone: PillTone; help: string }> =
+  {
+    created: {
+      label: 'Not linked',
+      tone: 'neutral',
+      help: 'Link a phone to start using this session.',
+    },
+    connecting: { label: 'Connecting', tone: 'warn', help: 'Opening the connection to WhatsApp.' },
+    qr_required: {
+      label: 'Waiting for scan',
+      tone: 'warn',
+      help: 'Scan the QR code with the phone.',
+    },
+    connected: {
+      label: 'Connected',
+      tone: 'ok',
+      help: 'The session is online and can send and receive.',
+    },
+    reconnecting: {
+      label: 'Reconnecting',
+      tone: 'warn',
+      help: 'The connection dropped. It will retry on its own.',
+    },
+    disconnected: {
+      label: 'Disconnected',
+      tone: 'neutral',
+      help: 'The session is stopped. Connect it to go online.',
+    },
+    logged_out: {
+      label: 'Logged out',
+      tone: 'bad',
+      help: 'The phone unlinked this device. Link it again to continue.',
+    },
+    error: {
+      label: 'Needs attention',
+      tone: 'bad',
+      help: 'WhatsApp refused the connection. Read the note below before you try again.',
+    },
+  };
 
 export function sessionStatusInfo(status: string) {
   return SESSION_STATUS_INFO[status] ?? { label: status, tone: 'neutral' as PillTone, help: '' };
@@ -148,5 +185,11 @@ export const SCOPE_LABELS: Record<string, string> = {
 export const EVENT_LABELS: Record<string, string> = {
   'message.received': 'Message received',
   'message.status': 'Message status changed',
+  'message.reaction': 'Reaction added or removed',
+  'message.edited': 'Message edited',
+  'message.deleted': 'Message deleted',
+  'status.received': 'Status posted by a contact',
   'session.status': 'Session status changed',
+  'session.automation': 'Automation event (for example a chat taken over)',
+  'webhook.test': 'Test event',
 };

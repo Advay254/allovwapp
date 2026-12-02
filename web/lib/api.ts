@@ -1,4 +1,4 @@
-import { API_PREFIX, CSRF_HEADER, type ApiErrorBody } from '@allov/shared';
+import { API_PREFIX, CONFIRM_HEADER, CSRF_HEADER, type ApiErrorBody } from '@allov/shared';
 
 // The CSRF secret lives only in memory. Nothing is written to browser storage.
 let csrfSecret: string | null = null;
@@ -44,8 +44,19 @@ async function readError(response: Response): Promise<ApiError> {
   );
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export interface RequestOptions {
+  /** Single use token from POST /auth/confirm, for destructive actions. */
+  confirm?: string;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  if (options.confirm) headers[CONFIRM_HEADER] = options.confirm;
   let payload: string | undefined;
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -73,9 +84,41 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (await response.json()) as T;
 }
 
+/** Sends a file as the raw body. The file type is the Content-Type, as the upload route expects. */
+async function upload<T>(path: string, file: File): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': file.type || 'application/octet-stream',
+  };
+  if (csrfSecret) headers[CSRF_HEADER] = csrfSecret;
+  let response: Response;
+  try {
+    response = await fetch(`${API_PREFIX}${path}`, {
+      method: 'POST',
+      headers,
+      body: file,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'network_error',
+      'Could not reach the server. Check your connection and try again.',
+      null,
+      null,
+    );
+  }
+  if (!response.ok) throw await readError(response);
+  return (await response.json()) as T;
+}
+
 export const api = {
+  upload,
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body: unknown = {}) => request<T>('POST', path, body),
+  post: <T>(path: string, body: unknown = {}, options?: RequestOptions) =>
+    request<T>('POST', path, body, options),
+  put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
-  del: <T>(path: string) => request<T>('DELETE', path),
+  del: <T>(path: string, options?: RequestOptions) =>
+    request<T>('DELETE', path, undefined, options),
 };
