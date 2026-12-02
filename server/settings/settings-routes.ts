@@ -1,0 +1,99 @@
+import type { FastifyInstance } from 'fastify';
+import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import {
+  PurgeBodySchema,
+  PurgeResultSchema,
+  SettingsPatchSchema,
+  SettingsViewSchema,
+  StorageTestSchema,
+} from '@allov/shared';
+import { recordAudit } from '../audit/audit-service.js';
+import { requireConfirmation } from '../http/confirm-guard.js';
+import { authenticatePrincipal, requirePrincipal, requireUserWriter } from '../http/principal.js';
+import { AppError } from '../lib/app-error.js';
+import type { AppContext } from '../lib/context.js';
+import { testStorage } from '../storage/storage-s3.js';
+import { purgeData } from '../system/system-purge.js';
+import { getSettings } from './settings-store.js';
+
+export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): void {
+  const r = app.withTypeProvider<TypeBoxTypeProvider>();
+  const guard = authenticatePrincipal(ctx);
+  const store = getSettings(ctx);
+
+  r.get(
+    '/settings',
+    { onRequest: guard, schema: { response: { 200: SettingsViewSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      if (principal.kind !== 'user') throw new AppError('dashboard_only');
+      return store.view(principal.workspaceId);
+    },
+  );
+
+  r.patch(
+    '/settings',
+    {
+      onRequest: guard,
+      schema: { body: SettingsPatchSchema, response: { 200: SettingsViewSchema } },
+    },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      requireUserWriter(principal);
+      const view = await store.update(principal.workspaceId, request.body);
+      await recordAudit(
+        ctx.database.db,
+        {
+          workspaceId: principal.workspaceId,
+          actorUserId: principal.userId,
+          action: 'settings.updated',
+          targetType: 'settings',
+          // Only the names of the sections that changed. Values, secrets included, stay out.
+          metadata: {
+            actor: principal.actor,
+            sections: Object.keys(request.body).filter((key) => key !== 'storageSecretAccessKey'),
+            secretChanged: request.body.storageSecretAccessKey !== undefined,
+          },
+          requestId: request.id,
+          ip: request.ip,
+        },
+        request.log,
+      );
+      return view;
+    },
+  );
+
+  r.post(
+    '/settings/storage/test',
+    { onRequest: guard, schema: { response: { 200: StorageTestSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      requireUserWriter(principal);
+      return testStorage(ctx, principal.workspaceId);
+    },
+  );
+
+  r.post(
+    '/data/purge',
+    { onRequest: guard, schema: { body: PurgeBodySchema, response: { 200: PurgeResultSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      requireConfirmation(request, principal, 'data.purge', principal.workspaceId);
+      const removed = await purgeData(ctx, principal.workspaceId, request.body.targets);
+      await recordAudit(
+        ctx.database.db,
+        {
+          workspaceId: principal.workspaceId,
+          actorUserId: principal.userId,
+          action: 'data.purged',
+          targetType: 'data',
+          metadata: { actor: principal.actor, targets: request.body.targets, removed },
+          requestId: request.id,
+          ip: request.ip,
+        },
+        request.log,
+      );
+      return { ok: true, removed };
+    },
+  );
+}
