@@ -232,7 +232,11 @@ function once(url: URL, target: Target, options: GuardedRequest): Promise<Guarde
       });
       res.on('end', () =>
         finish(() =>
-          resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }),
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks),
+          }),
         ),
       );
       res.on('error', () => finish(() => reject(new GuardError('network', 'The request failed.'))));
