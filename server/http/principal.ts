@@ -132,7 +132,9 @@ export function authorize(principal: Principal, scope: ApiKeyScope, write: boole
     return;
   }
   const scopes = principal.scopes ?? new Set<string>();
-  const impliedRead = scope === 'sessions:read' && scopes.has('sessions:write');
+  const impliedRead =
+    (scope === 'sessions:read' && scopes.has('sessions:write')) ||
+    (scope === 'flows:read' && scopes.has('flows:write'));
   if (!scopes.has(scope) && !impliedRead) {
     throw new AppError('insufficient_scope', {
       message: `This API key needs the "${scope}" scope for this action.`,

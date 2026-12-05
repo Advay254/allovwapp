@@ -8,6 +8,10 @@ import { registerAuditRoutes } from '../audit/audit-routes.js';
 import { registerAuthRoutes } from '../auth/auth-routes.js';
 import { registerApiKeyRoutes } from '../keys/apikey-routes.js';
 import { registerChatRoutes } from '../chats/chat-routes.js';
+import { registerFlowActionRoutes } from '../flows/flow-routes-actions.js';
+import { registerFlowRoutes } from '../flows/flow-routes.js';
+import { registerFlowRunRoutes } from '../flows/flow-routes-runs.js';
+import { registerFlowHookRoutes } from '../flows/flow-hook-routes.js';
 import { registerEventRoutes } from '../events/event-routes.js';
 import { registerMessageActionRoutes } from '../messages/message-action-routes.js';
 import { registerMessageRoutes } from '../messages/message-routes.js';
@@ -101,6 +105,7 @@ export async function buildApp(
   }
 
   await registerDocsRoutes(app, ctx);
+  registerFlowHookRoutes(app, ctx);
   registerPublicRoutes(app, ctx, spa, webDist);
 
   await app.register(
@@ -124,6 +129,9 @@ export async function buildApp(
       registerMetricsRoutes(api, ctx);
       registerAutomationRoutes(api, ctx);
       registerEventRoutes(api, ctx);
+      registerFlowRoutes(api, ctx);
+      registerFlowActionRoutes(api, ctx);
+      registerFlowRunRoutes(api, ctx);
     },
     { prefix: API_PREFIX },
   );
