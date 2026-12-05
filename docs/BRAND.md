@@ -6,25 +6,25 @@ Tokens are defined once in `web/styles/tokens.css` and mapped to Tailwind names 
 
 ## Colour tokens
 
-| Token | Value | Use |
-|---|---|---|
+| Token         | Value     | Use                                                                   |
+| ------------- | --------- | --------------------------------------------------------------------- |
 | Product green | `#25D366` | Primary button fill, active navigation marker. Always with dark text. |
-| Deep green | `#128C7E` | Hover fill for primary buttons. |
-| Green text | `#0B6B5F` | Green used as text on light backgrounds (darkened from Deep green). |
-| Allovity blue | `#246BFE` | Focus ring, selected accents, symbol. |
-| Blue text | `#1D5FE8` | Links (darkened from Allovity blue). |
-| Ink | `#0B1220` | Primary text and headings. |
-| Muted ink | `#4B5768` | Secondary text and helper lines. |
-| Cyan | `#0090C2` | Reserved for data visualisation fills. |
-| Cyan text | `#00769E` | Cyan used as text (darkened). |
-| Success | `#128C56` | Success fills and icons. |
-| Success text | `#0F7A4A` | Success used as text (darkened). |
-| Warning | `#9A6400` | Warning text and icons. |
-| Danger | `#C8343F` | Errors and destructive actions. |
-| Background | `#F7F9FC` | Page background. |
-| Surface | `#FFFFFF` | Cards and panels. |
-| Border | `#DCE3ED` | Dividers and card borders. |
-| Strong border | `#7C8AA0` | Input and button borders (needs 3:1 against the surface). |
+| Deep green    | `#128C7E` | Hover fill for primary buttons.                                       |
+| Green text    | `#0B6B5F` | Green used as text on light backgrounds (darkened from Deep green).   |
+| Allovity blue | `#246BFE` | Focus ring, selected accents, symbol.                                 |
+| Blue text     | `#1D5FE8` | Links (darkened from Allovity blue).                                  |
+| Ink           | `#0B1220` | Primary text and headings.                                            |
+| Muted ink     | `#4B5768` | Secondary text and helper lines.                                      |
+| Cyan          | `#0090C2` | Reserved for data visualisation fills.                                |
+| Cyan text     | `#00769E` | Cyan used as text (darkened).                                         |
+| Success       | `#128C56` | Success fills and icons.                                              |
+| Success text  | `#0F7A4A` | Success used as text (darkened).                                      |
+| Warning       | `#9A6400` | Warning text and icons.                                               |
+| Danger        | `#C8343F` | Errors and destructive actions.                                       |
+| Background    | `#F7F9FC` | Page background.                                                      |
+| Surface       | `#FFFFFF` | Cards and panels.                                                     |
+| Border        | `#DCE3ED` | Dividers and card borders.                                            |
+| Strong border | `#7C8AA0` | Input and button borders (needs 3:1 against the surface).             |
 
 Soft banner backgrounds: info `#EAF1FF`, warning `#FFF6E5`, danger `#FDECEE`, success `#E8F6EE`. Text on them is always Ink.
 
@@ -34,25 +34,25 @@ Green is an accent. It is a button fill and a small navigation marker, not the c
 
 AA needs 4.5:1 for normal text and 3:1 for large text and interface boundaries.
 
-| Combination | Ratio | Result |
-|---|---|---|
-| Ink on Background | 17.75 | pass |
-| Ink on Surface | 18.72 | pass |
-| Muted ink on Background | 6.96 | pass |
-| Muted ink on Surface | 7.34 | pass |
-| Ink on Product green (button) | 9.44 | pass |
-| Ink on Deep green (button hover) | 4.53 | pass |
-| Green text on Surface | 6.40 | pass |
-| Blue text on Surface | 5.45 | pass |
-| Blue text on Background | 5.17 | pass |
-| Cyan text on Surface | 5.14 | pass |
-| Success text on Surface | 5.38 | pass |
-| Warning on Surface | 5.00 | pass |
-| Warning on Background | 4.74 | pass |
-| Danger on Surface | 5.23 | pass |
-| Danger on Background | 4.95 | pass |
-| Strong border on Surface | 3.50 | pass (interface boundary) |
-| Allovity blue on Surface (focus ring) | 4.56 | pass (3:1 needed) |
+| Combination                           | Ratio | Result                    |
+| ------------------------------------- | ----- | ------------------------- |
+| Ink on Background                     | 17.75 | pass                      |
+| Ink on Surface                        | 18.72 | pass                      |
+| Muted ink on Background               | 6.96  | pass                      |
+| Muted ink on Surface                  | 7.34  | pass                      |
+| Ink on Product green (button)         | 9.44  | pass                      |
+| Ink on Deep green (button hover)      | 4.53  | pass                      |
+| Green text on Surface                 | 6.40  | pass                      |
+| Blue text on Surface                  | 5.45  | pass                      |
+| Blue text on Background               | 5.17  | pass                      |
+| Cyan text on Surface                  | 5.14  | pass                      |
+| Success text on Surface               | 5.38  | pass                      |
+| Warning on Surface                    | 5.00  | pass                      |
+| Warning on Background                 | 4.74  | pass                      |
+| Danger on Surface                     | 5.23  | pass                      |
+| Danger on Background                  | 4.95  | pass                      |
+| Strong border on Surface              | 3.50  | pass (interface boundary) |
+| Allovity blue on Surface (focus ring) | 4.56  | pass (3:1 needed)         |
 
 Values adjusted from the brief, and why:
 
