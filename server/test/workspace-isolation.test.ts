@@ -36,7 +36,9 @@ suite('workspace isolation and roles (real database)', () => {
     bobId = await createUser(db, 'bob', hash);
     wsB = await createWorkspaceWithOwner(db, bobId, 'Bob workspace');
     carolId = await createUser(db, 'carol', hash);
-    await db.insert(workspaceMembers).values({ workspaceId: wsA, userId: carolId, role: 'read_only' });
+    await db
+      .insert(workspaceMembers)
+      .values({ workspaceId: wsA, userId: carolId, role: 'read_only' });
   });
   afterAll(async () => {
     await stop(ctx, app);
@@ -44,7 +46,9 @@ suite('workspace isolation and roles (real database)', () => {
 
   it('service layer: a member of A cannot read, rename or audit B', async () => {
     const db = ctx.database.db;
-    await expect(getWorkspaceForMember(db, aliceId, wsB)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(getWorkspaceForMember(db, aliceId, wsB)).rejects.toMatchObject({
+      code: 'not_found',
+    });
     await expect(renameWorkspace(db, aliceId, wsB, 'Taken over')).rejects.toBeInstanceOf(AppError);
     expect(await getWorkspaceForMember(db, bobId, wsB)).toMatchObject({ name: 'Bob workspace' });
     // The audit query itself is scoped by workspace id.
@@ -65,7 +69,10 @@ suite('workspace isolation and roles (real database)', () => {
       headers: authed(alice),
     });
     expect(patch.statusCode).toBe(404);
-    const audit = await app.inject({ url: `/api/v1/workspaces/${wsB}/audit`, headers: authed(alice) });
+    const audit = await app.inject({
+      url: `/api/v1/workspaces/${wsB}/audit`,
+      headers: authed(alice),
+    });
     expect(audit.statusCode).toBe(404);
     // B's name is unchanged.
     expect((await getWorkspaceForMember(ctx.database.db, bobId, wsB)).name).toBe('Bob workspace');
@@ -81,8 +88,13 @@ suite('workspace isolation and roles (real database)', () => {
     });
     expect(patch.statusCode).toBe(200);
     expect(patch.json()).toMatchObject({ name: 'Studio One', role: 'owner' });
-    const audit = await app.inject({ url: `/api/v1/workspaces/${wsA}/audit?pageSize=5`, headers: authed(alice) });
-    const actions = (audit.json() as { items: Array<{ action: string }> }).items.map((i) => i.action);
+    const audit = await app.inject({
+      url: `/api/v1/workspaces/${wsA}/audit?pageSize=5`,
+      headers: authed(alice),
+    });
+    const actions = (audit.json() as { items: Array<{ action: string }> }).items.map(
+      (i) => i.action,
+    );
     expect(actions).toContain('workspace.renamed');
     expect(actions).toContain('auth.login');
   });
@@ -105,9 +117,15 @@ suite('workspace isolation and roles (real database)', () => {
 
   it('bounds the audit page size and rejects bad parameters', async () => {
     const alice = await login(app, OWNER.username, OWNER.password, '10.4.0.4');
-    const tooBig = await app.inject({ url: `/api/v1/workspaces/${wsA}/audit?pageSize=500`, headers: authed(alice) });
+    const tooBig = await app.inject({
+      url: `/api/v1/workspaces/${wsA}/audit?pageSize=500`,
+      headers: authed(alice),
+    });
     expect(tooBig.statusCode).toBe(400);
-    const badId = await app.inject({ url: '/api/v1/workspaces/not-a-uuid', headers: authed(alice) });
+    const badId = await app.inject({
+      url: '/api/v1/workspaces/not-a-uuid',
+      headers: authed(alice),
+    });
     expect(badId.statusCode).toBe(400);
     expect(badId.body).not.toMatch(/select |node_modules|\bat .+\(/i);
   });

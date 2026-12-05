@@ -4,13 +4,15 @@ import { hasSslParams, sanitizeConnectionString } from '../db/url.js';
 
 describe('connection string handling', () => {
   it('removes ssl related parameters and keeps the rest', () => {
-    expect(sanitizeConnectionString('postgresql://u:p@h:5432/db?sslmode=require&application_name=x')).toBe(
-      'postgresql://u:p@h:5432/db?application_name=x',
-    );
+    expect(
+      sanitizeConnectionString('postgresql://u:p@h:5432/db?sslmode=require&application_name=x'),
+    ).toBe('postgresql://u:p@h:5432/db?application_name=x');
     expect(sanitizeConnectionString('postgresql://u:p@h:5432/db?ssl=true&sslrootcert=a')).toBe(
       'postgresql://u:p@h:5432/db',
     );
-    expect(sanitizeConnectionString('postgresql://u:p@h:5432/db')).toBe('postgresql://u:p@h:5432/db');
+    expect(sanitizeConnectionString('postgresql://u:p@h:5432/db')).toBe(
+      'postgresql://u:p@h:5432/db',
+    );
     expect(hasSslParams('postgresql://u:p@h/db?sslmode=disable')).toBe(true);
     expect(hasSslParams('postgresql://u:p@h/db')).toBe(false);
   });
@@ -30,8 +32,14 @@ describe('connection string handling', () => {
   });
 
   it('gives short, safe reasons', () => {
-    expect(shortReason(Object.assign(new Error('x'), { code: 'ECONNREFUSED' }))).toBe('connection refused');
-    expect(shortReason(Object.assign(new Error('x'), { code: '28P01' }))).toBe('authentication failed');
-    expect(shortReason(new Error('postgresql://user:secret@h/db exploded'))).toBe('connection failed');
+    expect(shortReason(Object.assign(new Error('x'), { code: 'ECONNREFUSED' }))).toBe(
+      'connection refused',
+    );
+    expect(shortReason(Object.assign(new Error('x'), { code: '28P01' }))).toBe(
+      'authentication failed',
+    );
+    expect(shortReason(new Error('postgresql://user:secret@h/db exploded'))).toBe(
+      'connection failed',
+    );
   });
 });

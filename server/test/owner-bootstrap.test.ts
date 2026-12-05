@@ -45,7 +45,9 @@ suite('owner bootstrap (real database)', () => {
     const owner = await findUserByUsername(db, OWNER.username);
     if (!owner) throw new Error('owner missing');
     await createSession(db, { userId: owner.id });
-    expect(await db.select().from(authSessions).where(eq(authSessions.userId, owner.id))).toHaveLength(1);
+    expect(
+      await db.select().from(authSessions).where(eq(authSessions.userId, owner.id)),
+    ).toHaveLength(1);
 
     const changed: AppContext = {
       ...makeContext({ adminPassword: 'a-brand-new-owner-password' }),
@@ -54,8 +56,12 @@ suite('owner bootstrap (real database)', () => {
     await ensureOwnerAccount(changed);
 
     const after = await findUserByUsername(db, OWNER.username);
-    expect(await verifyPassword(after?.passwordHash ?? null, 'a-brand-new-owner-password')).toBe(true);
+    expect(await verifyPassword(after?.passwordHash ?? null, 'a-brand-new-owner-password')).toBe(
+      true,
+    );
     expect(await verifyPassword(after?.passwordHash ?? null, OWNER.password)).toBe(false);
-    expect(await db.select().from(authSessions).where(eq(authSessions.userId, owner.id))).toHaveLength(0);
+    expect(
+      await db.select().from(authSessions).where(eq(authSessions.userId, owner.id)),
+    ).toHaveLength(0);
   });
 });

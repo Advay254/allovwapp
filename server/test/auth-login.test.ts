@@ -80,13 +80,21 @@ suite('login, sessions and CSRF (real database)', () => {
     const sevenHoursAgo = new Date(Date.now() - 7 * 60 * 60 * 1000);
     const old = await createSession(db, { userId: owner.id }, sevenHoursAgo);
     expect(await validateSession(db, old.token)).toBeNull();
-    const justInside = await createSession(db, { userId: owner.id }, new Date(Date.now() - 5.9 * 3600 * 1000));
+    const justInside = await createSession(
+      db,
+      { userId: owner.id },
+      new Date(Date.now() - 5.9 * 3600 * 1000),
+    );
     expect(await validateSession(db, justInside.token)).not.toBeNull();
 
     // Using a session never extends its expiry.
-    const before = (await db.select().from(authSessions).where(eq(authSessions.id, justInside.session.id)))[0];
+    const before = (
+      await db.select().from(authSessions).where(eq(authSessions.id, justInside.session.id))
+    )[0];
     await validateSession(db, justInside.token);
-    const after = (await db.select().from(authSessions).where(eq(authSessions.id, justInside.session.id)))[0];
+    const after = (
+      await db.select().from(authSessions).where(eq(authSessions.id, justInside.session.id))
+    )[0];
     expect(after?.expiresAt.getTime()).toBe(before?.expiresAt.getTime());
   });
 
@@ -94,7 +102,12 @@ suite('login, sessions and CSRF (real database)', () => {
     const session = await login(app, OWNER.username, OWNER.password, '10.3.0.1');
     const ok = await app.inject({ url: '/api/v1/auth/session', headers: authed(session) });
     expect(ok.statusCode).toBe(200);
-    const out = await app.inject({ method: 'POST', url: '/api/v1/auth/logout', payload: {}, headers: authed(session) });
+    const out = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      payload: {},
+      headers: authed(session),
+    });
     expect(out.statusCode).toBe(200);
     const after = await app.inject({ url: '/api/v1/auth/session', headers: authed(session) });
     expect(after.statusCode).toBe(401);
@@ -124,10 +137,18 @@ suite('login, sessions and CSRF (real database)', () => {
   it('lets a user sign out other sessions but keeps the current one', async () => {
     const one = await login(app, OWNER.username, OWNER.password, '10.3.0.3');
     const two = await login(app, OWNER.username, OWNER.password, '10.3.0.4');
-    const removed = await app.inject({ method: 'DELETE', url: '/api/v1/auth/sessions', headers: authed(one) });
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: '/api/v1/auth/sessions',
+      headers: authed(one),
+    });
     expect(removed.statusCode).toBe(200);
     expect((removed.json() as { count: number }).count).toBeGreaterThanOrEqual(1);
-    expect((await app.inject({ url: '/api/v1/auth/session', headers: authed(one) })).statusCode).toBe(200);
-    expect((await app.inject({ url: '/api/v1/auth/session', headers: authed(two) })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ url: '/api/v1/auth/session', headers: authed(one) })).statusCode,
+    ).toBe(200);
+    expect(
+      (await app.inject({ url: '/api/v1/auth/session', headers: authed(two) })).statusCode,
+    ).toBe(401);
   });
 });

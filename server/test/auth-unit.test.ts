@@ -39,7 +39,9 @@ describe('throttle rules', () => {
     expect(isStale({ failures: 3, windowStartedAt: old, blockedUntil: null }, now)).toBe(true);
     expect(isStale({ failures: 3, windowStartedAt: now, blockedUntil: null }, now)).toBe(false);
     const blockEnded = new Date(now.getTime() - RESET_AFTER_BLOCK_MS - 1000);
-    expect(isStale({ failures: 6, windowStartedAt: old, blockedUntil: blockEnded }, now)).toBe(true);
+    expect(isStale({ failures: 6, windowStartedAt: old, blockedUntil: blockEnded }, now)).toBe(
+      true,
+    );
     expect(isStale({ failures: 6, windowStartedAt: old, blockedUntil: now }, now)).toBe(false);
   });
 
@@ -50,7 +52,9 @@ describe('throttle rules', () => {
       expect(key).toMatch(/^[0-9a-f]{64}$/);
       expect(key).not.toContain('203');
     }
-    expect(throttleKeys('secret-secret-secret-secret-secret-1', '203.0.113.9', 'OWNER')[1]).toBe(keys[1]);
+    expect(throttleKeys('secret-secret-secret-secret-secret-1', '203.0.113.9', 'OWNER')[1]).toBe(
+      keys[1],
+    );
   });
 });
 
