@@ -2,6 +2,7 @@ import {
   BookOpen,
   ChevronDown,
   CircleDot,
+  Workflow,
   Ellipsis,
   History,
   KeyRound,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Suspense, useState } from 'react';
+import { BreadcrumbProvider } from './breadcrumbs';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { runtimeConfig } from '../lib/config';
 import { useLiveStream } from '../lib/live';
@@ -63,6 +65,7 @@ export function AppShell() {
         { to: `${prefix}/chats`, label: 'Chats', icon: MessageCircle },
         { to: `${prefix}/statuses`, label: 'Statuses', icon: CircleDot },
         { to: `${prefix}/messages`, label: 'Messages', icon: MessageSquare },
+        { to: `${prefix}/flows`, label: 'Flows', icon: Workflow },
       ],
     },
     {
@@ -225,9 +228,16 @@ export function AppShell() {
           id="main"
           className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 md:px-6 md:pb-10"
         >
-          <Suspense fallback={<CardSkeleton rows={4} />}>
-            <Outlet />
-          </Suspense>
+          <BreadcrumbProvider>
+            {(trail) => (
+              <>
+                {/^\/?.*\/flows\/[^/]+$/.test(location.pathname) ? null : trail}
+                <Suspense fallback={<CardSkeleton rows={4} />}>
+                  <Outlet />
+                </Suspense>
+              </>
+            )}
+          </BreadcrumbProvider>
         </main>
       </div>
 
