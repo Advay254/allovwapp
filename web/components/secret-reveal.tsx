@@ -19,14 +19,21 @@ export function SecretReveal({ label, secret }: { label: string; secret: string 
   return (
     <div className="space-y-3">
       <Banner tone="warning" title="Copy it now">
-        This {label} is shown only once. Only a hashed or encrypted form is kept, so it cannot be shown again.
+        This {label} is shown only once. Only a hashed or encrypted form is kept, so it cannot be
+        shown again.
       </Banner>
-      <p className="break-all rounded-md border border-line bg-canvas p-3 font-mono text-sm text-ink">{secret}</p>
+      <p className="break-all rounded-md border border-line bg-canvas p-3 font-mono text-sm text-ink">
+        {secret}
+      </p>
       <div aria-live="polite">
         <Button variant="secondary" icon={copied ? Check : Copy} onClick={() => void copy()}>
           {copied ? 'Copied' : `Copy ${label}`}
         </Button>
-        {failed ? <p className="mt-2 text-sm text-danger">Copy failed. Select the text and copy it by hand.</p> : null}
+        {failed ? (
+          <p className="mt-2 text-sm text-danger">
+            Copy failed. Select the text and copy it by hand.
+          </p>
+        ) : null}
       </div>
     </div>
   );

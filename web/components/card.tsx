@@ -9,7 +9,10 @@ interface CardProps {
 export function Card({ title, description, children }: CardProps) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-lg border border-line bg-surface p-5 shadow-card">
+    <section
+      aria-labelledby={id}
+      className="rounded-lg border border-line bg-surface p-5 shadow-card"
+    >
       <h2 id={id} className="font-display text-lg font-semibold text-ink">
         {title}
       </h2>

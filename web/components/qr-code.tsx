@@ -19,7 +19,8 @@ export function QrCode({ value }: { value: string }) {
     };
   }, [value]);
 
-  if (!svg) return <div className="h-60 w-60 animate-pulse rounded-md bg-line" aria-hidden="true" />;
+  if (!svg)
+    return <div className="h-60 w-60 animate-pulse rounded-md bg-line" aria-hidden="true" />;
   return (
     <div
       role="img"
