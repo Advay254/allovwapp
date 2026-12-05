@@ -1,3 +1,4 @@
+import { emitSessionStatusChange } from './session-status-hook.js';
 import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 import { deleteInBatches } from '../lib/batch-delete.js';
 import type { GatewaySession, SessionEventList, SessionStatus } from '@allov/shared';
@@ -180,6 +181,14 @@ export async function transitionStatus(
   } catch (err) {
     log.warn({ err: describeError(err) }, 'Could not queue the session.status event');
   }
+  emitSessionStatusChange({
+    workspaceId: session.workspaceId,
+    sessionId: session.id,
+    name: session.name,
+    status: to,
+    previousStatus: from,
+    reason,
+  });
   return { from, changed };
 }
 
