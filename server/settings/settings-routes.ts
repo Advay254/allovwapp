@@ -14,6 +14,7 @@ import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { testStorage } from '../storage/storage-s3.js';
 import { purgeData } from '../system/system-purge.js';
+import { testAi } from './settings-ai.js';
 import { getSettings } from './settings-store.js';
 
 export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -40,6 +41,17 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
     async (request) => {
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
+      if (request.body.ai?.allowPrivateNetwork === true) {
+        const now = await store.forWorkspace(principal.workspaceId);
+        if (!now.ai.allowPrivateNetwork) {
+          requireConfirmation(
+            request,
+            principal,
+            'settings.ai_private_network',
+            principal.workspaceId,
+          );
+        }
+      }
       const view = await store.update(principal.workspaceId, request.body);
       await recordAudit(
         ctx.database.db,
@@ -51,8 +63,13 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
           // Only the names of the sections that changed. Values, secrets included, stay out.
           metadata: {
             actor: principal.actor,
-            sections: Object.keys(request.body).filter((key) => key !== 'storageSecretAccessKey'),
+            sections: Object.keys(request.body).filter(
+              (key) => !['storageSecretAccessKey', 'aiApiKey', 'flowSecrets'].includes(key),
+            ),
             secretChanged: request.body.storageSecretAccessKey !== undefined,
+            aiKeyChanged: request.body.aiApiKey !== undefined,
+            // Names only. A secret value never reaches the audit trail.
+            flowSecretsChanged: Object.keys(request.body.flowSecrets ?? {}).sort(),
           },
           requestId: request.id,
           ip: request.ip,
@@ -70,6 +87,16 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
       return testStorage(ctx, principal.workspaceId);
+    },
+  );
+
+  r.post(
+    '/settings/ai/test',
+    { onRequest: guard, schema: { response: { 200: StorageTestSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      requireUserWriter(principal);
+      return testAi(ctx, principal.workspaceId);
     },
   );
 

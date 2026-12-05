@@ -16,8 +16,11 @@ import { createCryptoBox, type CryptoBox } from '../lib/crypto-box.js';
 
 const TTL_MS = 30_000;
 const SECRET_KEY = 'storageSecretAccessKey';
+const AI_KEY = 'aiApiKey';
+const FLOW_PREFIX = 'flow:';
 
-const aad = (workspaceId: string): string => `allov|setting|${workspaceId}|${SECRET_KEY}`;
+const aadFor = (workspaceId: string, key: string): string => `allov|setting|${workspaceId}|${key}`;
+const aad = (workspaceId: string): string => aadFor(workspaceId, SECRET_KEY);
 
 type Section = Record<string, unknown>;
 
@@ -125,6 +128,36 @@ export class SettingsStore {
     }
   }
 
+  /** One stored secret, opened. Null when it is not set or cannot be opened. */
+  async secret(workspaceId: string, key: string): Promise<string | null> {
+    const sealed = (await this.load(workspaceId)).secrets[key];
+    if (!sealed) return null;
+    try {
+      return this.box.open(sealed, aadFor(workspaceId, key));
+    } catch {
+      return null;
+    }
+  }
+
+  async aiKey(workspaceId: string): Promise<string | null> {
+    return this.secret(workspaceId, AI_KEY);
+  }
+
+  /** Every flow secret, opened. They are only ever used inside the worker. */
+  async flowSecrets(workspaceId: string): Promise<Record<string, string>> {
+    const entry = await this.load(workspaceId);
+    const out: Record<string, string> = {};
+    for (const [key, sealed] of Object.entries(entry.secrets)) {
+      if (!key.startsWith(FLOW_PREFIX)) continue;
+      try {
+        out[key.slice(FLOW_PREFIX.length)] = this.box.open(sealed, aadFor(workspaceId, key));
+      } catch {
+        /* A value that cannot be opened is treated as not set. */
+      }
+    }
+    return out;
+  }
+
   async view(workspaceId: string): Promise<SettingsView> {
     const entry = await this.load(workspaceId);
     const s = entry.values.storage;
@@ -133,6 +166,11 @@ export class SettingsStore {
       defaults: SETTINGS_DEFAULTS,
       storageSecretSet: Boolean(entry.secrets[SECRET_KEY]),
       storageReady: Boolean(s.endpoint && s.bucket && s.accessKeyId && entry.secrets[SECRET_KEY]),
+      aiKeySet: Boolean(entry.secrets[AI_KEY]),
+      flowSecretNames: Object.keys(entry.secrets)
+        .filter((key) => key.startsWith(FLOW_PREFIX))
+        .map((key) => key.slice(FLOW_PREFIX.length))
+        .sort(),
     };
   }
 
@@ -143,6 +181,8 @@ export class SettingsStore {
       messaging: patch.messaging,
       storage: patch.storage,
       retention: patch.retention,
+      flows: patch.flows,
+      ai: patch.ai,
     });
     if (!Value.Check(SettingsSchema, next)) {
       throw new AppError('validation_failed', {
@@ -155,6 +195,15 @@ export class SettingsStore {
     if (patch.storageSecretAccessKey !== undefined) {
       if (patch.storageSecretAccessKey === '') delete secrets[SECRET_KEY];
       else secrets[SECRET_KEY] = this.box.seal(patch.storageSecretAccessKey, aad(workspaceId));
+    }
+    if (patch.aiApiKey !== undefined) {
+      if (patch.aiApiKey === '') delete secrets[AI_KEY];
+      else secrets[AI_KEY] = this.box.seal(patch.aiApiKey, aadFor(workspaceId, AI_KEY));
+    }
+    for (const [name, value] of Object.entries(patch.flowSecrets ?? {})) {
+      const key = `${FLOW_PREFIX}${name}`;
+      if (value === '') delete secrets[key];
+      else secrets[key] = this.box.seal(value, aadFor(workspaceId, key));
     }
     await this.db
       .insert(workspaceSettings)
