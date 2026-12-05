@@ -114,11 +114,26 @@ interface Target {
   family: number;
 }
 
-async function resolveChecked(hostname: string): Promise<Target> {
+/** Never reachable, even when an operator allows a private network: metadata and reserved ranges. */
+function isNeverAllowed(address: string): boolean {
+  const v4 = ipv4Parts(address.replace(/^::ffff:/i, ''));
+  if (v4) {
+    const [a = 0, b = 0] = v4;
+    return a === 0 || (a === 169 && b === 254) || a >= 224;
+  }
+  return isIP(address) === 6 && /^(fe80|fd00:ec2|ff)/i.test(address);
+}
+
+function blocked(address: string, allowPrivate: boolean): boolean {
+  if (!isBlockedAddress(address)) return false;
+  return !allowPrivate || isNeverAllowed(address);
+}
+
+async function resolveChecked(hostname: string, allowPrivate = false): Promise<Target> {
   const host = hostname.replace(/^\[|\]$/g, '');
   const literal = isIP(host);
   if (literal) {
-    if (isBlockedAddress(host)) throw new GuardError('blocked', BLOCKED_MESSAGE);
+    if (blocked(host, allowPrivate)) throw new GuardError('blocked', BLOCKED_MESSAGE);
     return { address: host, family: literal };
   }
   let records: Array<{ address: string; family: number }>;
@@ -130,7 +145,7 @@ async function resolveChecked(hostname: string): Promise<Target> {
   const first = records[0];
   if (!first) throw new GuardError('dns', 'The host name could not be resolved.');
   for (const record of records) {
-    if (isBlockedAddress(record.address)) throw new GuardError('blocked', BLOCKED_MESSAGE);
+    if (blocked(record.address, allowPrivate)) throw new GuardError('blocked', BLOCKED_MESSAGE);
   }
   return first;
 }
@@ -143,7 +158,7 @@ export async function assertPublicUrl(raw: string, requireHttps: boolean): Promi
 }
 
 export interface GuardedRequest {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   headers?: Record<string, string>;
   body?: string;
   timeoutMs: number;
@@ -152,6 +167,8 @@ export interface GuardedRequest {
   requireHttps: boolean;
   /** How many redirects to follow, each one checked again. 0 follows none. */
   maxRedirects: number;
+  /** Lets a private network address through. Metadata and reserved ranges stay blocked. */
+  allowPrivate?: boolean;
 }
 
 export interface GuardedResponse {
@@ -235,7 +252,7 @@ export async function guardedRequest(
 ): Promise<GuardedResponse> {
   let url = parseGuardedUrl(rawUrl, options.requireHttps);
   for (let hop = 0; ; hop += 1) {
-    const target = await resolveChecked(url.hostname);
+    const target = await resolveChecked(url.hostname, options.allowPrivate === true);
     const response = await once(url, target, options);
     const location = response.headers['location'];
     if (response.status >= 300 && response.status < 400 && typeof location === 'string') {

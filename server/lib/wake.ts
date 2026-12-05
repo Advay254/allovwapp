@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 
-export type WakeTarget = 'sessions' | 'messages' | 'webhooks';
+export type WakeTarget = 'sessions' | 'messages' | 'webhooks' | 'flows';
 
 const emitter = new EventEmitter();
 emitter.setMaxListeners(20);
