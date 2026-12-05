@@ -2,7 +2,14 @@ import type { Config } from 'tailwindcss';
 
 // Every value below points at a CSS variable defined once in styles/tokens.css.
 export default {
-  content: ['./index.html', './*.{ts,tsx}', './pages/**/*.tsx', './components/**/*.tsx', './lib/**/*.tsx'],
+  content: [
+    './index.html',
+    './*.{ts,tsx}',
+    './pages/**/*.tsx',
+    './flows/**/*.{ts,tsx}',
+    './components/**/*.tsx',
+    './lib/**/*.tsx',
+  ],
   theme: {
     extend: {
       colors: {
