@@ -1,0 +1,181 @@
+import { KeyValueList, NumberField, PlainSelect, TemplateField } from './flow-fields';
+import { list, n, s, type BodyProps } from './inspector-shared';
+
+export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
+  const c = node.config;
+  switch (node.type) {
+    case 'action.ai':
+      return (
+        <>
+          {!ctx.aiConfigured ? (
+            <p className="rounded-md bg-soft-warn p-3 text-sm text-ink">
+              No AI endpoint is set up yet. Add one in Settings, AI.
+            </p>
+          ) : null}
+          <TemplateField
+            multiline
+            label="Instructions"
+            value={s(c['systemPrompt'])}
+            onChange={(v) => onConfig({ systemPrompt: v })}
+            helper="Who the assistant is and how it should answer."
+            rows={4}
+          />
+          <TemplateField
+            multiline
+            label="Question"
+            value={s(c['userPrompt'])}
+            onChange={(v) => onConfig({ userPrompt: v })}
+          />
+          <TemplateField
+            label="Model (optional)"
+            value={s(c['model'])}
+            onChange={(v) => onConfig({ model: v })}
+            helper="Leave empty to use the model from Settings."
+          />
+          <NumberField
+            label="Earlier messages to include"
+            value={n(c['historyCount'])}
+            min={0}
+            max={100}
+            onChange={(v) => onConfig({ historyCount: v })}
+            helper="The latest messages of this chat, oldest first."
+          />
+          <NumberField
+            label="Creativity (0 to 2)"
+            value={n(c['temperature'], 0.7)}
+            min={0}
+            max={2}
+            onChange={(v) => onConfig({ temperature: v })}
+          />
+          <NumberField
+            label="Longest answer (tokens)"
+            value={n(c['maxTokens'], 400)}
+            min={1}
+            max={4000}
+            onChange={(v) => onConfig({ maxTokens: v })}
+          />
+          <NumberField
+            label="Time limit (seconds)"
+            value={n(c['timeoutSeconds'], 30)}
+            min={5}
+            max={120}
+            onChange={(v) => onConfig({ timeoutSeconds: v })}
+          />
+          <PlainSelect
+            label="If the AI fails"
+            value={s(c['onError']) || 'fail'}
+            onChange={(v) => onConfig({ onError: v })}
+            options={[
+              ['fail', 'Fail this step'],
+              ['continue_empty', 'Continue with empty text'],
+            ]}
+          />
+          <p className="text-sm text-muted">
+            The answer is not sent on its own. Add a Send message step that uses it.
+          </p>
+        </>
+      );
+    case 'action.memory': {
+      const op = s(c['operation']) || 'set';
+      return (
+        <>
+          <PlainSelect
+            label="Action"
+            value={op}
+            onChange={(v) => onConfig({ operation: v })}
+            options={[
+              ['set', 'Remember a value'],
+              ['get', 'Read a value'],
+              ['delete', 'Forget a value'],
+            ]}
+          />
+          <TemplateField
+            label="Key"
+            value={s(c['key'])}
+            onChange={(v) => onConfig({ key: v })}
+            helper="Letters, digits, dots, hyphens, underscores and colons."
+          />
+          {op === 'set' ? (
+            <TemplateField
+              multiline
+              label="Value"
+              value={s(c['value'])}
+              onChange={(v) => onConfig({ value: v })}
+            />
+          ) : null}
+          {op === 'get' ? (
+            <TemplateField
+              label="If nothing is remembered"
+              value={s(c['defaultValue'])}
+              onChange={(v) => onConfig({ defaultValue: v })}
+            />
+          ) : null}
+          <PlainSelect
+            label="Remember for"
+            value={s(c['scope']) || 'chat'}
+            onChange={(v) => onConfig({ scope: v })}
+            options={[
+              ['chat', 'This chat'],
+              ['session', 'This session'],
+              ['workspace', 'The whole workspace'],
+            ]}
+          />
+          {op === 'set' ? (
+            <NumberField
+              label="Keep for (hours)"
+              value={n(c['expiryHours'], 24)}
+              min={1}
+              max={8760}
+              onChange={(v) => onConfig({ expiryHours: v })}
+              helper="Never more than the limit in Settings."
+            />
+          ) : null}
+          <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              className="h-5 w-5"
+              checked={c['shared'] === true}
+              onChange={(e) => onConfig({ shared: e.target.checked })}
+            />
+            Share with other flows
+          </label>
+        </>
+      );
+    }
+    case 'action.run_flow': {
+      const inputs = list<{ name: string; value: string }>(c['inputs']);
+      return (
+        <>
+          <PlainSelect
+            label="Flow to run"
+            value={s(c['flowId'])}
+            onChange={(v) => onConfig({ flowId: v })}
+            options={[
+              ['', 'Choose a flow'],
+              ...ctx.callable.map((x): [string, string] => [x.id, x.name]),
+            ]}
+            helper="Only published flows that start with Called by another flow are listed."
+          />
+          <KeyValueList
+            label="Inputs"
+            items={inputs.map((i) => ({ key: i.name, value: i.value }))}
+            onChange={(rows) =>
+              onConfig({ inputs: rows.map((r) => ({ name: r.key, value: r.value })) })
+            }
+          />
+          <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              className="h-5 w-5"
+              checked={c['wait'] !== false}
+              onChange={(e) => onConfig({ wait: e.target.checked })}
+            />
+            Wait for it to finish
+          </label>
+        </>
+      );
+    }
+    default:
+      return null;
+  }
+}
