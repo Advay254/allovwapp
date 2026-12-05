@@ -1,3 +1,4 @@
+import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
 import { and, asc, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import type { ChatDto, ChatList } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
@@ -74,13 +75,45 @@ export async function touchChat(
   return { pausedUntil: rows[0]?.pausedUntil ?? null };
 }
 
+/** Tells webhook listeners that a chat's own state changed: unread count, name or takeover pause. */
+export async function announceChat(
+  db: Executor,
+  workspaceId: string,
+  sessionId: string,
+  chatId: string,
+  change: 'read' | 'paused' | 'resumed' | 'renamed',
+): Promise<void> {
+  const rows = await db
+    .select()
+    .from(chats)
+    .where(
+      and(
+        eq(chats.workspaceId, workspaceId),
+        eq(chats.sessionId, sessionId),
+        eq(chats.chatId, chatId),
+      ),
+    )
+    .limit(1);
+  const chat = rows[0];
+  if (!chat) return;
+  await enqueueWebhookEvent(db, workspaceId, 'chat.updated', {
+    sessionId,
+    chatId,
+    change,
+    name: chat.name,
+    unread: chat.unread,
+    pausedUntil: chat.pausedUntil?.toISOString() ?? null,
+    lastAt: chat.lastAt.toISOString(),
+  });
+}
+
 export async function markChatRead(
   db: Executor,
   workspaceId: string,
   sessionId: string,
   chatId: string,
 ): Promise<void> {
-  await db
+  const changed = await db
     .update(chats)
     .set({ unread: 0 })
     .where(
@@ -88,8 +121,11 @@ export async function markChatRead(
         eq(chats.workspaceId, workspaceId),
         eq(chats.sessionId, sessionId),
         eq(chats.chatId, chatId),
+        sql`${chats.unread} > 0`,
       ),
-    );
+    )
+    .returning({ chatId: chats.chatId });
+  if (changed.length > 0) await announceChat(db, workspaceId, sessionId, chatId, 'read');
 }
 
 export async function setChatName(
@@ -98,10 +134,18 @@ export async function setChatName(
   chatId: string,
   name: string,
 ): Promise<void> {
-  await db
+  const changed = await db
     .update(chats)
     .set({ name })
-    .where(and(eq(chats.sessionId, sessionId), eq(chats.chatId, chatId)));
+    .where(
+      and(
+        eq(chats.sessionId, sessionId),
+        eq(chats.chatId, chatId),
+        sql`${chats.name} is distinct from ${name}`,
+      ),
+    )
+    .returning({ workspaceId: chats.workspaceId });
+  if (changed[0]) await announceChat(db, changed[0].workspaceId, sessionId, chatId, 'renamed');
 }
 
 export async function listChats(
@@ -152,6 +196,7 @@ export async function pauseChat(
     .insert(chats)
     .values({ ...chat, lastAt: new Date(), pausedUntil: until })
     .onConflictDoUpdate({ target: [chats.sessionId, chats.chatId], set: { pausedUntil: until } });
+  await announceChat(db, chat.workspaceId, chat.sessionId, chat.chatId, 'paused');
 }
 
 export async function resumeChat(
@@ -169,7 +214,8 @@ export async function resumeChat(
         sql`${chats.pausedUntil} is not null`,
       ),
     )
-    .returning({ chatId: chats.chatId });
+    .returning({ workspaceId: chats.workspaceId });
+  if (rows[0]) await announceChat(db, rows[0].workspaceId, sessionId, chatId, 'resumed');
   return rows.length > 0;
 }
 
