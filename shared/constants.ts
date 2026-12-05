@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 export const PRODUCT_NAME = 'AllovWapp';
 export const TAGLINE = 'One gateway. Every integration.';
@@ -29,6 +29,7 @@ export const DASHBOARD_PATHS = [
   '/messages',
   '/api-keys',
   '/webhooks',
+  '/flows',
   '/audit',
 ] as const;
 
@@ -85,6 +86,8 @@ export const API_KEY_SCOPES = [
   'messages:send',
   'messages:read',
   'webhooks:manage',
+  'flows:read',
+  'flows:write',
 ] as const;
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
@@ -94,6 +97,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'message.reaction',
   'message.edited',
   'message.deleted',
+  'chat.updated',
   'status.received',
   'session.status',
   'session.automation',
@@ -175,6 +179,9 @@ export const CONFIRM_ACTIONS = [
   'api_key.revoke',
   'webhook.delete',
   'data.purge',
+  'flow.delete',
+  'flow.clear_memory',
+  'settings.ai_private_network',
 ] as const;
 export type ConfirmAction = (typeof CONFIRM_ACTIONS)[number];
 

@@ -94,12 +94,53 @@ export const RetentionSettingsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const FlowSettingsSchema = Type.Object(
+  {
+    maxNodes: int(5, 300, 'Most steps one flow may have.'),
+    defaultTimeoutMinutes: int(
+      1,
+      1440,
+      'Minutes a run may last when a flow sets no time of its own.',
+    ),
+    maxTimeoutMinutes: int(1, 1440, 'The longest time any flow may set for its runs.'),
+    maxSteps: int(10, 5000, 'Most steps one run may execute before it is stopped.'),
+    maxConcurrentRuns: int(1, 500, 'Runs that may be active at once. More wait in line.'),
+    maxCallDepth: int(1, 8, 'How deep flows may call other flows.'),
+    httpTimeoutSeconds: int(1, 120, 'Longest time one HTTP request step waits for an answer.'),
+    httpMaxResponseKb: int(1, 4096, 'Largest answer an HTTP request step reads, in kilobytes.'),
+    memoryDefaultExpiryHours: int(1, 720, 'Hours a remembered value lasts when no time is set.'),
+    memoryMaxExpiryHours: int(1, 720, 'Longest time a remembered value may last.'),
+    memoryMaxKeyBytes: int(8, 256, 'Longest memory key, in bytes.'),
+    memoryMaxValueBytes: int(64, 65_536, 'Largest remembered value, in bytes.'),
+    memoryMaxKeysPerChat: int(1, 500, 'Values remembered per chat.'),
+    memoryMaxKeysTotal: int(10, 100_000, 'Values remembered in the whole workspace.'),
+    maxAiHistory: int(0, 100, 'Most earlier messages an AI step may include.'),
+  },
+  { additionalProperties: false },
+);
+
+export const AiSettingsSchema = Type.Object(
+  {
+    baseUrl: Type.String({
+      maxLength: 300,
+      description: 'OpenAI compatible endpoint, for example https://api.openai.com/v1.',
+    }),
+    model: Type.String({ maxLength: 120, description: 'Default model for AI reply steps.' }),
+    allowPrivateNetwork: Type.Boolean({
+      description: 'Let AI steps reach a private network address, such as a model on this server.',
+    }),
+  },
+  { additionalProperties: false },
+);
+
 export const SettingsSchema = Type.Object(
   {
     security: SecuritySettingsSchema,
     messaging: MessagingSettingsSchema,
     storage: StorageSettingsSchema,
     retention: RetentionSettingsSchema,
+    flows: FlowSettingsSchema,
+    ai: AiSettingsSchema,
   },
   { additionalProperties: false },
 );
@@ -123,6 +164,20 @@ export const SettingsPatchSchema = Type.Object(
     ),
     storage: Type.Optional(partial(StorageSettingsSchema)),
     retention: Type.Optional(partial(RetentionSettingsSchema)),
+    flows: Type.Optional(partial(FlowSettingsSchema)),
+    ai: Type.Optional(partial(AiSettingsSchema)),
+    /** Write only. Empty removes it. */
+    aiApiKey: Type.Optional(Type.String({ maxLength: 500 })),
+    /** Write only. A name with an empty value is removed. Names are letters, digits and underscores. */
+    flowSecrets: Type.Optional(
+      Type.Record(
+        Type.String({ pattern: '^[A-Za-z_][A-Za-z0-9_]{0,39}$' }),
+        Type.String({ maxLength: 2000 }),
+        {
+          maxProperties: 50,
+        },
+      ),
+    ),
     /** Write only. An empty string removes the stored secret. */
     storageSecretAccessKey: Type.Optional(Type.String({ maxLength: 300 })),
   },
@@ -136,6 +191,9 @@ export const SettingsViewSchema = Type.Object({
   /** The secret itself is never returned, only whether one is stored. */
   storageSecretSet: Type.Boolean(),
   storageReady: Type.Boolean(),
+  aiKeySet: Type.Boolean(),
+  /** Names only. Values are never returned. */
+  flowSecretNames: Type.Array(Type.String()),
 });
 export type SettingsView = Static<typeof SettingsViewSchema>;
 
@@ -163,6 +221,24 @@ export const SETTINGS_DEFAULTS: Settings = {
     auditDays: 90,
     clearWebhookPayloadOnSuccess: true,
   },
+  flows: {
+    maxNodes: 60,
+    defaultTimeoutMinutes: 10,
+    maxTimeoutMinutes: 60,
+    maxSteps: 200,
+    maxConcurrentRuns: 20,
+    maxCallDepth: 3,
+    httpTimeoutSeconds: 15,
+    httpMaxResponseKb: 256,
+    memoryDefaultExpiryHours: 24,
+    memoryMaxExpiryHours: 168,
+    memoryMaxKeyBytes: 64,
+    memoryMaxValueBytes: 2048,
+    memoryMaxKeysPerChat: 20,
+    memoryMaxKeysTotal: 5000,
+    maxAiHistory: 20,
+  },
+  ai: { baseUrl: '', model: '', allowPrivateNetwork: false },
 };
 
 /** Cross field rules the schema cannot express. Returns a sentence, or null when fine. */
@@ -171,6 +247,12 @@ export function settingsProblem(s: Settings): string | null {
     return 'The longest send pace must not be shorter than the shortest.';
   if (s.messaging.humanLike.maxMs < s.messaging.humanLike.minMs) {
     return 'The longest typing time must not be shorter than the shortest.';
+  }
+  if (s.flows.maxTimeoutMinutes < s.flows.defaultTimeoutMinutes) {
+    return 'The longest flow time must not be shorter than the default flow time.';
+  }
+  if (s.flows.memoryMaxExpiryHours < s.flows.memoryDefaultExpiryHours) {
+    return 'The longest memory time must not be shorter than the default memory time.';
   }
   return null;
 }

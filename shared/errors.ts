@@ -14,6 +14,19 @@ export const ERROR_CODES = {
     message: 'The request could not be verified. Reload the page and try again.',
   },
   forbidden: { status: 403, message: 'Your role does not allow this action.' },
+  flow_invalid: {
+    status: 422,
+    message: 'The flow has problems that must be fixed before it can be published.',
+  },
+  flow_is_live: {
+    status: 409,
+    message:
+      'This flow is live. Send "unpublish": true to unpublish it and archive it in one step.',
+  },
+  flow_not_archived: {
+    status: 409,
+    message: 'Only archived flows can be deleted. Archive the flow first.',
+  },
   not_found: { status: 404, message: 'That item was not found.' },
   payload_too_large: { status: 413, message: 'The request is too large.' },
   too_many_attempts: {
