@@ -13,7 +13,10 @@ export function runtimeConfig(): RuntimeConfig {
     const raw = document.querySelector('meta[name="allov-config"]')?.getAttribute('content');
     const parsed = JSON.parse(raw ?? '{}') as Partial<RuntimeConfig>;
     cached = {
-      prefix: typeof parsed.prefix === 'string' && parsed.prefix.startsWith('/') ? parsed.prefix : FALLBACK.prefix,
+      prefix:
+        typeof parsed.prefix === 'string' && parsed.prefix.startsWith('/')
+          ? parsed.prefix
+          : FALLBACK.prefix,
       version: typeof parsed.version === 'string' ? parsed.version : FALLBACK.version,
     };
   } catch {
