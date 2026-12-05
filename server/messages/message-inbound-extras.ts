@@ -1,3 +1,4 @@
+import { notifyStatus } from '../flows/flow-index.js';
 import { setChatName, upsertContacts } from '../chats/chat-store.js';
 import type { AppContext } from '../lib/context.js';
 import { bareJid, isGroupJid, phoneFromJid } from '../lib/phone.js';
@@ -16,6 +17,17 @@ export async function statusPosted(
   conn: ProviderConnection | null,
 ): Promise<void> {
   const row = await storeStatus(ctx, session, conn, event.status);
+  if (row) {
+    notifyStatus(ctx, session.workspaceId, {
+      sessionId: session.id,
+      senderJid: event.status.senderJid,
+      senderName: event.status.senderName,
+      type: event.status.type,
+      text: event.status.text,
+      providerMessageId: event.status.providerMessageId,
+      postedAt: event.status.timestamp.toISOString(),
+    });
+  }
   if (!row || !conn) return;
   const automation = await getAutomation(ctx.database.db, session.id);
   const number = phoneFromJid(event.status.senderJid) ?? '';

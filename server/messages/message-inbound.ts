@@ -1,13 +1,11 @@
-import { and, eq, inArray } from 'drizzle-orm';
 import { MAX_TEXT_LENGTH } from '@allov/shared';
 import { messages } from '../db/schema.js';
 import { Batcher } from '../automation/automation-batcher.js';
-import { parseCommand, runCommand } from '../automation/automation-commands.js';
-import { pauseChat, touchChat } from '../chats/chat-store.js';
+import { touchChat } from '../chats/chat-store.js';
 import { publish } from '../events/event-bus.js';
 import type { AppContext } from '../lib/context.js';
 import { describeError } from '../lib/log.js';
-import { isGroupJid, phoneFromJid } from '../lib/phone.js';
+import { isGroupJid } from '../lib/phone.js';
 import { getMetrics } from '../metrics/metrics-collector.js';
 import type {
   InboundMessage,
@@ -15,15 +13,14 @@ import type {
   ProviderEvent,
 } from '../provider/provider-index.js';
 import { getAutomation } from '../sessions/session-automation.js';
-import { addRetryCounts } from '../sessions/session-service.js';
 import type { SessionRef } from '../sessions/session-supervisor.js';
 import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
+import { notifyMessage } from '../flows/flow-index.js';
 import { applyDelete, applyEdit, applyReaction } from './message-inbound-edits.js';
 import { call, contact, contacts, statusPosted } from './message-inbound-extras.js';
+import { handleOwnerMessage } from '../automation/automation-owner.js';
+import { RetryCounter } from './message-retries.js';
 import { StatusTracker } from './message-status.js';
-
-/** Our own send is echoed back by the library. This is how long an echo is given to be matched. */
-const ECHO_GRACE_MS = 2500;
 
 const pick = (min: number, max: number): number =>
   min + Math.floor(Math.random() * (max - min + 1));
@@ -36,11 +33,11 @@ const pick = (min: number, max: number): number =>
 export class InboundProcessor {
   readonly batcher = new Batcher();
   readonly statuses: StatusTracker;
-  private readonly retries = new Map<string, { answered: number; unanswered: number }>();
-  private retryTimer: NodeJS.Timeout | null = null;
+  private readonly retryCounter: RetryCounter;
 
   constructor(private readonly ctx: AppContext) {
     this.statuses = new StatusTracker(ctx);
+    this.retryCounter = new RetryCounter(ctx);
   }
 
   async handle(
@@ -51,8 +48,15 @@ export class InboundProcessor {
     try {
       switch (event.kind) {
         case 'message.received':
-          if (event.message.fromMe) await this.fromOwner(session, event.message, conn);
-          else await this.received(session, event.message, conn);
+          if (event.message.fromMe) {
+            await handleOwnerMessage(
+              this.ctx,
+              { batcher: this.batcher, store: (m, from) => this.store(session, m, 'sent', from) },
+              session,
+              event.message,
+              conn,
+            );
+          } else await this.received(session, event.message, conn);
           return;
         case 'message.status': {
           const { update } = event;
@@ -81,7 +85,7 @@ export class InboundProcessor {
         case 'call.offer':
           return await call(this.ctx, session, event, conn);
         case 'retry.request':
-          this.countRetry(session, event.answered);
+          this.retryCounter.count(session.id, event.answered);
           return;
         default:
           return;
@@ -196,6 +200,7 @@ export class InboundProcessor {
   private async emitReceived(workspaceId: string, data: Record<string, unknown>): Promise<void> {
     try {
       await enqueueWebhookEvent(this.ctx.database.db, workspaceId, 'message.received', data);
+      notifyMessage(this.ctx, workspaceId, data);
     } catch (err) {
       this.ctx.logger.warn(
         { err: describeError(err) },
@@ -237,98 +242,7 @@ export class InboundProcessor {
     return rows[0] ?? null;
   }
 
-  // Messages the owner wrote on the phone -------------------------------------------------------
-
-  private async fromOwner(
-    session: SessionRef,
-    message: InboundMessage,
-    conn: ProviderConnection | null,
-  ): Promise<void> {
-    // Wait for the echo of our own sends to be matched first.
-    await new Promise((resolve) => setTimeout(resolve, ECHO_GRACE_MS));
-    const db = this.ctx.database.db;
-    const known = await db
-      .select({ id: messages.id })
-      .from(messages)
-      .where(
-        and(
-          eq(messages.sessionId, session.id),
-          // Naming the direction lets the lookup use the provider id index.
-          inArray(messages.direction, ['inbound', 'outbound']),
-          eq(messages.providerMessageId, message.providerMessageId),
-        ),
-      )
-      .limit(1);
-    if (known[0]) return;
-    const selfChat = Boolean(session.phone) && phoneFromJid(message.chatId) === session.phone;
-    const automation = await getAutomation(db, session.id);
-
-    if (selfChat && automation.selfCommands.enabled && message.text) {
-      const command = parseCommand(message.text, automation.selfCommands.marker);
-      if (command && conn) {
-        const reply = await runCommand(db, session, automation, command, true);
-        await conn.send({ to: message.chatId, type: 'text', text: reply });
-        return;
-      }
-    }
-    const row = await this.store(session, message, 'sent', session.phone);
-    if (!row) return;
-    getMetrics(this.ctx).add(session.workspaceId, session.id, 'sent');
-    await touchChat(db, {
-      workspaceId: session.workspaceId,
-      sessionId: session.id,
-      chatId: message.chatId,
-      text: message.text ?? `[${message.type}]`,
-      type: message.type,
-      direction: 'outbound',
-      at: row.createdAt,
-      unread: false,
-    });
-    publish(this.ctx, {
-      workspaceId: session.workspaceId,
-      type: 'message',
-      data: { sessionId: session.id, chatId: message.chatId, messageId: row.id },
-    });
-    if (automation.takeover.enabled && !selfChat && !isGroupJid(message.chatId)) {
-      const until = new Date(Date.now() + automation.takeover.pauseMinutes * 60_000);
-      await pauseChat(
-        db,
-        { workspaceId: session.workspaceId, sessionId: session.id, chatId: message.chatId },
-        until,
-      );
-      this.batcher.discard(`${session.id}|${message.chatId}`);
-      await enqueueWebhookEvent(db, session.workspaceId, 'session.automation', {
-        sessionId: session.id,
-        kind: 'takeover.started',
-        chatId: message.chatId,
-        until: until.toISOString(),
-      });
-      publish(this.ctx, {
-        workspaceId: session.workspaceId,
-        type: 'chat',
-        data: { sessionId: session.id, chatId: message.chatId },
-      });
-    }
-  }
-
-  private countRetry(session: SessionRef, answered: boolean): void {
-    const entry = this.retries.get(session.id) ?? { answered: 0, unanswered: 0 };
-    if (answered) entry.answered += 1;
-    else entry.unanswered += 1;
-    this.retries.set(session.id, entry);
-    if (this.retryTimer) return;
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      void this.flushRetries();
-    }, 30_000);
-    this.retryTimer.unref();
-  }
-
   async flushRetries(): Promise<void> {
-    const batch = [...this.retries.entries()];
-    this.retries.clear();
-    for (const [id, counts] of batch) {
-      await addRetryCounts(this.ctx.database.db, id, counts).catch(() => undefined);
-    }
+    await this.retryCounter.flush();
   }
 }
