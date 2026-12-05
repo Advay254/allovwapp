@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Paperclip, Pencil, Reply, Send, SmilePlus, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { ChatDto, MessageDto, MessageList } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Button } from '../components/button';
@@ -170,6 +170,36 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
     },
   });
 
+  // Older messages load by themselves when the top of the list scrolls into view. The button stays as a fallback.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const heightBefore = useRef<number | null>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = thread;
+  useEffect(() => {
+    const top = topRef.current;
+    const root = scrollRef.current;
+    if (!top || !root || !hasNextPage) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && !isFetchingNextPage) {
+          heightBefore.current = root.scrollHeight;
+          void fetchNextPage();
+        }
+      },
+      { root, rootMargin: '120px 0px 0px 0px' },
+    );
+    observer.observe(top);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, messages.length]);
+  // Keep the reader where they were when older messages are added above.
+  useLayoutEffect(() => {
+    const root = scrollRef.current;
+    if (root && heightBefore.current !== null && !isFetchingNextPage) {
+      root.scrollTop += root.scrollHeight - heightBefore.current;
+      heightBefore.current = null;
+    }
+  }, [messages.length, isFetchingNextPage]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (text.trim()) send.mutate();
@@ -199,7 +229,8 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        {thread.hasNextPage ? <div ref={topRef} aria-hidden="true" className="h-px" /> : null}
         {thread.hasNextPage ? (
           <div className="mb-3 text-center">
             <Button

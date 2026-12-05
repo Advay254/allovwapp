@@ -23,7 +23,7 @@ export function SettingsPage() {
             <p className="text-sm text-muted">Your account does not belong to a workspace yet.</p>
           </Card>
         )}
-        <SettingsPlatform />
+        <SettingsPlatform workspaceId={workspaceId} />
         <SettingsPassword />
         <SettingsSecurity />
       </div>

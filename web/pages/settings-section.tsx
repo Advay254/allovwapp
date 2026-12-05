@@ -1,3 +1,4 @@
+import { useToast } from '../components/toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Settings, SettingsPatch, SettingsView } from '@allov/shared';
@@ -74,9 +75,13 @@ export function SectionCard({
   const canWrite = useCanWrite();
   const [draft, setDraft] = useState<Settings>(view.values);
   useEffect(() => setDraft(view.values), [view.values]);
+  const toast = useToast();
   const save = useMutation({
     mutationFn: (patch: SettingsPatch) => api.patch<SettingsView>('/settings', patch),
-    onSuccess: (next) => queryClient.setQueryData(['settings'], next),
+    onSuccess: (next) => {
+      queryClient.setQueryData(['settings'], next);
+      toast.show('Settings saved.');
+    },
   });
   return (
     <Card title={title} description={description}>
@@ -93,7 +98,6 @@ export function SectionCard({
           {save.error instanceof ApiError ? (
             <Banner tone="danger" title={save.error.message} />
           ) : null}
-          {save.isSuccess ? <Banner tone="success" title="Saved" /> : null}
         </div>
         {canWrite ? (
           <div className="flex flex-wrap gap-3">

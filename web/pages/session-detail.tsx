@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, LogOut, Plug, PlugZap, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useBreadcrumbLabel } from '../components/breadcrumbs';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { GatewaySession } from '@allov/shared';
 import { Banner } from '../components/banner';
@@ -35,6 +36,7 @@ export function SessionDetailPage() {
     refetchInterval: 4000,
   });
   useDocumentTitle(session.data?.name ?? 'Session');
+  useBreadcrumbLabel(session.data?.name);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['gw-session', id] });

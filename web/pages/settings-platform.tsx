@@ -3,9 +3,10 @@ import { CardSkeleton } from '../components/skeleton';
 import { DataCard } from './settings-data';
 import { LimitsCard, MessagingCard } from './settings-messaging';
 import { useSettings } from './settings-section';
+import { AiCard, FlowLimitsCard, FlowSecretsCard } from './settings-flows';
 import { StorageCard } from './settings-storage';
 
-export function SettingsPlatform() {
+export function SettingsPlatform({ workspaceId }: { workspaceId?: string }) {
   const settings = useSettings();
   if (settings.isPending) return <CardSkeleton rows={4} />;
   if (settings.isError)
@@ -14,6 +15,9 @@ export function SettingsPlatform() {
     <>
       <MessagingCard view={settings.data} />
       <LimitsCard view={settings.data} />
+      <FlowLimitsCard view={settings.data} />
+      {workspaceId ? <AiCard view={settings.data} workspaceId={workspaceId} /> : null}
+      <FlowSecretsCard view={settings.data} />
       <StorageCard view={settings.data} />
       <DataCard view={settings.data} />
     </>
