@@ -73,7 +73,9 @@ export function SignInPage() {
         </div>
         <div className="rounded-lg border border-line bg-surface p-6 shadow-card">
           <h1 className="font-display text-2xl font-semibold text-ink">Sign in</h1>
-          <p className="mt-1 text-sm text-muted">Use the owner account for this AllovWapp instance.</p>
+          <p className="mt-1 text-sm text-muted">
+            Use the owner account for this AllovWapp instance.
+          </p>
 
           <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
             <TextField

@@ -47,7 +47,10 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
   };
   const start = useMutation({
     mutationFn: () =>
-      api.post<LinkStatus>(`/sessions/${session.id}/link`, method === 'qr' ? { method } : { method, phone }),
+      api.post<LinkStatus>(
+        `/sessions/${session.id}/link`,
+        method === 'qr' ? { method } : { method, phone },
+      ),
     onSuccess: (data) => {
       queryClient.setQueryData(['gw-link', session.id], data);
       refresh();
@@ -70,7 +73,9 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
     (capabilities.data?.items ?? []).filter((item) => item.available).map((item) => item.id),
   );
   const methods = [
-    ...(available.has('session.link.pairing_code') ? [{ value: 'pairing_code', label: 'Pairing code' }] : []),
+    ...(available.has('session.link.pairing_code')
+      ? [{ value: 'pairing_code', label: 'Pairing code' }]
+      : []),
     ...(available.has('session.link.qr') ? [{ value: 'qr', label: 'QR code' }] : []),
   ];
   const phoneInvalid = method === 'pairing_code' && !/^[1-9][0-9]{6,14}$/.test(phone);
@@ -81,12 +86,16 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
   };
 
   return (
-    <Card title="Link a phone" description="Connect a WhatsApp number to this session. The phone stays the owner of the account.">
+    <Card
+      title="Link a phone"
+      description="Connect a WhatsApp number to this session. The phone stays the owner of the account."
+    >
       {link.isPending || capabilities.isPending ? (
         <CardSkeleton rows={3} />
       ) : !canWrite ? (
         <Banner tone="info" title="You can view this session only">
-          Owners, admins and developers can link a phone. Codes are never shown to read only accounts.
+          Owners, admins and developers can link a phone. Codes are never shown to read only
+          accounts.
         </Banner>
       ) : active && link.data ? (
         <div className="space-y-4">
@@ -107,7 +116,9 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                 </ol>
               </div>
             ) : (
-              <p role="status" className="text-sm text-muted">Asking WhatsApp for a pairing code...</p>
+              <p role="status" className="text-sm text-muted">
+                Asking WhatsApp for a pairing code...
+              </p>
             )
           ) : link.data.qr ? (
             <div className="space-y-3">
@@ -119,29 +130,44 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
               </ol>
             </div>
           ) : (
-            <p role="status" className="text-sm text-muted">Waiting for WhatsApp to produce a QR code...</p>
+            <p role="status" className="text-sm text-muted">
+              Waiting for WhatsApp to produce a QR code...
+            </p>
           )}
           <p className="text-sm text-muted">
             This attempt ends in <span className="font-mono">{formatCountdown(secondsLeft)}</span>.
           </p>
-          {cancel.error instanceof ApiError ? <Banner tone="danger" title={cancel.error.message} /> : null}
-          <Button variant="secondary" icon={X} loading={cancel.isPending} onClick={() => cancel.mutate()}>
+          {cancel.error instanceof ApiError ? (
+            <Banner tone="danger" title={cancel.error.message} />
+          ) : null}
+          <Button
+            variant="secondary"
+            icon={X}
+            loading={cancel.isPending}
+            onClick={() => cancel.mutate()}
+          >
             Cancel linking
           </Button>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="max-w-md space-y-4" noValidate>
-          {link.data && link.data.failureReason && (link.data.state === 'failed' || link.data.state === 'expired') ? (
+          {link.data &&
+          link.data.failureReason &&
+          (link.data.state === 'failed' || link.data.state === 'expired') ? (
             <Banner tone="warning" title="The last attempt did not finish">
               {link.data.failureReason}
             </Banner>
           ) : null}
           {methods.length === 0 ? (
-            <Banner tone="info" title="Linking is not available">This connection provider cannot link phones.</Banner>
+            <Banner tone="info" title="Linking is not available">
+              This connection provider cannot link phones.
+            </Banner>
           ) : (
             <>
               <div>
-                <p id="link-method-label" className="text-sm font-medium text-ink">How to link</p>
+                <p id="link-method-label" className="text-sm font-medium text-ink">
+                  How to link
+                </p>
                 <div
                   role="tablist"
                   aria-labelledby="link-method-label"
@@ -149,7 +175,11 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                   onKeyDown={(event) => {
                     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
                     const index = methods.findIndex((item) => item.value === method);
-                    const next = methods[(index + (event.key === 'ArrowRight' ? 1 : methods.length - 1)) % methods.length];
+                    const next =
+                      methods[
+                        (index + (event.key === 'ArrowRight' ? 1 : methods.length - 1)) %
+                          methods.length
+                      ];
                     if (next) setMethod(next.value as LinkMethod);
                   }}
                 >
@@ -164,7 +194,9 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                       tabIndex={method === item.value ? 0 : -1}
                       onClick={() => setMethod(item.value as LinkMethod)}
                       className={`min-h-11 flex-1 rounded-sm px-3 text-sm ${
-                        method === item.value ? 'bg-surface font-semibold text-ink shadow-card' : 'text-muted hover:text-ink'
+                        method === item.value
+                          ? 'bg-surface font-semibold text-ink shadow-card'
+                          : 'text-muted hover:text-ink'
                       }`}
                     >
                       {item.label}
@@ -172,41 +204,61 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                   ))}
                 </div>
               </div>
-              <div id="link-tab-panel" role="tabpanel" aria-labelledby={`link-tab-${method}`} className="space-y-4">
-              {method === 'pairing_code' ? (
-                <TextField
-                  label="Phone number"
-                  name="phone"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  value={phone}
-                  maxLength={15}
-                  placeholder="254712345678"
-                  error={phone && phoneInvalid ? 'Use digits only, with the country code, 7 to 15 digits.' : null}
-                  helper="The number you are linking. No plus sign, spaces or dashes."
-                  onChange={(event) => {
-                    setPhone(event.target.value.trim());
-                    start.reset();
-                  }}
-                />
-              ) : null}
-              {method === 'qr' ? (
-                <p className="text-sm text-muted">A QR code will appear here. You scan it from WhatsApp on the phone.</p>
-              ) : null}
+              <div
+                id="link-tab-panel"
+                role="tabpanel"
+                aria-labelledby={`link-tab-${method}`}
+                className="space-y-4"
+              >
+                {method === 'pairing_code' ? (
+                  <TextField
+                    label="Phone number"
+                    name="phone"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={phone}
+                    maxLength={15}
+                    placeholder="254712345678"
+                    error={
+                      phone && phoneInvalid
+                        ? 'Use digits only, with the country code, 7 to 15 digits.'
+                        : null
+                    }
+                    helper="The number you are linking. No plus sign, spaces or dashes."
+                    onChange={(event) => {
+                      setPhone(event.target.value.trim());
+                      start.reset();
+                    }}
+                  />
+                ) : null}
+                {method === 'qr' ? (
+                  <p className="text-sm text-muted">
+                    A QR code will appear here. You scan it from WhatsApp on the phone.
+                  </p>
+                ) : null}
               </div>
               <div aria-live="polite" className="space-y-2">
                 {start.error instanceof ApiError ? (
                   <Banner tone="danger" title={start.error.message}>
-                    {start.error.retryAfterSeconds ? `Try again in about ${Math.ceil(start.error.retryAfterSeconds / 60)} min.` : undefined}
+                    {start.error.retryAfterSeconds
+                      ? `Try again in about ${Math.ceil(start.error.retryAfterSeconds / 60)} min.`
+                      : undefined}
                   </Banner>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" icon={Link2} loading={start.isPending} disabled={phoneInvalid}>
+                <Button
+                  type="submit"
+                  icon={Link2}
+                  loading={start.isPending}
+                  disabled={phoneInvalid}
+                >
                   Start linking
                 </Button>
                 {link.data ? (
-                  <span className="text-sm text-muted">{link.data.attemptsLeftThisHour} attempts left this hour</span>
+                  <span className="text-sm text-muted">
+                    {link.data.attemptsLeftThisHour} attempts left this hour
+                  </span>
                 ) : null}
               </div>
             </>

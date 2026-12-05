@@ -51,7 +51,9 @@ function AddSessionDialog({ open, onClose }: { open: boolean; onClose: () => voi
           }}
         />
         <div aria-live="polite">
-          {create.error instanceof ApiError ? <Banner tone="danger" title={create.error.message} /> : null}
+          {create.error instanceof ApiError ? (
+            <Banner tone="danger" title={create.error.message} />
+          ) : null}
         </div>
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={onClose}>
@@ -79,7 +81,10 @@ export function SessionsPage() {
 
   return (
     <>
-      <PageHeader title="Sessions" helper="Each session is one WhatsApp number connected to this service." />
+      <PageHeader
+        title="Sessions"
+        helper="Each session is one WhatsApp number connected to this service."
+      />
       {sessions.isPending ? (
         <CardSkeleton rows={4} />
       ) : sessions.isError ? (
@@ -98,7 +103,8 @@ export function SessionsPage() {
           </div>
           {full && canWrite ? (
             <Banner tone="info" title="The session limit is reached">
-              The service allows {sessions.data.maxSessions} sessions. Delete one or raise MAX_SESSIONS to add more.
+              The service allows {sessions.data.maxSessions} sessions. Delete one or raise
+              MAX_SESSIONS to add more.
             </Banner>
           ) : null}
           {sessions.data.items.length === 0 ? (
@@ -119,10 +125,14 @@ export function SessionsPage() {
                     className="flex min-h-14 items-center gap-4 rounded-lg border border-line bg-surface p-4 text-ink no-underline shadow-card hover:bg-canvas"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-base font-semibold">{session.name}</p>
+                      <p className="truncate font-display text-base font-semibold">
+                        {session.name}
+                      </p>
                       <p className="mt-0.5 text-sm text-muted">
                         {session.phoneNumber ? `+${session.phoneNumber}` : 'No phone linked'}
-                        {session.lastConnectedAt ? ` · last online ${relativeTime(session.lastConnectedAt)}` : ''}
+                        {session.lastConnectedAt
+                          ? ` · last online ${relativeTime(session.lastConnectedAt)}`
+                          : ''}
                       </p>
                     </div>
                     <SessionStatus status={session.status} />

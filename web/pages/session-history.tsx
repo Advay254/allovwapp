@@ -5,7 +5,13 @@ import { Card } from '../components/card';
 import { ErrorBlock } from '../components/error-block';
 import { CardSkeleton } from '../components/skeleton';
 import { api } from '../lib/api';
-import { absoluteTime, closeCodeLabel, formatUptime, relativeTime, sessionStatusInfo } from '../lib/format';
+import {
+  absoluteTime,
+  closeCodeLabel,
+  formatUptime,
+  relativeTime,
+  sessionStatusInfo,
+} from '../lib/format';
 
 export function SessionHistory({ sessionId }: { sessionId: string }) {
   const events = useQuery({
@@ -14,7 +20,10 @@ export function SessionHistory({ sessionId }: { sessionId: string }) {
     refetchInterval: 10_000,
   });
   return (
-    <Card title="Connection history" description="Every status change, with the reason WhatsApp gave.">
+    <Card
+      title="Connection history"
+      description="Every status change, with the reason WhatsApp gave."
+    >
       {events.isPending ? (
         <CardSkeleton rows={4} />
       ) : events.isError ? (
@@ -37,7 +46,10 @@ export function SessionHistory({ sessionId }: { sessionId: string }) {
                     <p className="text-sm font-medium text-ink">
                       {sessionStatusInfo(event.toStatus).label}
                       {event.fromStatus ? (
-                        <span className="font-normal text-muted"> from {sessionStatusInfo(event.fromStatus).label}</span>
+                        <span className="font-normal text-muted">
+                          {' '}
+                          from {sessionStatusInfo(event.fromStatus).label}
+                        </span>
                       ) : null}
                     </p>
                     <p className="text-sm text-muted">
@@ -45,7 +57,9 @@ export function SessionHistory({ sessionId }: { sessionId: string }) {
                         {relativeTime(event.at)}
                       </time>
                       {event.closeCode !== null ? ` · code ${event.closeCode}` : ''}
-                      {event.socketUptimeSeconds !== null ? ` · was up ${formatUptime(event.socketUptimeSeconds)}` : ''}
+                      {event.socketUptimeSeconds !== null
+                        ? ` · was up ${formatUptime(event.socketUptimeSeconds)}`
+                        : ''}
                     </p>
                     {reason ? <p className="mt-0.5 text-sm text-muted">{reason}</p> : null}
                   </li>
