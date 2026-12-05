@@ -78,6 +78,34 @@ export interface Webhook {
   active: boolean;
 }
 
+export interface FlowSummary {
+  id: string;
+  name: string;
+  description: string;
+  scope: 'all' | 'session';
+  sessionId: string | null;
+  triggerType: string | null;
+  published: boolean;
+  hasChanges: boolean;
+  archived: boolean;
+  version: number;
+  publishedAt: string | null;
+  updatedAt: string;
+  started24h: number;
+  failed24h: number;
+}
+
+export interface FlowExecution {
+  id: string;
+  flowId: string;
+  kind: 'success' | 'failed' | 'test';
+  status: string;
+  triggerLabel: string;
+  startedAt: string;
+  durationMs: number | null;
+  errorMessage: string | null;
+}
+
 export interface SendOptions {
   /** Makes a retry safe. The same key with the same request returns the first message. */
   idempotencyKey?: string;

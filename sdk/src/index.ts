@@ -1,5 +1,7 @@
 import type {
   Chat,
+  FlowExecution,
+  FlowSummary,
   Message,
   Page,
   SendBody,
@@ -169,6 +171,35 @@ export class AllovClient {
         groups: Array<{ senderJid: string; senderName: string | null; items: StatusItem[] }>;
         storageReady: boolean;
       }>('GET', '/statuses', { query: { sessionId } }),
+  };
+
+  /** Flows need the flows:read scope to read and flows:write to change. Deleting a flow is dashboard only. */
+  readonly flows = {
+    list: (state?: 'active' | 'draft' | 'archived' | 'all') =>
+      this.call<{ items: FlowSummary[] }>('GET', `/flows${state ? `?state=${state}` : ''}`),
+    get: (id: string) => this.call<FlowSummary & { graph: unknown }>('GET', `/flows/${id}`),
+    publish: (id: string) =>
+      this.call<{ flow: FlowSummary; webhookToken: string | null }>(
+        'POST',
+        `/flows/${id}/publish`,
+        { body: {} },
+      ),
+    unpublish: (id: string) =>
+      this.call<FlowSummary>('POST', `/flows/${id}/unpublish`, { body: {} }),
+    archive: (id: string, options: { unpublish?: boolean } = {}) =>
+      this.call<FlowSummary>('POST', `/flows/${id}/archive`, { body: options }),
+    unarchive: (id: string) =>
+      this.call<FlowSummary>('POST', `/flows/${id}/unarchive`, { body: {} }),
+    test: (id: string, mode: 'dry' | 'live', sample: Record<string, unknown> = {}) =>
+      this.call<{ executionId: string | null; status: string; message: string | null }>(
+        'POST',
+        `/flows/${id}/test`,
+        {
+          body: { mode, sample },
+        },
+      ),
+    executions: (id: string) =>
+      this.call<{ items: FlowExecution[] }>('GET', `/flows/${id}/executions`),
   };
 
   readonly webhooks = {
