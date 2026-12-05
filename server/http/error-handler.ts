@@ -36,23 +36,50 @@ export function mapError(err: unknown): Mapped {
     return {
       status: 400,
       code: 'validation_failed',
-      message: field ? `Check the field "${field}" and try again.` : ERROR_CODES.validation_failed.message,
+      message: field
+        ? `Check the field "${field}" and try again.`
+        : ERROR_CODES.validation_failed.message,
       headers: {},
     };
   }
   if (loose.statusCode === 413 || loose.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
-    return { status: 413, code: 'payload_too_large', message: ERROR_CODES.payload_too_large.message, headers: {} };
+    return {
+      status: 413,
+      code: 'payload_too_large',
+      message: ERROR_CODES.payload_too_large.message,
+      headers: {},
+    };
   }
   if (loose.statusCode === 415) {
-    return { status: 415, code: 'validation_failed', message: 'Send the request as JSON.', headers: {} };
+    return {
+      status: 415,
+      code: 'validation_failed',
+      message: 'Send the request as JSON.',
+      headers: {},
+    };
   }
   if (loose.statusCode === 429) {
-    return { status: 429, code: 'rate_limited', message: ERROR_CODES.rate_limited.message, headers: {} };
+    return {
+      status: 429,
+      code: 'rate_limited',
+      message: ERROR_CODES.rate_limited.message,
+      headers: {},
+    };
   }
   if (typeof loose.statusCode === 'number' && loose.statusCode >= 400 && loose.statusCode < 500) {
-    return { status: 400, code: 'validation_failed', message: 'The request could not be read.', headers: {} };
+    return {
+      status: 400,
+      code: 'validation_failed',
+      message: 'The request could not be read.',
+      headers: {},
+    };
   }
-  return { status: 500, code: 'internal_error', message: ERROR_CODES.internal_error.message, headers: {} };
+  return {
+    status: 500,
+    code: 'internal_error',
+    message: ERROR_CODES.internal_error.message,
+    headers: {},
+  };
 }
 
 export function registerErrorHandling(app: FastifyInstance): void {
@@ -62,8 +89,11 @@ export function registerErrorHandling(app: FastifyInstance): void {
       request.log.error({ err: describeError(err) }, 'Request failed');
     }
     for (const [name, value] of Object.entries(mapped.headers)) reply.header(name, value);
-    void reply.status(mapped.status).type('application/json; charset=utf-8').send({
-      error: { code: mapped.code, message: mapped.message, requestId: request.id },
-    });
+    void reply
+      .status(mapped.status)
+      .type('application/json; charset=utf-8')
+      .send({
+        error: { code: mapped.code, message: mapped.message, requestId: request.id },
+      });
   });
 }

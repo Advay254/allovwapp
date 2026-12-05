@@ -83,6 +83,8 @@ export function registerPublicRoutes(
   }
   // A session's own page, for example /admin/sessions/<id>.
   app.get(`${config.adminPath}/sessions/*`, serveDashboard);
+  // A flow's editor, for example /admin/flows/<id>.
+  app.get(`${config.adminPath}/flows/*`, serveDashboard);
 
   if (webDist) {
     for (const file of PUBLIC_FILES) {
