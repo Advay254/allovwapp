@@ -31,7 +31,31 @@ const REFRESH: Record<string, string[]> = {
   chat: ['chats', 'thread'],
   status: ['statuses'],
   session: ['gw-sessions', 'gw-session', 'overview'],
+  flow: ['flows', 'flow-executions'],
 };
+
+export interface FlowStepNotice {
+  flowId: string;
+  runId: string;
+  mode: string;
+  event?: {
+    nodeId: string;
+    state: string;
+    attempt?: number;
+    of?: number;
+    nextInMs?: number;
+    untilMs?: number;
+    message?: string;
+  };
+  finished?: string;
+}
+const flowListeners = new Set<(notice: FlowStepNotice) => void>();
+
+/** Step by step notices of a run, sent only while an editor says it is watching that flow. */
+export function onFlowNotice(listener: (notice: FlowStepNotice) => void): () => void {
+  flowListeners.add(listener);
+  return () => flowListeners.delete(listener);
+}
 
 const TYPING_MS = 6000;
 
@@ -46,6 +70,14 @@ function connect(queryClient: QueryClient): () => void {
         void queryClient.invalidateQueries({ queryKey: [key] });
     });
   }
+  source.addEventListener('flow', (event) => {
+    try {
+      const notice = JSON.parse((event as MessageEvent<string>).data) as FlowStepNotice;
+      for (const listener of flowListeners) listener(notice);
+    } catch {
+      /* A notice that is not valid JSON is ignored. */
+    }
+  });
   source.addEventListener('presence', (event) => {
     try {
       const data = JSON.parse((event as MessageEvent<string>).data) as {

@@ -72,6 +72,16 @@ const ACTION_LABELS: Record<string, string> = {
   'webhook.updated': 'Webhook changed',
   'webhook.deleted': 'Webhook removed',
   'webhook.replayed': 'Webhook event replayed',
+  'flow.created': 'Flow created',
+  'flow.published': 'Flow published',
+  'flow.unpublished': 'Flow unpublished',
+  'flow.archived': 'Flow archived',
+  'flow.unarchived': 'Flow unarchived',
+  'flow.deleted': 'Flow deleted',
+  'flow.test_live': 'Flow tested with real sends',
+  'flow.webhook_token_regenerated': 'Flow webhook address replaced',
+  'flow.memory_cleared': 'Flow memory cleared',
+  'flow.error_report_off': 'Error report switched off, its error flow is gone',
 };
 
 export function actionLabel(action: string): string {
@@ -180,6 +190,8 @@ export const SCOPE_LABELS: Record<string, string> = {
   'messages:send': 'Send messages',
   'messages:read': 'Read messages',
   'webhooks:manage': 'Manage webhooks',
+  'flows:read': 'Read flows and their runs',
+  'flows:write': 'Create, change, publish and archive flows',
 };
 
 export const EVENT_LABELS: Record<string, string> = {
@@ -191,5 +203,6 @@ export const EVENT_LABELS: Record<string, string> = {
   'status.received': 'Status posted by a contact',
   'session.status': 'Session status changed',
   'session.automation': 'Automation event (for example a chat taken over)',
+  'chat.updated': 'A chat changed (read, renamed, taken over or handed back)',
   'webhook.test': 'Test event',
 };
