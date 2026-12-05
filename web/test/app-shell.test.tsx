@@ -101,6 +101,7 @@ describe('dashboard shell', () => {
       'Chats',
       'Statuses',
       'Messages',
+      'Flows',
       'API keys',
       'Webhooks',
       'API reference',
