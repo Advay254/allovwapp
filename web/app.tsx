@@ -1,3 +1,4 @@
+import { ToastProvider } from './components/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, useState, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
@@ -13,6 +14,10 @@ const ApiKeysPage = lazy(() =>
 );
 const AuditPage = lazy(() => import('./pages/audit').then((m) => ({ default: m.AuditPage })));
 const ChatsPage = lazy(() => import('./pages/chats').then((m) => ({ default: m.ChatsPage })));
+const FlowsPage = lazy(() => import('./pages/flows').then((m) => ({ default: m.FlowsPage })));
+const FlowEditorPage = lazy(() =>
+  import('./pages/flow-editor').then((m) => ({ default: m.FlowEditorPage })),
+);
 const MessagesPage = lazy(() =>
   import('./pages/messages').then((m) => ({ default: m.MessagesPage })),
 );
@@ -44,7 +49,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <ToastProvider>{children}</ToastProvider>
+    </QueryClientProvider>
+  );
 }
 
 export function AppRoutes({ prefix }: { prefix: string }) {
@@ -68,6 +77,8 @@ export function AppRoutes({ prefix }: { prefix: string }) {
         <Route path="sessions/:id" element={<SessionDetailPage />} />
         <Route path="messages" element={<MessagesPage />} />
         <Route path="api-keys" element={<ApiKeysPage />} />
+        <Route path="flows" element={<FlowsPage />} />
+        <Route path="flows/:id" element={<FlowEditorPage />} />
         <Route path="webhooks" element={<WebhooksPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
