@@ -468,3 +468,146 @@ export const statuses = allov.table(
     index('statuses_expires_idx').on(t.expiresAt),
   ],
 );
+
+// ---------------------------------------------------------------------------------------------
+// Flows (v1.3.0)
+// ---------------------------------------------------------------------------------------------
+
+export const flows = allov.table(
+  'flows',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: ownerColumn(),
+    name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    /** "all" listens on every session. "session" listens on sessionId only. */
+    scope: text('scope').notNull().default('all'),
+    sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+    /** What the editor is working on. Never runs. */
+    draft: jsonb('draft').$type<Record<string, unknown>>().notNull(),
+    /** What runs. A frozen copy of the draft taken when the flow was published. */
+    published: jsonb('published').$type<Record<string, unknown> | null>(),
+    publishedAt: timestamptz('published_at'),
+    version: integer('version').notNull().default(0),
+    triggerType: text('trigger_type'),
+    settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
+    webhookTokenHash: text('webhook_token_hash'),
+    archivedAt: timestamptz('archived_at'),
+    createdBy: uuid('created_by'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('flows_workspace_idx').on(t.workspaceId, t.archivedAt),
+    index('flows_published_idx').on(t.workspaceId, t.triggerType),
+  ],
+);
+
+export const flowExecutions = allov.table(
+  'flow_executions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: ownerColumn(),
+    flowId: uuid('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    status: text('status').notNull(),
+    triggerLabel: text('trigger_label').notNull().default(''),
+    sessionId: uuid('session_id'),
+    startedAt: timestamptz('started_at').notNull(),
+    finishedAt: timestamptz('finished_at'),
+    durationMs: integer('duration_ms'),
+    errorMessage: text('error_message'),
+    detail: jsonb('detail').$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [index('flow_executions_flow_idx').on(t.flowId, t.kind, t.startedAt.desc())],
+);
+
+/** Runs that are alive right now. A row exists only while the run does. */
+export const flowRuns = allov.table(
+  'flow_runs',
+  {
+    id: uuid('id').primaryKey(),
+    workspaceId: ownerColumn(),
+    flowId: uuid('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    instanceId: text('instance_id').notNull(),
+    startedAt: timestamptz('started_at').notNull(),
+    deadlineAt: timestamptz('deadline_at').notNull(),
+    heartbeatAt: timestamptz('heartbeat_at').notNull(),
+    waitChatId: text('wait_chat_id'),
+    waitNodeId: text('wait_node_id'),
+    waitExpiresAt: timestamptz('wait_expires_at'),
+  },
+  (t) => [
+    index('flow_runs_flow_idx').on(t.flowId),
+    index('flow_runs_heartbeat_idx').on(t.heartbeatAt),
+  ],
+);
+
+/** Triggers waiting to start. The unique key makes a repeated event start only one run. */
+export const flowJobs = allov.table(
+  'flow_jobs',
+  {
+    seq: integer('seq').primaryKey().generatedAlwaysAsIdentity(),
+    workspaceId: ownerColumn(),
+    flowId: uuid('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    dedupeKey: text('dedupe_key').notNull(),
+    sessionId: uuid('session_id'),
+    chatKey: text('chat_key'),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    claimedAt: timestamptz('claimed_at'),
+    claimedBy: text('claimed_by'),
+  },
+  (t) => [
+    uniqueIndex('flow_jobs_dedupe_idx').on(t.flowId, t.dedupeKey),
+    index('flow_jobs_claim_idx').on(t.claimedAt, t.seq),
+  ],
+);
+
+export const flowMemory = allov.table(
+  'flow_memory',
+  {
+    workspaceId: ownerColumn(),
+    /** "chat:<sessionId>:<chatId>", "session:<sessionId>" or "workspace". */
+    owner: text('owner').notNull(),
+    /** The flow id, or "*" when the value is shared between flows. */
+    namespace: text('namespace').notNull(),
+    key: text('key').notNull(),
+    value: jsonb('value').$type<unknown>().notNull(),
+    sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
+    flowId: uuid('flow_id').references(() => flows.id, { onDelete: 'cascade' }),
+    expiresAt: timestamptz('expires_at').notNull(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.owner, t.namespace, t.key] }),
+    index('flow_memory_expires_idx').on(t.expiresAt),
+  ],
+);
+
+export const flowMetricsHourly = allov.table(
+  'flow_metrics_hourly',
+  {
+    workspaceId: ownerColumn(),
+    flowId: uuid('flow_id')
+      .notNull()
+      .references(() => flows.id, { onDelete: 'cascade' }),
+    hour: timestamptz('hour').notNull(),
+    started: integer('started').notNull().default(0),
+    succeeded: integer('succeeded').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+    timedOut: integer('timed_out').notNull().default(0),
+    reportsSent: integer('reports_sent').notNull().default(0),
+    reportsFailed: integer('reports_failed').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.flowId, t.hour] }),
+    index('flow_metrics_workspace_hour_idx').on(t.workspaceId, t.hour),
+  ],
+);
