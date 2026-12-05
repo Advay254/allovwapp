@@ -34,7 +34,10 @@ export function isActive(challenge: ChallengeRow | undefined, now = new Date()):
   );
 }
 
-export async function readChallenge(db: Executor, sessionId: string): Promise<ChallengeRow | undefined> {
+export async function readChallenge(
+  db: Executor,
+  sessionId: string,
+): Promise<ChallengeRow | undefined> {
   const rows = await db
     .select()
     .from(sessionChallenges)
@@ -107,7 +110,8 @@ export async function startLink(
     });
   }
   if (input.method === 'pairing_code' && existing?.codeRequestedAt) {
-    const wait = existing.codeRequestedAt.getTime() + LINK_LIMITS.codeSpacingSeconds * 1000 - now.getTime();
+    const wait =
+      existing.codeRequestedAt.getTime() + LINK_LIMITS.codeSpacingSeconds * 1000 - now.getTime();
     if (wait > 0) {
       throw new AppError('link_rate_limited', {
         message: `A pairing code was requested a moment ago. Wait ${waitText(wait)} before asking for another.`,
@@ -167,7 +171,8 @@ export async function getLinkStatus(
     method: (challenge?.method as LinkMethod | undefined) ?? null,
     startedAt: challenge ? challenge.startedAt.toISOString() : null,
     expiresAt: challenge ? challenge.expiresAt.toISOString() : null,
-    secondsLeft: challenge && active ? Math.ceil((challenge.expiresAt.getTime() - now.getTime()) / 1000) : 0,
+    secondsLeft:
+      challenge && active ? Math.ceil((challenge.expiresAt.getTime() - now.getTime()) / 1000) : 0,
     attemptsLeftThisHour: Math.max(0, LINK_LIMITS.attemptsPerHour - windowAttempts(challenge, now)),
     pairingCode: payload.code ?? null,
     qr: payload.qr ?? null,
@@ -176,7 +181,11 @@ export async function getLinkStatus(
   };
 }
 
-export async function cancelLink(db: Executor, session: SessionRow, now = new Date()): Promise<void> {
+export async function cancelLink(
+  db: Executor,
+  session: SessionRow,
+  now = new Date(),
+): Promise<void> {
   const challenge = await readChallenge(db, session.id);
   if (!isActive(challenge, now)) throw new AppError('link_not_active');
   await db

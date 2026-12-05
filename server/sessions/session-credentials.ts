@@ -41,7 +41,10 @@ export function createCredentialStore(
       } catch (err) {
         const delay = RETRY_DELAYS_MS[attempt];
         if (delay === undefined) throw err;
-        log.warn({ sessionId: ref.id, err: describeError(err) }, 'Saving credentials failed, retrying');
+        log.warn(
+          { sessionId: ref.id, err: describeError(err) },
+          'Saving credentials failed, retrying',
+        );
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
@@ -55,7 +58,9 @@ export function createCredentialStore(
         const rows = await db
           .select({ key: sessionCredentials.key, value: sessionCredentials.value })
           .from(sessionCredentials)
-          .where(and(eq(sessionCredentials.sessionId, ref.id), inArray(sessionCredentials.key, chunk)));
+          .where(
+            and(eq(sessionCredentials.sessionId, ref.id), inArray(sessionCredentials.key, chunk)),
+          );
         for (const row of rows) {
           try {
             found.set(row.key, box.open(row.value, aadCredential(ref.id, row.key)));
@@ -87,7 +92,12 @@ export function createCredentialStore(
             if (deletes.length > 0) {
               await tx
                 .delete(sessionCredentials)
-                .where(and(eq(sessionCredentials.sessionId, ref.id), inArray(sessionCredentials.key, deletes)));
+                .where(
+                  and(
+                    eq(sessionCredentials.sessionId, ref.id),
+                    inArray(sessionCredentials.key, deletes),
+                  ),
+                );
             }
             for (let i = 0; i < upserts.length; i += WRITE_CHUNK) {
               await tx

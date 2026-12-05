@@ -47,7 +47,11 @@ export async function renewLeases(
   return new Set(rows.map((row) => row.id));
 }
 
-export async function releaseLease(db: Executor, sessionId: string, ownerId: string): Promise<void> {
+export async function releaseLease(
+  db: Executor,
+  sessionId: string,
+  ownerId: string,
+): Promise<void> {
   await db
     .delete(sessionLeases)
     .where(and(eq(sessionLeases.sessionId, sessionId), eq(sessionLeases.ownerId, ownerId)));
