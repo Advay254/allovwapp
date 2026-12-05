@@ -37,7 +37,6 @@ export function FlowEditorHeader(p: Props) {
           Flows
         </Link>
         <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        <span className="truncate text-ink">{name}</span>
       </nav>
       <label className="sr-only" htmlFor="flow-name">
         Flow name
@@ -48,7 +47,7 @@ export function FlowEditorHeader(p: Props) {
         disabled={readOnly}
         onChange={(e) => p.onName(e.target.value)}
         maxLength={80}
-        className="min-h-11 min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 font-display text-lg font-semibold text-ink hover:border-line focus:border-line-strong"
+        className="min-h-11 min-w-[12rem] flex-1 rounded-md border border-transparent bg-transparent px-2 font-display text-lg font-semibold text-ink hover:border-line focus:border-line-strong"
       />
       <span className="text-sm text-muted" aria-live="polite">
         {p.saveLabel}

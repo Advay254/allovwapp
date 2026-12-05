@@ -67,7 +67,7 @@ function InsertEdge(props: EdgeProps) {
           aria-label="Add a step on this line"
           onClick={() => data.onInsert(id)}
           style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)` }}
-          className="nodrag nopan absolute flex h-8 w-8 items-center justify-center rounded-full border border-line-strong bg-surface text-ink shadow-card hover:bg-canvas"
+          className="nodrag nopan absolute flex h-8 w-8 items-center justify-center rounded-full border after:absolute after:-inset-3 after:content-[''] border border-line-strong bg-surface text-ink shadow-card hover:bg-canvas"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
         </button>

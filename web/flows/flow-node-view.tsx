@@ -85,7 +85,15 @@ export function FlowNodeView({ data, selected }: NodeProps) {
         {m ? (
           <span className={`flex shrink-0 items-center gap-1 text-xs font-medium ${m.color}`}>
             <m.Icon className={`h-4 w-4 ${m.spin ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">{mark?.label ?? m.label}</span>
+            <span
+              className={
+                mark?.mark === 'succeeded' || mark?.mark === 'skipped'
+                  ? 'sr-only'
+                  : 'sr-only sm:not-sr-only'
+              }
+            >
+              {mark?.label ?? m.label}
+            </span>
           </span>
         ) : problems > 0 ? (
           <span

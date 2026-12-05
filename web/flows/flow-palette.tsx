@@ -27,7 +27,7 @@ export function FlowPalette({ onAdd, hasTrigger, searchRef }: Props) {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search steps (press /)"
+          placeholder="Search steps"
           className="min-h-11 w-full rounded-md border border-line-strong bg-surface px-3 text-base text-ink"
         />
       </div>
