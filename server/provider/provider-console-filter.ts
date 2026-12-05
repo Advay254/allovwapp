@@ -64,7 +64,8 @@ export function dropVerdict(args: unknown[]): string | null {
     return (first.split('\n')[0] ?? '').slice(0, 80);
   }
   for (const arg of args) {
-    if (looksLikeSession(arg)) return typeof first === 'string' ? first.slice(0, 80) : 'session object';
+    if (looksLikeSession(arg))
+      return typeof first === 'string' ? first.slice(0, 80) : 'session object';
   }
   return null;
 }
@@ -76,7 +77,9 @@ type ConsoleLike = Record<Method, (...args: unknown[]) => void>;
 let installedOn: ConsoleLike | null = null;
 
 /** Installs the filter once. Call it when the worker starts. */
-export function installConsoleFilter(target: ConsoleLike = console as unknown as ConsoleLike): void {
+export function installConsoleFilter(
+  target: ConsoleLike = console as unknown as ConsoleLike,
+): void {
   if (installedOn === target) return;
   const debug = (process.env['LOG_LEVEL'] ?? '').toLowerCase() === 'debug';
   const original = { ...target };

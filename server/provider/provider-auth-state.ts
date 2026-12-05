@@ -53,7 +53,10 @@ export async function loadAuthState(
         const group = data[type] ?? {};
         for (const id of Object.keys(group)) {
           const value = group[id];
-          entries.push([`${type}-${id}`, value ? JSON.stringify(value, BufferJSON.replacer) : null]);
+          entries.push([
+            `${type}-${id}`,
+            value ? JSON.stringify(value, BufferJSON.replacer) : null,
+          ]);
         }
       }
       if (entries.length === 0) return;
