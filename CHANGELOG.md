@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+
+- **Flows**: a visual automation builder in the dashboard. A flow has one trigger (new message, incoming webhook, schedule, session status change, status received, error trigger, called by another flow) and steps for logic (if, switch, merge, filter, stop) and actions (send message, react, mark as read, set variable, wait, wait for reply, HTTP request, AI reply, memory, run flow). Drafts are edited and saved automatically, published copies are what runs, undo and redo, templates, per step retries, error branches, test runs (dry or live), saved runs, a problems list that blocks publishing, and a live view of a run while the editor is open. See `docs/FLOWS.md`.
+- **AI reply step** for any OpenAI compatible endpoint, with a key stored encrypted, a test connection button, and an opt in switch (with a password check) for a private network address.
+- **Flow secrets**, encrypted and removed from run logs, used as `{{secrets.NAME}}`.
+- **Flows API**: `flows:read` and `flows:write` scopes, list, create, import, export, read, update, publish, unpublish, archive, unarchive, duplicate, dependents, new webhook address, test, executions. The public address `POST /hooks/flows/:id/:secret` starts a webhook flow. SDK methods added.
+- **Webhook event `chat.updated`** (read, renamed, paused, resumed).
+- **Public `/docs`**: an example request and answer for every route, generated from the route schemas, and a try-it panel that appears only with a signed in session or a pasted API key.
+- Shared dashboard pieces: a toast system, per page breadcrumbs and a data table with loading, error and empty states and filters kept in the address. The Flows pages and Settings use them.
+- Chats load older messages by themselves when you scroll up, and the button stays as a fallback.
+- License: Elastic License 2.0 (`LICENSE`, `docs/LICENSING.md`) and `CONTRIBUTING.md`.
+
+### Changed
+
+- Settings has an Automation section (flow limits) and an Integrations area (AI endpoint, flow secrets).
+- The retention job takes a Postgres advisory lock, so two instances do not run it together, and also clears expired flow memory, finished triggers and old flow counters.
+- Inbound handling of the owner's own messages and the retry counter moved out of `message-inbound.ts`.
+- The guarded request code can allow a private network address for the AI endpoint only. Metadata and reserved ranges stay blocked.
+- Dev tooling patch updates for audit findings: vite, postcss, vitest, eslint and typescript-eslint.
+
+### Database
+
+One additive migration, `0003_flows`: tables `flows`, `flow_executions`, `flow_runs`, `flow_jobs`, `flow_memory` and `flow_metrics_hourly`. No earlier table changes.
+
+### Known limits
+
+- Flow counters live in their own narrow table, `flow_metrics_hourly`, not in `metrics_hourly`, because that table has no flow dimension.
+- The canvas runs top to bottom. Live step notices and test runs need the flow engine in the same process as the dashboard (`ALLOV_ROLE=all` or the worker).
+- Wait for reply, schedules and live sends were not exercised against a real WhatsApp session in this build.
+- `npm audit` still reports dev tool findings in vitest and tinypool (a fix needs a major upgrade) and in react-router (a fix needs React Router 7).
+
 ## 1.2.0
 
 Platform release. A live dashboard, automation, human like sending and tighter safety around destructive actions.
