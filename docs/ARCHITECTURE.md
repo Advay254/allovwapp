@@ -119,3 +119,14 @@ The general API rate limit (300 requests per minute per address, 20 for sign in)
 - **Polling**: the sender sleeps 4 seconds when nothing is queued and wakes at once in the same process. The supervisor polls every 2 seconds only while a session is changing, otherwise every 5 seconds, and every 15 seconds with no sessions.
 - **Storage**: `server/storage` signs requests with `aws4fetch` and uses path style addresses.
 - **Documentation**: `/openapi.json` is generated from the route schemas by `@fastify/swagger`. `/docs` and `/llms.txt` are rendered by the server.
+
+## Flows (1.3.0)
+
+Shared code in `shared/flow-*.ts` holds the step catalogue, the template reader, the validator, the cron reader and the wildcard matcher, so the editor and the worker agree. The worker side is `server/flows/`:
+
+- `flow-store`, `flow-record` and `flow-memory` hold the SQL. Tables: `flows`, `flow_executions`, `flow_runs` (runs alive now), `flow_jobs` (triggers waiting or claimed, with a unique key per flow and event), `flow_memory` and `flow_metrics_hourly` (per flow counters, a narrow table next to `metrics_hourly`).
+- `flow-runner` walks the graph once in a fixed order. `flow-node-*` are the step executors. `flow-engine` starts and supervises runs, keeps one run at a time per chat of a flow, enforces the time and concurrency limits, and hands failures to the error flow.
+- Events that arrive in the process that holds the sessions (messages, statuses, session changes, schedule ticks) run there. A call to a flow's web address lands in the API process, which records the trigger, and a worker claims it within two seconds.
+- Triggers are recorded with `INSERT ... ON CONFLICT DO NOTHING` on `(flow_id, dedupe_key)`, so two instances or a repeated event start one run.
+- Test runs and step by step notices need the flow engine in the same process as the dashboard (the default `ALLOV_ROLE=all`, or the worker).
+- Inbound handling of the owner's own messages moved to `server/automation/automation-owner.ts`, and the retry counter to `server/messages/message-retries.ts`.

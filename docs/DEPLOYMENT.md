@@ -63,7 +63,7 @@ Install Node 22, clone the repository, run `npm install`, export the environment
 A healthy start logs these lines in order:
 
 ```
-AllovWapp 1.2.0 listening on port 3000
+AllovWapp 1.3.0 listening on port 3000
 Database connected
 Migrations applied: 2
 Owner account ready

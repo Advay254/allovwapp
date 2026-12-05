@@ -46,6 +46,6 @@ DATABASE_CA_CERT=-----BEGIN CERTIFICATE-----\nMIID...\n-----END CERTIFICATE-----
 | `TEST_DATABASE_URL` | Enables the integration tests. Point it at an empty, disposable database. The tests drop the `allov` schema. When unset, those tests are skipped with a message. |
 | `TEST_DATABASE_SSL` | `require`, `verify` or `off`. Default `off` for tests.                                                                                                           |
 
-## Moved into the dashboard in 1.2.0
+## Kept in the dashboard
 
-`AUDIT_RETENTION_DAYS`, `SESSION_EVENT_RETENTION_DAYS` and `MESSAGE_RETENTION_DAYS` are no longer read. Retention, rate limits, sending pace, the duplicate and bulk rules and the storage bucket are now edited in the dashboard under Settings and kept in the database. A value left in the environment is ignored without an error. The defaults are 25 hours for messages, chats and webhook events, 48 hours for statuses and 90 days for audit entries.
+Retention, rate limits, sending pace, the duplicate and bulk rules, the storage bucket, flow limits and the AI endpoint are edited in the dashboard under Settings and kept in the database, not in the environment. The defaults are 25 hours for messages, chats, webhook events and saved flow runs, 48 hours for statuses and 90 days for audit entries.

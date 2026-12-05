@@ -148,3 +148,24 @@ Events added in 1.2.0: `message.reaction`, `message.edited`, `message.deleted`, 
 ## Rate limits and documentation
 
 Every answer carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. The generated description is at `/openapi.json`, a readable page at `/docs` and a summary for language models at `/llms.txt`.
+
+## Flows (1.3.0)
+
+Flows need the `flows:read` scope to read and `flows:write` to change. Archiving a live flow needs `{"unpublish": true}`, otherwise the answer is `409 flow_is_live`. Deleting a flow, clearing its memory and a live password check are dashboard only.
+
+| Method and path                                            | What it does                                                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /flows?state=active\|draft\|archived\|all`            | List flows with their last 24 hour counts.                                                                         |
+| `POST /flows`                                              | Create a draft, optionally with a graph.                                                                           |
+| `POST /flows/import` and `GET /flows/:id/export`           | Move a flow as JSON. Exports hold no secrets.                                                                      |
+| `GET /flows/:id` and `PATCH /flows/:id`                    | Read or change the draft, name, scope and settings. Reading also returns the problems found.                       |
+| `POST /flows/:id/publish` and `/unpublish`                 | Make the draft live, or stop it. A webhook flow returns its secret address once.                                   |
+| `POST /flows/:id/archive` and `/unarchive`                 | Hide a flow, or bring it back as a draft.                                                                          |
+| `POST /flows/:id/duplicate`                                | Copy a flow as a draft.                                                                                            |
+| `GET /flows/:id/dependents`                                | Flows that report errors to it or call it.                                                                         |
+| `POST /flows/:id/webhook-token`                            | Make a new secret address. The old one stops at once.                                                              |
+| `POST /flows/:id/test`                                     | Run the draft once, `dry` or `live`, with sample data.                                                             |
+| `GET /flows/:id/executions` and `/executions/:executionId` | Saved runs, at most 6 per kind.                                                                                    |
+| `POST /hooks/flows/:flowId/:secret`                        | The public address of a webhook flow. Answers `202`. Send `Idempotency-Key` to make a repeated call start one run. |
+
+The webhook event `chat.updated` is new in 1.3.0. It is sent when a chat is read, renamed, taken over or handed back, with `sessionId`, `chatId`, `change`, `name`, `unread`, `pausedUntil` and `lastAt`.

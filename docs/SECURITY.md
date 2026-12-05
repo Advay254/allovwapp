@@ -41,3 +41,12 @@ One function (`assertPublicUrl` and `guardedRequest` in `server/lib/net-guard.ts
 - Logs redact authorization headers, cookies, credentials, secrets, QR codes and pairing codes.
 - Settings, audit entries and error answers never contain secrets.
 - WhatsApp may restrict accounts that send unwanted messages. Following the law and the WhatsApp terms is the responsibility of the operator.
+
+## Flows (1.3.0)
+
+- Templates read data and never run code. Pattern matching has no regular expression engine, and its inputs are length limited.
+- HTTP and AI steps reuse the guarded request code: addresses are resolved and checked, redirects are checked again, and private, loopback, link local and metadata ranges are refused. The AI endpoint alone may be allowed onto a private network, with a password check, and metadata and reserved ranges stay blocked even then.
+- Flow secrets and the AI key are sealed with the same key box as other secrets, are never returned, and are removed from stored run data and error messages. Audit entries name secrets but never hold values.
+- A webhook flow's address holds 192 bits of randomness, is stored only as a hash, is compared in constant time, and answers 404 for any mistake. It is rate limited per flow.
+- API keys cannot delete flows or clear flow memory.
+- Runs are bounded by steps, time, concurrency, call depth and memory sizes, all editable in Settings, so a loop or a slow server cannot take the worker down. A repeated event starts one run through a unique key in the database.
