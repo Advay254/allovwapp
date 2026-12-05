@@ -2,6 +2,7 @@ import { JobRunner } from './lib/job-runner.js';
 import type { AppContext } from './lib/context.js';
 import { createCryptoBox } from './lib/crypto-box.js';
 import { describeError } from './lib/log.js';
+import { startFlows } from './flows/flow-index.js';
 import { MessageEngine } from './messages/message-engine.js';
 import { createProvider, installConsoleFilter } from './provider/provider-index.js';
 import { setConnectionSource } from './sessions/session-connections.js';
@@ -37,6 +38,7 @@ export function startWorker(ctx: AppContext): { stop: () => Promise<void> } {
   supervisor.start();
   engine.start();
   deliverer.start();
+  const flows = startFlows(ctx);
 
   return {
     stop: async () => {
@@ -47,6 +49,7 @@ export function startWorker(ctx: AppContext): { stop: () => Promise<void> } {
           'Could not stop the session supervisor cleanly',
         );
       });
+      await flows.stop();
       await engine.stop();
       await deliverer.stop();
       await runner.stop();
