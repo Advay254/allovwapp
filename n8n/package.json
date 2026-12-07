@@ -1,0 +1,42 @@
+{
+  "name": "n8n-nodes-allovwapp",
+  "version": "1.4.0",
+  "description": "n8n nodes for AllovWapp: send WhatsApp messages, read sessions and messages, run flows, and start a workflow from a signed webhook.",
+  "keywords": [
+    "n8n-community-node-package",
+    "allovwapp",
+    "whatsapp"
+  ],
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "commonjs",
+  "main": "index.js",
+  "files": [
+    "dist",
+    "index.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-icons.cjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/AllovWappApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/AllovWapp/AllovWapp.node.js",
+      "dist/nodes/AllovWappTrigger/AllovWappTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "n8n-workflow": "1.82.0",
+    "typescript": "5.7.3"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
