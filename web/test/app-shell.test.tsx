@@ -105,6 +105,7 @@ describe('dashboard shell', () => {
       'API keys',
       'Webhooks',
       'API reference',
+      'Members',
       'Settings',
       'Activity',
     ]);
