@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { SessionResponse } from '@allov/shared';
 import { ErrorBlock } from '../components/error-block';
+import { ForcePasswordChange } from '../components/force-password-change';
 import { ShellSkeleton } from '../components/skeleton';
 import { ApiError, api, setCsrfSecret } from './api';
 import { runtimeConfig } from './config';
@@ -38,5 +39,8 @@ export function RequireSession({ children }: { children: ReactNode }) {
     );
   }
   if (!session.data) return <Navigate to={`${runtimeConfig().prefix}/login`} replace />;
+  if (session.data.mustChangePassword) {
+    return <ForcePasswordChange username={session.data.user.username} />;
+  }
   return <>{children}</>;
 }
