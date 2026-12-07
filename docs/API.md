@@ -139,7 +139,7 @@ Answer with any 2xx within 10 seconds. Anything else is retried after 5 seconds,
 
 ## Confirmation for destructive actions
 
-Deleting a session, logging out, disconnecting, revoking a key, deleting a webhook and `POST /data/purge` are refused for API keys (403 `dashboard_only`). A signed in person first calls `POST /auth/confirm` with their password, the action (`session.delete`, `session.logout`, `session.disconnect`, `api_key.revoke`, `webhook.delete` or `data.purge`) and the id of the target. The answer is a single use token, good for 60 seconds on that instance, sent as the `X-Allov-Confirm` header of the real request. Without it the answer is 403 `confirmation_required`.
+Deleting a session, logging out, disconnecting, revoking a key, deleting a webhook and `POST /data/purge` are refused for API keys (403 `dashboard_only`). A signed in person first calls `POST /auth/confirm` with their password, the action (`session.delete`, `session.logout`, `session.disconnect`, `api_key.revoke`, `webhook.delete`, `data.purge`, `member.reset_password` or `member.remove`, among others listed in the dashboard) and the id of the target. The answer is a single use token, good for 60 seconds on that instance, sent as the `X-Allov-Confirm` header of the real request. Without it the answer is 403 `confirmation_required`.
 
 ## Webhook extras
 
@@ -169,3 +169,14 @@ Flows need the `flows:read` scope to read and `flows:write` to change. Archiving
 | `POST /hooks/flows/:flowId/:secret`                        | The public address of a webhook flow. Answers `202`. Send `Idempotency-Key` to make a repeated call start one run. |
 
 The webhook event `chat.updated` is new in 1.3.0. It is sent when a chat is read, renamed, taken over or handed back, with `sessionId`, `chatId`, `change`, `name`, `unread`, `pausedUntil` and `lastAt`.
+
+## Members, profile and MCP (1.4.0)
+
+These routes are for signed in people. API keys get `403 dashboard_only`.
+
+- `GET /profile`: your own account.
+- `GET /members`, `POST /members` (`{ "username", "role" }`, answer includes `temporaryPassword` once), `PATCH /members/:id` (`{ "role" }`), `POST /members/:id/disable`, `POST /members/:id/enable`, `POST /members/:id/reset-password` and `DELETE /members/:id` (both need `X-Allov-Confirm`).
+- New error codes: `password_change_required` (403), `username_taken` (409), `last_owner` (409), `mcp_disabled` (403).
+- `GET /flows/overview` and `GET /flows/:id/progress` feed the dashboard. Flow summaries now include `lastRun` and `createdBy`, API keys include `createdBy`, and the session answer includes `mustChangePassword`.
+- Empty JSON bodies are accepted on `POST /flows/:id/publish`, `unpublish`, `archive`, `unarchive` and `test`.
+- `POST /mcp` is the MCP endpoint. See `docs/MCP.md`.

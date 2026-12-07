@@ -62,7 +62,7 @@ The prefix `allov_` is reserved for secret tokens. Since 1.1.0 every API key sta
 - Throttling: 5 failures per 15 minutes per client address and per username. After the limit the wait grows (1, 5, 15, 60 minutes). Keys are keyed hashes, stored in `login_attempts`, so the limit is shared across instances.
 - Session: random 32 byte token in an HttpOnly cookie. The database stores only its SHA-256 hash. The 6 hour limit is absolute. A revoked session is a deleted row.
 - CSRF: every request other than GET, HEAD and OPTIONS needs `X-Allov-CSRF` matching the secret returned by `GET /api/v1/auth/session`.
-- The dashboard keeps the CSRF secret in memory only. It uses no browser storage.
+- The dashboard keeps the CSRF secret in memory only. The one thing it may remember in the browser is whether the flow editor's steps list is collapsed (`allov.flow.steps-collapsed`). It works the same when storage is blocked, and it never stores a secret, a session or personal data there.
 
 ## Error format and codes
 
@@ -130,3 +130,11 @@ Shared code in `shared/flow-*.ts` holds the step catalogue, the template reader,
 - Triggers are recorded with `INSERT ... ON CONFLICT DO NOTHING` on `(flow_id, dedupe_key)`, so two instances or a repeated event start one run.
 - Test runs and step by step notices need the flow engine in the same process as the dashboard (the default `ALLOV_ROLE=all`, or the worker).
 - Inbound handling of the owner's own messages moved to `server/automation/automation-owner.ts`, and the retry counter to `server/messages/message-retries.ts`.
+
+## Members, MCP and live runs (1.4.0)
+
+- **Members**: `users` and `workspace_members` hold people and roles. `member_accounts` adds the "must change password" flag and who created the account. While the flag is set, `authenticatePrincipal` answers `403 password_change_required` for everything except `/auth/session`, `/auth/password` and `/auth/logout`. Member changes run in a transaction that locks the workspace row, so two owners cannot remove each other at once.
+- **Destructive actions**: `requireConfirmation` accepts only the roles in `CONFIRMING_ROLES` (owner, admin), and `/auth/confirm` refuses anyone else.
+- **MCP** (`server/mcp`): a stateless Streamable HTTP endpoint. Each tool is a REST call (`mcp-tools-*.ts`) made in process with `app.inject` and the caller's own key, so scopes, validation, rate limits and audit are not duplicated. An internal header with a random per process value marks these calls so audit entries get `source: mcp`. Tool input is checked with TypeBox before the call. Challenge material and one time secrets are removed from results by each tool's `clean` function.
+- **Live run view**: the editor calls `POST /flows/:id/watch`, which stores a short lived row in `flow_watchers`. Any process running a flow reads it (cached for 1.5 seconds). While a flow is watched, the engine writes step states to `flow_progress`, and the editor reads `GET /flows/:id/progress` every second. A pruning step in the hourly sweep removes old rows. Pushed event notices still work in the same process.
+- **Last run**: `flow_last_runs` has one row per flow, written when a live run finishes. It feeds the Flows list and the Overview card.
