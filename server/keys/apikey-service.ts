@@ -2,13 +2,13 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import { API_KEY_PREFIX, type ApiKeyDto, type ApiKeyScope } from '@allov/shared';
 import { forgetKeys } from './apikey-cache.js';
 import type { Executor } from '../db/connection.js';
-import { apiKeys } from '../db/schema.js';
+import { apiKeys, users } from '../db/schema.js';
 import { AppError } from '../lib/app-error.js';
 import { randomToken, sha256Hex } from '../lib/crypto.js';
 
 type Row = typeof apiKeys.$inferSelect;
 
-function toDto(row: Row): ApiKeyDto {
+function toDto(row: Row, createdBy: string | null = null): ApiKeyDto {
   return {
     id: row.id,
     name: row.name,
@@ -17,6 +17,7 @@ function toDto(row: Row): ApiKeyDto {
     lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
     revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
+    createdBy,
   };
 }
 
@@ -53,12 +54,13 @@ export async function createApiKey(
 
 export async function listApiKeys(db: Executor, workspaceId: string): Promise<ApiKeyDto[]> {
   const rows = await db
-    .select()
+    .select({ key: apiKeys, by: users.username })
     .from(apiKeys)
+    .leftJoin(users, eq(users.id, apiKeys.createdBy))
     .where(eq(apiKeys.workspaceId, workspaceId))
     .orderBy(desc(apiKeys.createdAt))
     .limit(200);
-  return rows.map(toDto);
+  return rows.map((r) => toDto(r.key, r.by));
 }
 
 export async function revokeApiKey(
