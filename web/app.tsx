@@ -18,6 +18,8 @@ const FlowsPage = lazy(() => import('./pages/flows').then((m) => ({ default: m.F
 const FlowEditorPage = lazy(() =>
   import('./pages/flow-editor').then((m) => ({ default: m.FlowEditorPage })),
 );
+const MembersPage = lazy(() => import('./pages/members').then((m) => ({ default: m.MembersPage })));
+const ProfilePage = lazy(() => import('./pages/profile').then((m) => ({ default: m.ProfilePage })));
 const MessagesPage = lazy(() =>
   import('./pages/messages').then((m) => ({ default: m.MessagesPage })),
 );
@@ -80,6 +82,8 @@ export function AppRoutes({ prefix }: { prefix: string }) {
         <Route path="flows" element={<FlowsPage />} />
         <Route path="flows/:id" element={<FlowEditorPage />} />
         <Route path="webhooks" element={<WebhooksPage />} />
+        <Route path="members" element={<MembersPage />} />
+        <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
