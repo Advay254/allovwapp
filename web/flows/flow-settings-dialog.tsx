@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../components/confirm-dialog';
 import { Dialog } from '../components/dialog';
 import { Toggle } from '../components/toggle';
 import { ApiError, api } from '../lib/api';
+import { useCanConfirm } from '../lib/use-write-access';
 import { runtimeConfig } from '../lib/config';
 import { NumberField, PlainSelect, TemplateField } from './flow-fields';
 
@@ -46,6 +47,7 @@ export function FlowSettingsDialog({
   const [errorFlowId, setErrorFlowId] = useState(flow.settings.errorFlowId ?? '');
   const [notes, setNotes] = useState(flow.description);
   const [clearing, setClearing] = useState(false);
+  const canConfirm = useCanConfirm();
   const save = useMutation({
     mutationFn: () =>
       api.patch<FlowDetail>(`/flows/${flow.id}`, {
@@ -150,14 +152,16 @@ export function FlowSettingsDialog({
           rows={2}
           placeholder="Add a short note for your team"
         />
-        <div>
-          <Button variant="secondary" onClick={() => setClearing(true)}>
-            Clear memory
-          </Button>
-          <p className="mt-1 text-sm text-muted">
-            Removes every value this flow remembers. Needs your password.
-          </p>
-        </div>
+        {canConfirm ? (
+          <div>
+            <Button variant="secondary" onClick={() => setClearing(true)}>
+              Clear memory
+            </Button>
+            <p className="mt-1 text-sm text-muted">
+              Removes every value this flow remembers. Needs your password.
+            </p>
+          </div>
+        ) : null}
         {save.error instanceof ApiError ? (
           <Banner tone="danger" title={save.error.message} />
         ) : null}

@@ -2,6 +2,11 @@ import type { FlowNode } from '@allov/shared';
 import { Banner } from '../components/banner';
 import type { LiveRun } from './use-live-run';
 
+/** A run's message often starts with the step name already. It is not said twice. */
+function startsWithName(reason: string | null, name: string | undefined): boolean {
+  return !!reason && !!name && reason.startsWith(`${name}:`);
+}
+
 /** Says whether a run is going, and which step failed or is waiting. */
 export function LiveRunBanner({
   liveRun,
@@ -35,7 +40,9 @@ export function LiveRunBanner({
       >
         {liveRun.failedStep ? (
           <span>
-            {nameOf(liveRun.failedStep)}: {liveRun.reason}
+            {startsWithName(liveRun.reason, nameOf(liveRun.failedStep))
+              ? liveRun.reason
+              : `${nameOf(liveRun.failedStep) ?? 'A step'}: ${liveRun.reason ?? 'It failed.'}`}
           </span>
         ) : null}
         {[...liveRun.waitUntil.entries()].map(([id, until]) => (

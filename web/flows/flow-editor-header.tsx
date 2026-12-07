@@ -1,5 +1,5 @@
-import { Archive, ChevronRight, Play, Redo2, Rocket, Settings as Cog, Undo2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { BreadcrumbTrail } from '../components/breadcrumbs';
+import { Archive, Play, Redo2, Rocket, Settings as Cog, Undo2 } from 'lucide-react';
 import type { FlowDetail } from '@allov/shared';
 import { Button } from '../components/button';
 import { runtimeConfig } from '../lib/config';
@@ -32,12 +32,13 @@ export function FlowEditorHeader(p: Props) {
   const { flow, name, readOnly, canWrite } = p;
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-2">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm text-muted">
-        <Link to={`${prefix}/flows`} className="text-link">
-          Flows
-        </Link>
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-      </nav>
+      <BreadcrumbTrail
+        items={[
+          { to: prefix || '/', text: 'Overview' },
+          { to: `${prefix}/flows`, text: 'Flows' },
+        ]}
+        className="hidden sm:block"
+      />
       <label className="sr-only" htmlFor="flow-name">
         Flow name
       </label>
@@ -87,12 +88,14 @@ export function FlowEditorHeader(p: Props) {
         ) : null}
         {canWrite ? (
           <Button variant="secondary" icon={Cog} onClick={p.onSettings}>
-            Settings
+            <span className="sr-only sm:not-sr-only">Settings</span>
           </Button>
         ) : null}
         {canWrite ? (
           <Button variant="secondary" icon={Archive} loading={p.archiving} onClick={p.onArchive}>
-            {flow.archived ? 'Unarchive' : 'Archive'}
+            <span className="sr-only sm:not-sr-only">
+              {flow.archived ? 'Unarchive' : 'Archive'}
+            </span>
           </Button>
         ) : null}
       </div>
