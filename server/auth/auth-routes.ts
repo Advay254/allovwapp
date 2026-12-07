@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
+  CONFIRMING_ROLES,
   ConfirmBodySchema,
   ConfirmResultSchema,
   CountSchema,
@@ -11,13 +12,13 @@ import {
   SessionIdParamsSchema,
   SessionListSchema,
   SessionResponseSchema,
-  type SessionResponse,
 } from '@allov/shared';
-import { recordAudit } from '../audit/audit-service.js';
 import { authenticate, requireAuth } from '../http/auth-hook.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
-import { listWorkspaceIdsForUser, listWorkspacesForUser } from '../workspaces/workspace-service.js';
+import { listWorkspacesForUser } from '../workspaces/workspace-service.js';
+import { markPasswordChanged, mustChangePassword } from '../members/member-account.js';
+import { auditForUser, buildSessionResponse, tooManyAttempts } from './auth-audit.js';
 import { CONFIRMATION_SECONDS, issueConfirmation } from './auth-confirm.js';
 import { hashPassword, verifyPassword } from './auth-password.js';
 import {
@@ -32,56 +33,6 @@ import { clearFailures, recordFailure, secondsBlocked, throttleKeys } from './au
 import { findUserById, findUserByUsername, markLoggedIn, setPasswordHash } from './auth-users.js';
 import { limiter, enforce } from '../http/rate-limit.js';
 import { getSettings } from '../settings/settings-store.js';
-
-function tooManyAttempts(seconds: number): AppError {
-  return new AppError('too_many_attempts', { headers: { 'Retry-After': String(seconds) } });
-}
-
-/** Writes the same audit entry into every workspace the user belongs to. Never throws. */
-async function auditForUser(
-  ctx: AppContext,
-  request: FastifyRequest,
-  userId: string,
-  action: string,
-  username: string,
-  metadata: Record<string, unknown> = {},
-): Promise<void> {
-  try {
-    const db = ctx.database.db;
-    for (const workspaceId of await listWorkspaceIdsForUser(db, userId)) {
-      await recordAudit(
-        db,
-        {
-          workspaceId,
-          actorUserId: userId,
-          action,
-          targetType: 'user',
-          targetId: userId,
-          metadata: { actor: username, ...metadata },
-          requestId: request.id,
-          ip: request.ip,
-        },
-        request.log,
-      );
-    }
-  } catch {
-    request.log.error({ action }, 'Could not write an audit entry');
-  }
-}
-
-async function buildSessionResponse(
-  ctx: AppContext,
-  user: { id: string; username: string },
-  csrfSecret: string,
-  expiresAt: Date,
-): Promise<SessionResponse> {
-  return {
-    user: { id: user.id, username: user.username },
-    workspaces: await listWorkspacesForUser(ctx.database.db, user.id),
-    csrfSecret,
-    expiresAt: expiresAt.toISOString(),
-  };
-}
 
 function currentSession(request: FastifyRequest): AuthContext {
   return requireAuth(request);
@@ -134,7 +85,13 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
         maxAge: SESSION_TTL_SECONDS,
       });
       await auditForUser(ctx, request, user.id, 'auth.login', user.username);
-      return buildSessionResponse(ctx, user, session.csrfSecret, session.expiresAt);
+      return buildSessionResponse(
+        ctx,
+        user,
+        session.csrfSecret,
+        session.expiresAt,
+        await mustChangePassword(db, user.id),
+      );
     },
   );
 
@@ -148,6 +105,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
         { id: auth.userId, username: auth.username },
         auth.csrfSecret,
         auth.expiresAt,
+        auth.mustChangePassword,
       );
     },
   );
@@ -160,11 +118,15 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     },
     async (request, reply) => {
       const auth = currentSession(request);
+      if (auth.mustChangePassword) throw new AppError('password_change_required');
       enforce(
         reply,
         limiter.hit(`signin:${request.ip}`, getSettings(ctx).instance().security.signInPerMinute),
       );
       const db = ctx.database.db;
+      // Only owners and admins confirm destructive actions. Everyone else never sees the prompt.
+      const roles = await listWorkspacesForUser(db, auth.userId);
+      if (!roles.some((w) => CONFIRMING_ROLES.includes(w.role))) throw new AppError('forbidden');
       const keys = throttleKeys(ctx.config.encryptionKey, request.ip, auth.username);
       const waiting = await secondsBlocked(db, keys);
       if (waiting > 0) throw tooManyAttempts(waiting);
@@ -210,8 +172,14 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
         if (wait > 0) throw tooManyAttempts(wait);
         throw new AppError('invalid_credentials');
       }
+      if (request.body.newPassword === request.body.currentPassword) {
+        throw new AppError('validation_failed', {
+          message: 'Choose a password that is different from the current one.',
+        });
+      }
       await clearFailures(db, keys);
       await setPasswordHash(db, user.id, await hashPassword(request.body.newPassword));
+      await markPasswordChanged(db, user.id);
       await revokeOtherSessions(db, auth.userId, auth.sessionId);
       await auditForUser(ctx, request, auth.userId, 'auth.password_changed', auth.username);
       return { ok: true };

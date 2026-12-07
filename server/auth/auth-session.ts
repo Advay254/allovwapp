@@ -7,6 +7,7 @@ import {
 } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
 import { authSessions, users } from '../db/schema.js';
+import { memberAccounts } from '../db/schema-members.js';
 import { randomToken, sha256Hex } from '../lib/crypto.js';
 
 export interface AuthContext {
@@ -15,6 +16,8 @@ export interface AuthContext {
   username: string;
   csrfSecret: string;
   expiresAt: Date;
+  /** The person must choose a new password before anything else. */
+  mustChangePassword: boolean;
 }
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{20,100}$/;
@@ -74,9 +77,11 @@ export async function validateSession(
       expiresAt: authSessions.expiresAt,
       lastSeenAt: authSessions.lastSeenAt,
       username: users.username,
+      mustChange: memberAccounts.mustChangePassword,
     })
     .from(authSessions)
     .innerJoin(users, eq(users.id, authSessions.userId))
+    .leftJoin(memberAccounts, eq(memberAccounts.userId, users.id))
     .where(
       and(
         eq(authSessions.tokenHash, sha256Hex(token)),
@@ -99,6 +104,7 @@ export async function validateSession(
     username: row.username,
     csrfSecret: row.csrfSecret,
     expiresAt: row.expiresAt,
+    mustChangePassword: row.mustChange === true,
   };
 }
 

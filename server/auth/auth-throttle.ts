@@ -69,7 +69,11 @@ export async function recordFailure(
   for (const key of keys) {
     const wait = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
-      const found = await tx.select().from(loginAttempts).where(eq(loginAttempts.key, key)).limit(1);
+      const found = await tx
+        .select()
+        .from(loginAttempts)
+        .where(eq(loginAttempts.key, key))
+        .limit(1);
       const current = found[0];
       const fresh = !current || isStale(current, now);
       const failures = fresh ? 1 : (current?.failures ?? 0) + 1;
@@ -102,10 +106,16 @@ export async function pruneLoginAttempts(db: Executor, now = new Date()): Promis
     .delete(loginAttempts)
     .where(
       or(
-        and(lt(loginAttempts.failures, LOGIN_MAX_FAILURES), lt(loginAttempts.windowStartedAt, windowCutoff)),
+        and(
+          lt(loginAttempts.failures, LOGIN_MAX_FAILURES),
+          lt(loginAttempts.windowStartedAt, windowCutoff),
+        ),
         and(
           gte(loginAttempts.failures, LOGIN_MAX_FAILURES),
-          lt(sql`coalesce(${loginAttempts.blockedUntil}, ${loginAttempts.windowStartedAt})`, blockCutoff),
+          lt(
+            sql`coalesce(${loginAttempts.blockedUntil}, ${loginAttempts.windowStartedAt})`,
+            blockCutoff,
+          ),
         ),
       ),
     )
