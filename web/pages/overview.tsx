@@ -9,6 +9,7 @@ import { CardSkeleton } from '../components/skeleton';
 import { Banner } from '../components/banner';
 import { StatusPill } from '../components/status-pill';
 import { api } from '../lib/api';
+import { FlowsOverviewCard } from '../components/flows-overview-card';
 import { CountUp } from '../components/count-up';
 import { TrafficChart, fillHours } from '../components/traffic-chart';
 import { runtimeConfig } from '../lib/config';
@@ -95,9 +96,13 @@ function Checklist({ data }: { data: Overview['checklist'] }) {
             {step.done ? (
               <span className="text-muted line-through">{step.label}</span>
             ) : step.label === 'Send your first message' ? (
-              <a href="/docs">{step.label}</a>
+              <a href="/docs" className="inline-flex min-h-11 items-center">
+                {step.label}
+              </a>
             ) : (
-              <Link to={step.to}>{step.label}</Link>
+              <Link to={step.to} className="inline-flex min-h-11 items-center">
+                {step.label}
+              </Link>
             )}
             <span className="sr-only">{step.done ? 'Done' : 'Not done yet'}</span>
           </li>
@@ -233,6 +238,7 @@ export function OverviewPage() {
       />
       <div className="space-y-6">
         <TrafficCards />
+        <FlowsOverviewCard />
         <StatusCard />
       </div>
     </>

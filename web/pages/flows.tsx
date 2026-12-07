@@ -1,100 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { FLOW_SPECS, type FlowDetail, type FlowNodeType, type FlowSummary } from '@allov/shared';
-import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { ConfirmDialog } from '../components/confirm-dialog';
-import { Dialog } from '../components/dialog';
 import { DataTable, useUrlFilters } from '../components/data-table';
 import { useToast } from '../components/toast';
-import { TextField } from '../components/field';
 import { PageHeader } from '../components/page-header';
 import { StatusPill } from '../components/status-pill';
-import { ApiError, api } from '../lib/api';
+import { api } from '../lib/api';
 import { runtimeConfig } from '../lib/config';
 import { relativeTime } from '../lib/format';
-import { useCanWrite } from '../lib/use-write-access';
-import { FLOW_TEMPLATES } from '../flows/flow-templates';
-
-function NewFlowDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const navigate = useNavigate();
-  const { prefix } = runtimeConfig();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState('');
-  const [template, setTemplate] = useState('away-message');
-  const create = useMutation({
-    mutationFn: () =>
-      api.post<FlowDetail>('/flows', {
-        name: name.trim(),
-        graph: FLOW_TEMPLATES.find((t) => t.id === template)?.graph,
-      }),
-    onSuccess: (flow) => {
-      void queryClient.invalidateQueries({ queryKey: ['flows'] });
-      navigate(`${prefix}/flows/${flow.id}`);
-    },
-  });
-  return (
-    <Dialog open={open} onClose={onClose} title="New flow">
-      <form
-        className="space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) create.mutate();
-        }}
-        noValidate
-      >
-        <TextField
-          label="Name"
-          value={name}
-          autoFocus
-          maxLength={80}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Price enquiry reply"
-        />
-        <fieldset>
-          <legend className="text-sm font-medium text-ink">Start from</legend>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {FLOW_TEMPLATES.map((t) => (
-              <label
-                key={t.id}
-                className={`flex min-h-11 cursor-pointer gap-3 rounded-md border p-3 text-sm ${template === t.id ? 'border-ink bg-canvas' : 'border-line'}`}
-              >
-                <input
-                  type="radio"
-                  name="template"
-                  className="mt-1 h-4 w-4"
-                  checked={template === t.id}
-                  onChange={() => setTemplate(t.id)}
-                />
-                <span>
-                  <span className="block font-medium text-ink">{t.name}</span>
-                  <span className="block text-muted">{t.description}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        {create.error instanceof ApiError ? (
-          <Banner tone="danger" title={create.error.message} />
-        ) : null}
-        <div className="flex justify-end gap-3">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={create.isPending} disabled={!name.trim()}>
-            Create flow
-          </Button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
+import { useCanConfirm, useCanWrite } from '../lib/use-write-access';
+import { NewFlowDialog } from '../flows/new-flow-dialog';
 
 export function FlowsPage() {
   const { prefix } = runtimeConfig();
   const canWrite = useCanWrite();
+  const canConfirm = useCanConfirm();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useUrlFilters({ tab: 'active', q: '' });
   const tab = (['active', 'draft', 'archived'].includes(filters.tab) ? filters.tab : 'active') as
@@ -246,9 +170,29 @@ export function FlowsPage() {
             ),
           },
           {
+            key: 'last',
+            header: 'Last run',
+            cell: (f) =>
+              f.lastRun ? (
+                <span title={f.lastRun.message ?? undefined}>
+                  <StatusPill tone={f.lastRun.status === 'failed' ? 'bad' : 'ok'}>
+                    {f.lastRun.status === 'failed' ? 'Failed' : 'Succeeded'}
+                  </StatusPill>{' '}
+                  <span className="text-muted">{relativeTime(f.lastRun.at)}</span>
+                </span>
+              ) : (
+                <span className="text-muted">Never run</span>
+              ),
+          },
+          {
             key: 'changed',
             header: 'Changed',
-            cell: (f) => <span className="text-muted">{relativeTime(f.updatedAt)}</span>,
+            cell: (f) => (
+              <span className="text-muted">
+                {relativeTime(f.updatedAt)}
+                {f.createdBy ? <span className="block">by {f.createdBy}</span> : null}
+              </span>
+            ),
           },
           {
             key: 'actions',
@@ -274,7 +218,7 @@ export function FlowsPage() {
                     onClick={() => duplicate.mutate(f.id)}
                   />
                 ) : null}
-                {canWrite ? (
+                {canConfirm ? (
                   <span
                     title={
                       f.archived

@@ -4,6 +4,7 @@ import { DataCard } from './settings-data';
 import { LimitsCard, MessagingCard } from './settings-messaging';
 import { useSettings } from './settings-section';
 import { AiCard, FlowLimitsCard, FlowSecretsCard } from './settings-flows';
+import { McpCard } from './settings-mcp';
 import { StorageCard } from './settings-storage';
 
 export function SettingsPlatform({ workspaceId }: { workspaceId?: string }) {
@@ -18,6 +19,7 @@ export function SettingsPlatform({ workspaceId }: { workspaceId?: string }) {
       <FlowLimitsCard view={settings.data} />
       {workspaceId ? <AiCard view={settings.data} workspaceId={workspaceId} /> : null}
       <FlowSecretsCard view={settings.data} />
+      <McpCard view={settings.data} />
       <StorageCard view={settings.data} />
       <DataCard view={settings.data} />
     </>

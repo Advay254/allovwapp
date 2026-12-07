@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { PurgeTarget, Settings, SettingsView } from '@allov/shared';
-import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
+import { useToast } from '../components/toast';
 import { ConfirmDialog } from '../components/confirm-dialog';
 import { Toggle } from '../components/toggle';
 import { api } from '../lib/api';
 import { useSession } from '../lib/session';
-import { useCanWrite } from '../lib/use-write-access';
+import { useCanConfirm } from '../lib/use-write-access';
 import { Num, SectionCard } from './settings-section';
 
 const TARGETS: Array<{ id: PurgeTarget; label: string }> = [
@@ -19,10 +19,10 @@ const TARGETS: Array<{ id: PurgeTarget; label: string }> = [
 export function DataCard({ view }: { view: SettingsView }) {
   const session = useSession();
   const workspaceId = session.data?.workspaces[0]?.id ?? 'none';
-  const canWrite = useCanWrite();
+  const canConfirm = useCanConfirm();
   const [picked, setPicked] = useState<PurgeTarget[]>([]);
   const [confirming, setConfirming] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const toast = useToast();
   return (
     <>
       <SectionCard
@@ -74,7 +74,7 @@ export function DataCard({ view }: { view: SettingsView }) {
           );
         }}
       </SectionCard>
-      {canWrite ? (
+      {canConfirm ? (
         <Card
           title="Delete data now"
           description="Removes the chosen temporary data at once, without waiting for the hours above."
@@ -99,17 +99,11 @@ export function DataCard({ view }: { view: SettingsView }) {
               </label>
             ))}
           </fieldset>
-          {done ? (
-            <div className="mt-3">
-              <Banner tone="success" title={done} />
-            </div>
-          ) : null}
           <Button
             variant="danger"
             className="mt-3"
             disabled={picked.length === 0}
             onClick={() => {
-              setDone(null);
               setConfirming(true);
             }}
           >
@@ -129,10 +123,11 @@ export function DataCard({ view }: { view: SettingsView }) {
                 { targets: picked },
                 { confirm: token },
               );
-              setDone(
+              toast.show(
                 `Removed: ${Object.entries(result.removed)
                   .map(([k, v]) => `${v} ${k.replace('_', ' ')}`)
                   .join(', ')}.`,
+                'success',
               );
               setPicked([]);
             }}

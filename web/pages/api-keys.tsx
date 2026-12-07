@@ -14,7 +14,7 @@ import { CardSkeleton } from '../components/skeleton';
 import { StatusPill } from '../components/status-pill';
 import { ApiError, api } from '../lib/api';
 import { SCOPE_LABELS, absoluteTime, relativeTime } from '../lib/format';
-import { useCanWrite } from '../lib/use-write-access';
+import { useCanConfirm, useCanWrite } from '../lib/use-write-access';
 
 function CreateKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -112,6 +112,7 @@ function CreateKeyDialog({ open, onClose }: { open: boolean; onClose: () => void
 export function ApiKeysPage() {
   const queryClient = useQueryClient();
   const canWrite = useCanWrite();
+  const canConfirm = useCanConfirm();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKeyDto | null>(null);
   const keys = useQuery({ queryKey: ['gw-keys'], queryFn: () => api.get<ApiKeyList>('/api-keys') });
@@ -175,7 +176,7 @@ export function ApiKeysPage() {
                   'never used'
                 )}
               </p>
-              {canWrite && !key.revokedAt ? (
+              {canConfirm && !key.revokedAt ? (
                 <div className="mt-3">
                   <Button variant="danger" onClick={() => setRevoking(key)}>
                     Revoke

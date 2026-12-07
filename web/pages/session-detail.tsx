@@ -15,7 +15,7 @@ import { ApiError, api } from '../lib/api';
 import { runtimeConfig } from '../lib/config';
 import { absoluteTime, closeCodeLabel, relativeTime, sessionStatusInfo } from '../lib/format';
 import { useDocumentTitle } from '../lib/use-title';
-import { useCanWrite } from '../lib/use-write-access';
+import { useCanConfirm } from '../lib/use-write-access';
 import { AutomationPanel } from './session-automation';
 import { SessionHistory } from './session-history';
 import { SessionLinkPanel } from './session-link-panel';
@@ -27,7 +27,7 @@ export function SessionDetailPage() {
   const { prefix } = runtimeConfig();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const canWrite = useCanWrite();
+  const canConfirm = useCanConfirm();
   const [confirm, setConfirm] = useState<Confirm>(null);
 
   const session = useQuery({
@@ -163,7 +163,7 @@ export function SessionDetailPage() {
               </a>
             </p>
           ) : null}
-          {canWrite && data.linked && !removing ? (
+          {canConfirm && data.linked && !removing ? (
             <div className="mt-5 flex flex-wrap gap-3">
               {online ? (
                 <Button variant="secondary" icon={Plug} onClick={() => setConfirm('disconnect')}>
@@ -190,7 +190,7 @@ export function SessionDetailPage() {
         <AutomationPanel session={data} />
         <SessionHistory sessionId={data.id} />
 
-        {canWrite && !removing ? (
+        {canConfirm && !removing ? (
           <Card
             title="Delete session"
             description="Removes the session, its stored credentials and its messages. This cannot be undone."

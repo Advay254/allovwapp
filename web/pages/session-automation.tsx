@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { AUTOMATION_COMMANDS, type Automation, type GatewaySession } from '@allov/shared';
 import { Banner } from '../components/banner';
+import { useToast } from '../components/toast';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { ErrorBlock } from '../components/error-block';
@@ -53,10 +54,14 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
     }
   }, [saved.data]);
 
+  const toast = useToast();
   const save = useMutation({
     mutationFn: (value: Automation) =>
       api.put<Automation>(`/sessions/${session.id}/automation`, value),
-    onSuccess: (value) => queryClient.setQueryData(key, value),
+    onSuccess: (value) => {
+      queryClient.setQueryData(key, value);
+      toast.show('Automation saved', 'success');
+    },
   });
 
   if (saved.isPending || !draft)
@@ -259,7 +264,6 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
           {save.error instanceof ApiError ? (
             <Banner tone="danger" title={save.error.message} />
           ) : null}
-          {save.isSuccess ? <Banner tone="success" title="Automation saved" /> : null}
         </div>
         {canWrite ? (
           <Button type="submit" loading={save.isPending}>
