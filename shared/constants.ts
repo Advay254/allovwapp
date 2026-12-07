@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 export const PRODUCT_NAME = 'AllovWapp';
 export const TAGLINE = 'One gateway. Every integration.';
@@ -31,6 +31,8 @@ export const DASHBOARD_PATHS = [
   '/webhooks',
   '/flows',
   '/audit',
+  '/members',
+  '/profile',
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -182,6 +184,8 @@ export const CONFIRM_ACTIONS = [
   'flow.delete',
   'flow.clear_memory',
   'settings.ai_private_network',
+  'member.remove',
+  'member.reset_password',
 ] as const;
 export type ConfirmAction = (typeof CONFIRM_ACTIONS)[number];
 
@@ -199,3 +203,18 @@ export const PURGE_TARGETS = ['messages', 'statuses', 'webhook_events'] as const
 export type PurgeTarget = (typeof PURGE_TARGETS)[number];
 
 export const MAX_TEXT_LENGTH = 4096;
+
+// ---------------------------------------------------------------------------------------------
+// Platform (v1.4.0)
+// ---------------------------------------------------------------------------------------------
+
+/** The MCP endpoint, served by the same application as the REST API. */
+export const MCP_PATH = '/mcp';
+
+/** Roles that may perform destructive actions with their own password. */
+export const CONFIRMING_ROLES: readonly WorkspaceRole[] = ['owner', 'admin'];
+
+/** Rules for a new member's username and for any password a person chooses. */
+export const MEMBER_USERNAME_PATTERN = '^[a-z0-9][a-z0-9._-]{2,31}$';
+export const MEMBER_PASSWORD_MIN = 12;
+export const MEMBER_PASSWORD_MAX = 128;

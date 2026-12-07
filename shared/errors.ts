@@ -121,6 +121,16 @@ export const ERROR_CODES = {
     status: 400,
     message: 'That address is not allowed. It must be a public http or https address.',
   },
+  password_change_required: {
+    status: 403,
+    message: 'You must choose a new password before you can continue.',
+  },
+  username_taken: { status: 409, message: 'A member with that username already exists.' },
+  last_owner: {
+    status: 409,
+    message: 'The last owner cannot be removed, disabled or changed to another role.',
+  },
+  mcp_disabled: { status: 403, message: 'MCP is turned off in Settings for this workspace.' },
   database_unavailable: {
     status: 503,
     message: 'The database is not ready yet. Try again in a moment.',

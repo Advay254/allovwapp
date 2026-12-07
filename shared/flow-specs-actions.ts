@@ -119,7 +119,15 @@ export const ACTION_SPECS: Partial<Record<FlowNodeType, Spec>> = {
       expiryHours: 24,
       defaultValue: '',
     }),
-    check: (c) => (str(c['key']) ? [] : ['has no key']),
+    check: (c) => {
+      const out: string[] = [];
+      if (!str(c['key'])) out.push('has no key');
+      const scope = str(c['scope']);
+      if (scope && !['chat', 'session', 'workspace'].includes(scope)) {
+        out.push(`has an unknown memory scope. Choose chat, session or workspace`);
+      }
+      return out;
+    },
     summary: (c) => `${str(c['operation']) || 'set'} ${str(c['key'])}`.trim(),
   },
   'action.run_flow': {

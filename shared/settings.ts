@@ -133,6 +133,13 @@ export const AiSettingsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const McpSettingsSchema = Type.Object(
+  {
+    enabled: Type.Boolean({ description: 'Let AI clients connect to the MCP endpoint.' }),
+  },
+  { additionalProperties: false },
+);
+
 export const SettingsSchema = Type.Object(
   {
     security: SecuritySettingsSchema,
@@ -141,6 +148,7 @@ export const SettingsSchema = Type.Object(
     retention: RetentionSettingsSchema,
     flows: FlowSettingsSchema,
     ai: AiSettingsSchema,
+    mcp: McpSettingsSchema,
   },
   { additionalProperties: false },
 );
@@ -166,6 +174,7 @@ export const SettingsPatchSchema = Type.Object(
     retention: Type.Optional(partial(RetentionSettingsSchema)),
     flows: Type.Optional(partial(FlowSettingsSchema)),
     ai: Type.Optional(partial(AiSettingsSchema)),
+    mcp: Type.Optional(partial(McpSettingsSchema)),
     /** Write only. Empty removes it. */
     aiApiKey: Type.Optional(Type.String({ maxLength: 500 })),
     /** Write only. A name with an empty value is removed. Names are letters, digits and underscores. */
@@ -239,6 +248,7 @@ export const SETTINGS_DEFAULTS: Settings = {
     maxAiHistory: 20,
   },
   ai: { baseUrl: '', model: '', allowPrivateNetwork: false },
+  mcp: { enabled: true },
 };
 
 /** Cross field rules the schema cannot express. Returns a sentence, or null when fine. */

@@ -90,6 +90,17 @@ export const FlowSummarySchema = Type.Object({
   updatedAt: Type.String(),
   started24h: Type.Integer(),
   failed24h: Type.Integer(),
+  /** The newest live run, or null when the flow has not run yet. */
+  lastRun: Type.Union([
+    Type.Object({
+      at: Type.String(),
+      status: Type.Union([Type.Literal('succeeded'), Type.Literal('failed')]),
+      message: Type.Union([Type.String(), Type.Null()]),
+    }),
+    Type.Null(),
+  ]),
+  /** Who created the flow, when known. */
+  createdBy: Type.Union([Type.String(), Type.Null()]),
 });
 
 export const FlowDetailSchema = Type.Composite([
@@ -145,6 +156,42 @@ export const FlowTestResultSchema = Type.Object({
   steps: Type.Array(Type.Record(Type.String(), Type.Unknown())),
 });
 
+/** What the Overview widget shows: live flows, recent runs and the newest failure. */
+export const FlowsOverviewSchema = Type.Object({
+  live: Type.Integer(),
+  runs24h: Type.Integer(),
+  failed24h: Type.Integer(),
+  lastFailure: Type.Union([
+    Type.Object({
+      flowId: Type.String(),
+      flowName: Type.String(),
+      at: Type.String(),
+      message: Type.Union([Type.String(), Type.Null()]),
+    }),
+    Type.Null(),
+  ]),
+});
+
+/** Step states of the run an open editor is watching, read from the database. */
+export const FlowProgressSchema = Type.Object({
+  runId: Type.Union([Type.String(), Type.Null()]),
+  state: Type.Union([
+    Type.Literal('idle'),
+    Type.Literal('running'),
+    Type.Literal('succeeded'),
+    Type.Literal('failed'),
+  ]),
+  reason: Type.Union([Type.String(), Type.Null()]),
+  steps: Type.Array(
+    Type.Object({
+      nodeId: Type.String(),
+      state: Type.String(),
+      message: Type.Union([Type.String(), Type.Null()]),
+      untilMs: Type.Union([Type.Integer(), Type.Null()]),
+    }),
+  ),
+});
+
 export const FlowArchiveSchema = Type.Object(
   { unpublish: Type.Optional(Type.Boolean()) },
   { additionalProperties: false },
@@ -167,6 +214,8 @@ export const FlowExecutionListSchema = Type.Object({
   items: Type.Array(FlowExecutionSummarySchema),
 });
 
+export type FlowsOverview = Static<typeof FlowsOverviewSchema>;
+export type FlowProgress = Static<typeof FlowProgressSchema>;
 export type FlowGraphBody = Static<typeof FlowGraphSchema>;
 export type FlowSummary = Static<typeof FlowSummarySchema>;
 export type FlowDetail = Static<typeof FlowDetailSchema>;
