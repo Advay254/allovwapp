@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Settings,
   Smartphone,
+  Users,
   Webhook,
   type LucideIcon,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { Suspense, useState } from 'react';
 import { BreadcrumbProvider } from './breadcrumbs';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { runtimeConfig } from '../lib/config';
+import { useFlowPaletteItems } from '../lib/use-flow-palette';
 import { useLiveStream } from '../lib/live';
 import { useSession } from '../lib/session';
 import { useDocumentTitle } from '../lib/use-title';
@@ -56,6 +58,7 @@ export function AppShell() {
   const [moreOpen, setMoreOpen] = useState(false);
   useLiveStream();
 
+  const role = session.data?.workspaces[0]?.role;
   const groups: NavGroup[] = [
     { heading: null, items: [{ to: prefix, label: 'Overview', icon: LayoutDashboard, end: true }] },
     {
@@ -79,6 +82,9 @@ export function AppShell() {
     {
       heading: 'Workspace',
       items: [
+        ...(role === 'owner' || role === 'admin'
+          ? [{ to: `${prefix}/members`, label: 'Members', icon: Users }]
+          : []),
         { to: `${prefix}/settings`, label: 'Settings', icon: Settings },
         { to: `${prefix}/audit`, label: 'Activity', icon: History },
       ],
@@ -99,6 +105,11 @@ export function AppShell() {
       group: group.heading ?? 'Home',
       external: item.external,
     })),
+  );
+  const flowItems = useFlowPaletteItems();
+  palette.push(
+    { label: 'Your profile', to: `${prefix}/profile`, group: 'Workspace' },
+    ...flowItems,
   );
   const username = session.data?.user.username ?? '';
   const workspace = session.data?.workspaces[0];

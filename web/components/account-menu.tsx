@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleUser, LogOut } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, setCsrfSecret } from '../lib/api';
 import { runtimeConfig } from '../lib/config';
 import { Button } from './button';
@@ -59,6 +59,13 @@ export function AccountMenu({ username }: { username: string }) {
         >
           <p className="text-sm text-muted">Signed in as</p>
           <p className="truncate font-mono text-sm text-ink">{username}</p>
+          <Link
+            to={`${runtimeConfig().prefix}/profile`}
+            onClick={() => setOpen(false)}
+            className="mt-3 flex min-h-11 w-full items-center justify-center rounded-md border border-line-strong px-3 text-sm font-medium text-ink hover:bg-canvas"
+          >
+            Your profile
+          </Link>
           <Button
             variant="secondary"
             icon={LogOut}

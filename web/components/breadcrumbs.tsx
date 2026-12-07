@@ -13,6 +13,8 @@ const LABELS: Record<string, string> = {
   audit: 'Audit log',
   settings: 'Settings',
   statuses: 'Statuses',
+  members: 'Members',
+  profile: 'Profile',
 };
 
 const LabelContext = createContext<(label: string | null) => void>(() => undefined);
@@ -24,6 +26,40 @@ export function useBreadcrumbLabel(label: string | null | undefined): void {
     set(label ?? null);
     return () => set(null);
   }, [label, set]);
+}
+
+/** The one trail used everywhere: links to the parents, then the page you are on. */
+export function BreadcrumbTrail({
+  items,
+  current,
+  className = '',
+}: {
+  items: Array<{ to: string; text: string }>;
+  current?: string;
+  className?: string;
+}) {
+  return (
+    <nav aria-label="Breadcrumb" className={`text-sm text-muted ${className}`}>
+      <ol className="flex flex-wrap items-center gap-1">
+        {items.map((c, i) => (
+          <li key={c.to} className="flex items-center gap-1">
+            {i > 0 ? <ChevronRight className="h-4 w-4" aria-hidden="true" /> : null}
+            <Link to={c.to} className="inline-flex min-h-11 items-center text-link">
+              {c.text}
+            </Link>
+          </li>
+        ))}
+        {current ? (
+          <li className="flex items-center gap-1">
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            <span aria-current="page" className="text-ink">
+              {current}
+            </span>
+          </li>
+        ) : null}
+      </ol>
+    </nav>
+  );
 }
 
 export function BreadcrumbProvider({ children }: { children: (trail: ReactNode) => ReactNode }) {
@@ -41,29 +77,11 @@ export function BreadcrumbProvider({ children }: { children: (trail: ReactNode) 
   }));
   const trail =
     crumbs.length > 0 ? (
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted">
-        <ol className="flex flex-wrap items-center gap-1">
-          <li>
-            <Link to={prefix || '/'} className="text-link">
-              Overview
-            </Link>
-          </li>
-          {crumbs.map((c, i) => (
-            <li key={c.to} className="flex items-center gap-1">
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              {i === crumbs.length - 1 ? (
-                <span aria-current="page" className="text-ink">
-                  {c.text}
-                </span>
-              ) : (
-                <Link to={c.to} className="text-link">
-                  {c.text}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <BreadcrumbTrail
+        items={[{ to: prefix || '/', text: 'Overview' }, ...crumbs.slice(0, -1)]}
+        current={crumbs[crumbs.length - 1]?.text}
+        className="mb-3"
+      />
     ) : null;
   return <LabelContext.Provider value={setLabel}>{children(trail)}</LabelContext.Provider>;
 }
