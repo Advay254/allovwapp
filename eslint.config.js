@@ -2,7 +2,15 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'migrations/**'] },
+  {
+    ignores: [
+      'n8n/index.js',
+      'n8n/scripts/**',
+      '**/dist/**',
+      '**/node_modules/**',
+      'migrations/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+n8n
+.git
+.env
+.env.*
+!.env.example
+*.log
+coverage
+*.md
+!README.md
+docs

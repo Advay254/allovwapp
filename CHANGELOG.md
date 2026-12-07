@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+
+- **Team members**: people sign in with their own account and role (owner, admin, developer, read only). Owners and admins add members from the Members page, with a one time temporary password and a forced password change at first sign in, and can change roles, disable, reset passwords and remove people. Every member has a Profile page with a password change and their own browser sessions. Flows, API keys and members show who created them. See `docs/MEMBERS.md`.
+- **MCP endpoint** at `POST /mcp` for AI assistants, with tools for sessions, messages, chats, webhooks and flows that follow the key's scopes, a switch in Settings, and `source: mcp` in audit entries. See `docs/MCP.md`.
+- **n8n community nodes** (`n8n/`): an AllovWapp node and a signed webhook trigger.
+- **Docker**: `Dockerfile`, `docker-compose.yml` and `.dockerignore`. See `docs/DOCKER.md`.
+- Flows list shows the last run and its result and who created each flow. The Overview has a Flows card (live flows, runs and failures in 24 hours, and the newest failure with a link). Flows are in the command palette.
+- The flow editor hides the side panel until a step is selected, can collapse the steps list (remembered in this browser when storage is available), and shows live run progress by reading stored step states every second, so it also works when the worker is a separate process.
+
+### Changed
+
+- Only owners and admins can pass the password check for destructive actions, always with their own password. The buttons are hidden for everyone else.
+- `POST` action routes of flows (publish, unpublish, archive, unarchive, test) accept an empty JSON body.
+- A memory step with an unknown scope is reported when you save or publish, and fails clearly at run time.
+- The step name is no longer repeated in a failed run message.
+- Webhooks, shared schemas and the flow engine, runner and editor were split into smaller files.
+- The flow canvas controls are at least 44 by 44 pixels on phones and touch screens. Settings and Archive are icon buttons on phones.
+- Notices on Settings (data) and session automation use toasts, and the flow editor uses the shared breadcrumb.
+
+### Database
+
+One additive migration, `0004_members_platform`: tables `member_accounts`, `flow_last_runs`, `flow_watchers` and `flow_progress`. No earlier table changes.
+
+### Known limits
+
+- Test runs from the dashboard still need the flow engine in the same process as the API (`ALLOV_ROLE=all`). Live view of real runs works with a separate worker.
+- An API key cannot delete a webhook endpoint, so the n8n trigger turns its endpoint off when a workflow is deactivated.
+- The Docker files were written without a Docker engine available and have not been run.
+
 ## 1.3.0
 
 ### Added
