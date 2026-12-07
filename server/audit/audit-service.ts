@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { desc, count, eq, lt } from 'drizzle-orm';
 import type { AuditPage } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
@@ -15,6 +16,9 @@ export interface AuditEntryInput {
   ip?: string;
 }
 
+/** Where a request came from, when it is not the dashboard or the REST API. Recorded as metadata.source. */
+export const auditSource = new AsyncLocalStorage<string>();
+
 interface ErrorLogger {
   error: (obj: unknown, msg?: string) => void;
 }
@@ -22,7 +26,9 @@ interface ErrorLogger {
 const SECRET_KEY_PATTERN = /pass|secret|token|hash|key|cookie/i;
 
 /** Audit metadata must never hold secrets, so suspicious keys are dropped. */
-export function sanitizeMetadata(metadata: Record<string, unknown> | undefined): Record<string, unknown> {
+export function sanitizeMetadata(
+  metadata: Record<string, unknown> | undefined,
+): Record<string, unknown> {
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(metadata ?? {})) {
     if (!SECRET_KEY_PATTERN.test(key)) clean[key] = value;
@@ -43,7 +49,10 @@ export async function recordAudit(
       action: input.action,
       targetType: input.targetType ?? null,
       targetId: input.targetId ?? null,
-      metadata: sanitizeMetadata(input.metadata),
+      metadata: sanitizeMetadata({
+        ...input.metadata,
+        ...(auditSource.getStore() ? { source: auditSource.getStore() } : {}),
+      }),
       requestId: input.requestId ?? null,
       ip: input.ip ?? null,
     });
