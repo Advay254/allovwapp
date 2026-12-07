@@ -51,3 +51,33 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Flow canvas controls. On phones and touch screens every control is at least 44 by 44 pixels. */
+@media (pointer: coarse), (max-width: 640px) {
+  .react-flow .react-flow__controls .react-flow__controls-button {
+    width: 44px;
+    height: 44px;
+  }
+  .react-flow .react-flow__controls .react-flow__controls-button svg {
+    width: 20px;
+    height: 20px;
+    max-width: none;
+    max-height: none;
+  }
+  .canvas-add-step {
+    width: 44px;
+    height: 44px;
+  }
+  .react-flow .react-flow__handle {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .react-flow__handle::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
+  }
+  .react-flow__attribution {
+    display: none;
+  }
+}
