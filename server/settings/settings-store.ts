@@ -183,6 +183,7 @@ export class SettingsStore {
       retention: patch.retention,
       flows: patch.flows,
       ai: patch.ai,
+      mcp: patch.mcp,
     });
     if (!Value.Check(SettingsSchema, next)) {
       throw new AppError('validation_failed', {
