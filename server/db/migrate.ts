@@ -68,7 +68,9 @@ export async function runMigrations(
       const after = await countApplied(client);
       return { applied: after - before, total: after };
     } finally {
-      await client.query('select pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]).catch(() => undefined);
+      await client
+        .query('select pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY])
+        .catch(() => undefined);
     }
   } catch (err) {
     if (isConnectionProblem(err)) throw err;
