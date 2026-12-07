@@ -19,6 +19,8 @@ import {
   counts24h,
   getFlowRow,
   listFlowRows,
+  extrasFor,
+  NO_EXTRAS,
   toDetail,
   toSummary,
   triggerTypeOf,
@@ -108,7 +110,8 @@ export async function detail(ctx: AppContext, row: FlowRow): Promise<FlowDetail>
     started: 0,
     failed: 0,
   };
-  return toDetail(row, counts, await issuesFor(ctx, row));
+  const extras = (await extrasFor(ctx.database.db, [row])).get(row.id) ?? NO_EXTRAS;
+  return toDetail(row, counts, await issuesFor(ctx, row), extras);
 }
 
 export type FlowState = 'active' | 'draft' | 'archived' | 'all';
@@ -126,7 +129,10 @@ export async function listFlows(
     ctx.database.db,
     rows.map((r) => r.id),
   );
-  return rows.map((r) => toSummary(r, counts.get(r.id) ?? { started: 0, failed: 0 }));
+  const extras = await extrasFor(ctx.database.db, rows);
+  return rows.map((r) =>
+    toSummary(r, counts.get(r.id) ?? { started: 0, failed: 0 }, extras.get(r.id) ?? NO_EXTRAS),
+  );
 }
 
 export const getFlow = async (

@@ -1,148 +1,23 @@
-import {
-  nameKey,
-  type FlowEdge,
-  type FlowGraph,
-  type FlowNode,
-  type FlowNodeType,
-} from '@allov/shared';
+import { nameKey, type FlowNode } from '@allov/shared';
 import { describeError } from '../lib/log.js';
-import { aiNode } from './flow-node-ai.js';
-import {
-  filterNode,
-  ifNode,
-  mergeNode,
-  runFlowNode,
-  setVariableNode,
-  sleep,
-  stopNode,
-  switchNode,
-  triggerNode,
-  waitNode,
-  waitReplyNode,
-  abortReason,
-} from './flow-node-core.js';
-import { httpNode } from './flow-node-http.js';
-import { memoryNode } from './flow-node-memory.js';
-import { markReadNode, reactNode, sendNode } from './flow-node-send.js';
+import { abortReason, sleep } from './flow-node-core.js';
 import { redactSecrets } from './flow-resolve.js';
+import type { Compiled } from './flow-runner-compile.js';
+import { clip, EXECUTORS } from './flow-runner-nodes.js';
+import type { RunHooks, RunResult } from './flow-runner-types.js';
 import {
   FlowStepError,
   RunAbort,
   type NodeExecutor,
   type RunState,
-  type RunStatus,
   type StepLog,
 } from './flow-types.js';
 
-export interface Compiled {
-  nodes: Map<string, FlowNode>;
-  order: string[];
-  incoming: Map<string, FlowEdge[]>;
-  outgoing: Map<string, FlowEdge[]>;
-  trigger: FlowNode;
-}
-
-export function compile(graph: FlowGraph): Compiled {
-  const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
-  const incoming = new Map<string, FlowEdge[]>();
-  const outgoing = new Map<string, FlowEdge[]>();
-  for (const e of graph.edges) {
-    incoming.set(e.target, [...(incoming.get(e.target) ?? []), e]);
-    outgoing.set(e.source, [...(outgoing.get(e.source) ?? []), e]);
-  }
-  const indegree = new Map(graph.nodes.map((n) => [n.id, incoming.get(n.id)?.length ?? 0]));
-  const queue = graph.nodes.filter((n) => (indegree.get(n.id) ?? 0) === 0).map((n) => n.id);
-  const order: string[] = [];
-  while (queue.length) {
-    const id = queue.shift() as string;
-    order.push(id);
-    for (const e of outgoing.get(id) ?? []) {
-      const d = (indegree.get(e.target) ?? 1) - 1;
-      indegree.set(e.target, d);
-      if (d === 0) queue.push(e.target);
-    }
-  }
-  const trigger = graph.nodes.find((n) => n.type.startsWith('trigger.'));
-  if (!trigger || order.length !== graph.nodes.length)
-    throw new Error('The published flow is not valid.');
-  return { nodes, order, incoming, outgoing, trigger };
-}
-
-const EXECUTORS: Record<FlowNodeType, NodeExecutor> = {
-  'trigger.message': triggerNode,
-  'trigger.webhook': triggerNode,
-  'trigger.schedule': triggerNode,
-  'trigger.session_status': triggerNode,
-  'trigger.status_received': triggerNode,
-  'trigger.error': triggerNode,
-  'trigger.called': triggerNode,
-  'logic.if': ifNode,
-  'logic.switch': switchNode,
-  'logic.merge': mergeNode,
-  'logic.filter': filterNode,
-  'logic.stop': stopNode,
-  'action.send': sendNode,
-  'action.react': reactNode,
-  'action.mark_read': markReadNode,
-  'action.set_variable': setVariableNode,
-  'action.wait': waitNode,
-  'action.wait_reply': waitReplyNode,
-  'action.http': httpNode,
-  'action.ai': aiNode,
-  'action.memory': memoryNode,
-  'action.run_flow': runFlowNode,
-};
-
-const OUTPUT_CAP = 4096;
-
-/** What is stored for a step: the value, or a clipped preview when it is large. */
-export function clip(value: unknown): unknown {
-  try {
-    const text = JSON.stringify(value ?? null);
-    if (text.length <= OUTPUT_CAP) return value ?? null;
-    return { truncated: true, preview: text.slice(0, 2000) };
-  } catch {
-    return null;
-  }
-}
-
-export interface RunResult {
-  status: RunStatus;
-  message: string | null;
-  steps: StepLog[];
-  returns: unknown;
-  filtered: boolean;
-  failedNode: {
-    id: string;
-    name: string;
-    type: string;
-    code: string;
-    message: string;
-    attempts: number;
-    hint: string | null;
-    cause: string | null;
-    statusCode: number | null;
-    snippet: string | null;
-  } | null;
-}
+export { compile, type Compiled } from './flow-runner-compile.js';
+export { clip } from './flow-runner-nodes.js';
+export type { RunHooks, RunResult, StepEvent } from './flow-runner-types.js';
 
 /** Walks the flow once. Steps run one after another in a fixed order; a step runs when a path leads to it. */
-export interface RunHooks {
-  warn: (o: object, m: string) => void;
-  /** Small per step notices for an editor that is watching. Never stored. */
-  event: (event: StepEvent) => void;
-}
-
-export interface StepEvent {
-  nodeId: string;
-  state: 'started' | 'succeeded' | 'failed' | 'skipped' | 'retrying' | 'waiting';
-  attempt?: number;
-  of?: number;
-  nextInMs?: number;
-  untilMs?: number;
-  message?: string;
-}
-
 export async function executeFlow(
   compiled: Compiled,
   run: RunState,

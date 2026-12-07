@@ -2,7 +2,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { FlowDetail, FlowGraph, FlowSettingsBody, FlowSummary } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
-import { flowMetricsHourly, flows } from '../db/schema.js';
+import { flowMetricsHourly, flows, users } from '../db/schema.js';
+import { flowLastRuns } from '../db/schema-members.js';
 import { AppError } from '../lib/app-error.js';
 
 export type FlowRow = typeof flows.$inferSelect;
@@ -18,7 +19,56 @@ export function triggerTypeOf(graph: FlowGraph): string | null {
   return graph.nodes.find((n) => n.type.startsWith('trigger.'))?.type ?? null;
 }
 
-export function toSummary(row: FlowRow, counts: { started: number; failed: number }): FlowSummary {
+export interface FlowExtras {
+  lastRun: FlowSummary['lastRun'];
+  createdBy: string | null;
+}
+
+export const NO_EXTRAS: FlowExtras = { lastRun: null, createdBy: null };
+
+/** The newest run and the creator's name for each flow given. One query each, never one per flow. */
+export async function extrasFor(db: Executor, rows: FlowRow[]): Promise<Map<string, FlowExtras>> {
+  const out = new Map<string, FlowExtras>();
+  if (rows.length === 0) return out;
+  const last = await db
+    .select()
+    .from(flowLastRuns)
+    .where(
+      inArray(
+        flowLastRuns.flowId,
+        rows.map((r) => r.id),
+      ),
+    );
+  const creators = [...new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))];
+  const names = creators.length
+    ? await db
+        .select({ id: users.id, name: users.username })
+        .from(users)
+        .where(inArray(users.id, creators))
+    : [];
+  const nameOf = new Map(names.map((n) => [n.id, n.name]));
+  const lastOf = new Map(last.map((l) => [l.flowId, l]));
+  for (const r of rows) {
+    const l = lastOf.get(r.id);
+    out.set(r.id, {
+      lastRun: l
+        ? {
+            at: l.lastAt.toISOString(),
+            status: l.lastStatus === 'failed' ? 'failed' : 'succeeded',
+            message: l.lastMessage,
+          }
+        : null,
+      createdBy: r.createdBy ? (nameOf.get(r.createdBy) ?? null) : null,
+    });
+  }
+  return out;
+}
+
+export function toSummary(
+  row: FlowRow,
+  counts: { started: number; failed: number },
+  extras: FlowExtras = NO_EXTRAS,
+): FlowSummary {
   const draft = JSON.stringify(row.draft);
   return {
     id: row.id,
@@ -35,6 +85,8 @@ export function toSummary(row: FlowRow, counts: { started: number; failed: numbe
     updatedAt: row.updatedAt.toISOString(),
     started24h: counts.started,
     failed24h: counts.failed,
+    lastRun: extras.lastRun,
+    createdBy: extras.createdBy,
   };
 }
 
@@ -42,9 +94,10 @@ export function toDetail(
   row: FlowRow,
   counts: { started: number; failed: number },
   issues: FlowDetail['issues'],
+  extras: FlowExtras = NO_EXTRAS,
 ): FlowDetail {
   return {
-    ...toSummary(row, counts),
+    ...toSummary(row, counts, extras),
     graph: asGraph(row.draft) as FlowDetail['graph'],
     settings: row.settings as FlowSettingsBody,
     hasWebhookToken: row.webhookTokenHash !== null,

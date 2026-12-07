@@ -14,6 +14,7 @@ import {
 import { requireConfirmation } from '../http/confirm-guard.js';
 import { requirePrincipal } from '../http/principal.js';
 import type { AppContext } from '../lib/context.js';
+import { touchWatch } from './flow-progress.js';
 import { flowEngineOf } from './flow-index.js';
 import { getFlow } from './flow-service.js';
 import {
@@ -229,6 +230,7 @@ export function registerFlowActionRoutes(app: FastifyInstance, ctx: AppContext):
       const p = reader(request);
       await getFlow(ctx, p.workspaceId, request.params.id);
       flowEngineOf(ctx)?.watch(request.params.id);
+      await touchWatch(ctx.database.db, request.params.id);
       return { ok: true as const };
     },
   );

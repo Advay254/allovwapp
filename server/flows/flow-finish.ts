@@ -2,6 +2,7 @@ import { publish } from '../events/event-bus.js';
 import type { AppContext } from '../lib/context.js';
 import type { JobRow } from './flow-queue.js';
 import { enqueueJob } from './flow-queue.js';
+import { noteLastRun } from './flow-progress.js';
 import { bump, saveExecution, type ExecutionKind } from './flow-record.js';
 import { redactSecrets } from './flow-resolve.js';
 import type { LiveFlow, LiveFlows } from './flow-live.js';
@@ -41,7 +42,15 @@ export async function finishRun(
         : status === 'timed_out'
           ? 'timedOut'
           : 'failed';
-      if (status !== 'cancelled') await bump(db, flow.workspaceId, flow.id, counter);
+      if (status !== 'cancelled') {
+        await bump(db, flow.workspaceId, flow.id, counter);
+        await noteLastRun(db, {
+          workspaceId: flow.workspaceId,
+          flowId: flow.id,
+          ok: isSuccess(status),
+          message,
+        });
+      }
     }
     const failed = !isSuccess(status);
     const kind: ExecutionKind = !live ? 'test' : failed ? 'failed' : 'success';

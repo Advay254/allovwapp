@@ -1,9 +1,17 @@
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance } from 'fastify';
-import { FlowExecutionDetailSchema, FlowExecutionListSchema, IdParamsSchema } from '@allov/shared';
+import {
+  FlowProgressSchema,
+  FlowsOverviewSchema,
+  FlowExecutionDetailSchema,
+  FlowExecutionListSchema,
+  IdParamsSchema,
+} from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
 import { getFlow } from './flow-service.js';
 import { getExecution, listExecutions } from './flow-service-run.js';
+import { flowsOverview } from './flow-overview.js';
+import { readProgress } from './flow-progress.js';
 import { flowRouteKit } from './flow-routes-kit.js';
 
 const ExecParams = Type.Object({
@@ -81,5 +89,31 @@ export function registerFlowRunRoutes(app: FastifyInstance, ctx: AppContext): vo
         detail: x.detail,
       };
     },
+  );
+
+  r.get(
+    '/flows/:id/progress',
+    {
+      onRequest: guard,
+      schema: {
+        hide: true,
+        params: IdParamsSchema,
+        response: { 200: FlowProgressSchema },
+      },
+    },
+    async (request) => {
+      const p = reader(request);
+      await getFlow(ctx, p.workspaceId, request.params.id);
+      return readProgress(ctx.database.db, p.workspaceId, request.params.id);
+    },
+  );
+
+  r.get(
+    '/flows/overview',
+    {
+      onRequest: guard,
+      schema: { hide: true, response: { 200: FlowsOverviewSchema } },
+    },
+    async (request) => flowsOverview(ctx.database.db, reader(request).workspaceId),
   );
 }
