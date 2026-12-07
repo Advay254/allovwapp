@@ -71,6 +71,8 @@ export function authenticatePrincipal(ctx: AppContext) {
     await cookieAuth(request);
     const auth = request.auth;
     if (!auth) throw new AppError('unauthenticated');
+    // A new member or a reset password: only the password change is allowed until it is done.
+    if (auth.mustChangePassword) throw new AppError('password_change_required');
     enforce(reply, limiter.hit(`user:${auth.userId}`, settings.instance().security.userPerMinute));
     const db = ctx.database.db;
     const asked = request.headers[WORKSPACE_HEADER.toLowerCase()];

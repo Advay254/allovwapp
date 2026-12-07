@@ -1,12 +1,13 @@
 import type { FastifyRequest } from 'fastify';
-import { CONFIRM_HEADER, type ConfirmAction } from '@allov/shared';
+import { CONFIRMING_ROLES, CONFIRM_HEADER, type ConfirmAction } from '@allov/shared';
 import { consumeConfirmation } from '../auth/auth-confirm.js';
 import { AppError } from '../lib/app-error.js';
-import { canWrite, type Principal } from './principal.js';
+import type { Principal } from './principal.js';
 
 /**
- * Destructive actions: a signed in person with a changing role, plus a single use token from
- * POST /auth/confirm for this action and this target. API keys are never allowed.
+ * Destructive actions: a signed in owner or admin, plus a single use token from POST /auth/confirm
+ * (their own password) for this action and this target. Developers, read only people and API
+ * keys are never allowed.
  */
 export function requireConfirmation(
   request: FastifyRequest,
@@ -15,7 +16,8 @@ export function requireConfirmation(
   targetId: string,
 ): void {
   if (principal.kind !== 'user' || !principal.userId) throw new AppError('dashboard_only');
-  if (!canWrite(principal)) throw new AppError('forbidden');
+  if (!principal.role || !CONFIRMING_ROLES.includes(principal.role))
+    throw new AppError('forbidden');
   const token = request.headers[CONFIRM_HEADER.toLowerCase()];
   if (typeof token !== 'string' || token === '') throw new AppError('confirmation_required');
   if (!consumeConfirmation(token, principal.userId, action, targetId)) {

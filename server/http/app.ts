@@ -15,6 +15,10 @@ import { registerFlowHookRoutes } from '../flows/flow-hook-routes.js';
 import { registerEventRoutes } from '../events/event-routes.js';
 import { registerMessageActionRoutes } from '../messages/message-action-routes.js';
 import { registerMessageRoutes } from '../messages/message-routes.js';
+import { auditSource } from '../audit/audit-service.js';
+import { MCP_INTERNAL_HEADER, MCP_INTERNAL_TOKEN } from '../mcp/mcp-server.js';
+import { registerMcpRoutes } from '../mcp/mcp-routes.js';
+import { registerMemberRoutes } from '../members/member-routes.js';
 import { registerMetricsRoutes } from '../metrics/metrics-routes.js';
 import { registerSettingsRoutes } from '../settings/settings-routes.js';
 import { registerStatusRoutes } from '../statuses/status-routes.js';
@@ -35,6 +39,10 @@ import { createSpa, findWebDist } from './spa.js';
 const BODY_LIMIT_BYTES = 1_048_576;
 /** The one route that takes a file as its body. Every other route keeps the 1 MB limit. */
 const UPLOAD_PATH = /^\/api\/v1\/sessions\/[0-9a-fA-F-]{36}\/messages\/upload(\?|$)/;
+
+/** Action routes that take no body. An empty JSON body is read as {} only on these. */
+const EMPTY_BODY_OK =
+  /^\/api\/v1\/flows\/[0-9a-fA-F-]{36}\/(publish|unpublish|archive|unarchive|test)(\?|$)/;
 
 export interface BuildAppOptions {
   /** Folder holding the built dashboard. Defaults to web/dist. Null means not built. */
@@ -61,12 +69,30 @@ export async function buildApp(
     ajv: { customOptions: { removeAdditional: false, coerceTypes: 'array', allErrors: false } },
   });
 
+  // A POST with a JSON content type and no body is read as {} on the action routes above only.
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    const text = typeof body === 'string' ? body : body.toString('utf8');
+    if (text.trim() === '') {
+      if (request.method === 'POST' && EMPTY_BODY_OK.test(request.url)) return done(null, {});
+      const err = new Error('Body cannot be empty when content-type is set to application/json');
+      return done(Object.assign(err, { statusCode: 400 }), undefined);
+    }
+    try {
+      return done(null, JSON.parse(text));
+    } catch {
+      return done(Object.assign(new Error('Invalid JSON'), { statusCode: 400 }), undefined);
+    }
+  });
+
   app.decorateRequest('auth', null);
   app.decorateRequest('principal', null);
   await app.register(cookie);
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header(REQUEST_ID_HEADER, request.id);
+    // Calls made by the MCP layer inside this process are labelled in the audit log.
+    if (request.headers[MCP_INTERNAL_HEADER] === MCP_INTERNAL_TOKEN) auditSource.enterWith('mcp');
   });
   // An onRequest hook so the refusal comes before any other check, including the database one.
   app.addHook('onRequest', async (request) => {
@@ -106,6 +132,7 @@ export async function buildApp(
 
   await registerDocsRoutes(app, ctx);
   registerFlowHookRoutes(app, ctx);
+  registerMcpRoutes(app, ctx);
   registerPublicRoutes(app, ctx, spa, webDist);
 
   await app.register(
@@ -132,6 +159,7 @@ export async function buildApp(
       registerFlowRoutes(api, ctx);
       registerFlowActionRoutes(api, ctx);
       registerFlowRunRoutes(api, ctx);
+      registerMemberRoutes(api, ctx);
     },
     { prefix: API_PREFIX },
   );
