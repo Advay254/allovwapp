@@ -6,6 +6,7 @@ import type { Db } from '../db/connection.js';
 import type { Job } from '../lib/job-runner.js';
 import type { AppContext } from '../lib/context.js';
 import { getSettings } from '../settings/settings-store.js';
+import { pruneProgress } from '../flows/flow-progress.js';
 import { setMeta } from './system-meta.js';
 
 const SWEEP_LOCK_KEY = 7447210002;
@@ -37,6 +38,7 @@ export async function runMaintenanceSweep(
       loginAttempts: await pruneLoginAttempts(tx, now),
       auditLogs: await pruneAuditLogs(tx, retentionDays, now),
     };
+    await pruneProgress(tx);
     await setMeta(tx, 'last_sweep', JSON.stringify({ at: now.toISOString(), ...result }));
     return result;
   });
