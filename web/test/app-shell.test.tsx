@@ -100,6 +100,7 @@ describe('dashboard shell', () => {
       'Sessions',
       'Chats',
       'Statuses',
+      'View once',
       'Messages',
       'Flows',
       'API keys',
