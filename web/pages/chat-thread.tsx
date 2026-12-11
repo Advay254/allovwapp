@@ -64,7 +64,9 @@ function Body({ message, sessionId }: { message: MessageDto; sessionId: string }
       ) : null}
       {message.type === 'sticker' ? <p className="text-sm text-muted">Sticker</p> : null}
       {message.type === 'view_once' ? (
-        <p className="text-sm italic text-muted">A view once message. Its content is not stored.</p>
+        <p className="text-sm italic text-muted">
+          A view once message. If saving is on, it is kept for a while under View once.
+        </p>
       ) : null}
       {message.text && !['contact', 'location'].includes(message.type) ? (
         <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>

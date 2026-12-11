@@ -249,7 +249,7 @@ export function MessagesPage() {
                 </div>
                 <p className="mt-2 whitespace-pre-wrap break-words text-sm text-ink">
                   {message.type === 'view_once'
-                    ? 'A view once message arrived. Its content is never stored.'
+                    ? 'A view once message arrived. If saving is on, it is kept for a while under View once.'
                     : (message.text ??
                       (message.type === 'text' ? '' : `A ${message.type} message`))}
                 </p>

@@ -13,6 +13,7 @@ import { Num, SectionCard } from './settings-section';
 const TARGETS: Array<{ id: PurgeTarget; label: string }> = [
   { id: 'messages', label: 'Messages, chats and contacts' },
   { id: 'statuses', label: 'Statuses and their files' },
+  { id: 'view_once', label: 'Saved view once files' },
   { id: 'webhook_events', label: 'Webhook events' },
 ];
 
@@ -60,6 +61,23 @@ export function DataCard({ view }: { view: SettingsView }) {
                   min={1}
                   max={3650}
                   onChange={(v) => put({ auditDays: v })}
+                  disabled={off}
+                />
+              </div>
+              <Toggle
+                label="Save view once messages"
+                help="Every view once picture, video or voice note that arrives is saved in the bucket until the hours below pass. Needs storage in Settings."
+                checked={r.captureViewOnce}
+                disabled={off}
+                onChange={(v) => put({ captureViewOnce: v })}
+              />
+              <div className="max-w-xs">
+                <Num
+                  label="Saved view once files (hours)"
+                  value={r.viewOnceHours}
+                  min={1}
+                  max={720}
+                  onChange={(v) => put({ viewOnceHours: v })}
                   disabled={off}
                 />
               </div>
