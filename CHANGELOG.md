@@ -1,10 +1,28 @@
 # Changelog
 
-## Unreleased
+## 1.4.1
+
+### Added
+
+- **Contacts**: a `contacts` table (migration `0006_contacts`) keeps the saved name, the WhatsApp name, the phone number and the private address of each person. A phone address and a private address of one person become one row. Existing contacts are copied over. The old `session_contacts` table stays in place and is no longer read.
+- **Contacts export** (`GET /sessions/:id/contacts.csv`) has `saved_name`, `whatsapp_name`, `number`, `number_status` and `id`. When only a private address is known the number is empty and `number_status` says `hidden by WhatsApp`. Groups are not in the file. Cells that start with `=`, `+`, `-` or `@` are defused.
+- **Model list for AI**: `POST /api/v1/settings/ai/models` (owner and admin, dashboard only) reads `GET <endpoint>/models`. Settings, Integrations: AI loads the list after you leave the endpoint or key field and from a Refresh models button, and Default model is a searchable list. The AI step in the flow editor uses the same list with "Use the default model" first. A saved model that is not listed stays selected.
+- **Info buttons**: a shared `InfoTip` on the AI fields, the Test session field and the Data settings. `TextField`, `SelectField` and `Toggle` take an `info` text.
+- **Retention in plain words** on Chats and in Settings, Data, built from the real hours.
+- Flow Test tab: a Session dropdown (shown only when a step needs a session), a confirmation before Send for real, and a plain reason on steps that did not run.
 
 ### Changed
 
-- **Baileys 7**: the WhatsApp library is now `@whiskeysockets/baileys` `^7.1.1`. Linked devices appear as `Ubuntu / Chrome / 20.0.04`. Phone numbers are preferred over private `@lid` addresses for chats, senders and group members. Re-pairing is not needed. AllovWapp has no separate QR or pairing helper scripts; pairing goes through the session API and dashboard.
+- **Linked device identity** is `Mac OS / Desktop / 10.15.7`, so the phone lists AllovWapp as a desktop app instead of `Google Chrome (Ubuntu)`. Sessions linked earlier keep their old name until they are linked again.
+- **Attachments**: the kind of a file is decided from its bytes, then its extension, then the type the browser sent. A file with no type (for example `.md`) is sent as a document with the right type. A picture, video or audio file WhatsApp cannot show inline is sent as a document with a note instead of being refused. Only programs and scripts (`.exe`, `.bat`, `.cmd`, `.com`, `.scr`, `.msi`, `.vbs`, `.ps1`, `.jar`, `.dll`) are refused, with the reason. Stickers keep their own rules.
+- A dry flow test keeps its own temporary memory, so templates that use chat or session memory pass without a session and without touching real data.
+- A queued message is announced to open dashboards at once. The live stream now reconnects by itself after a refusal and reads again what was missed.
+
+### Earlier changes in this release line
+
+### Changed
+
+- **Baileys 7**: the WhatsApp library is now `@whiskeysockets/baileys` `^7.1.1`. Phone numbers are preferred over private `@lid` addresses for chats, senders and group members. Re-pairing is not needed. AllovWapp has no separate QR or pairing helper scripts; pairing goes through the session API and dashboard.
 
 ### Added
 

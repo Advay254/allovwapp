@@ -2,7 +2,7 @@
 
 One gateway. Every integration.
 
-AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.4.0 adds team members, MCP for AI tools, an n8n node and a Docker setup. Version 1.3.0 added Flows, a visual automation builder with an AI reply step (see `docs/FLOWS.md`). Version 1.2.0 turned the gateway into a platform: a live dashboard with chats, statuses and an overview, per session automation, human like sending, step up confirmation for destructive actions, editable limits and generated API documentation at `/docs`. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
+AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.4.1 adds a contacts table, a model list for AI steps, info buttons, safer attachments and a desktop style linked device. Version 1.4.0 adds team members, MCP for AI tools, an n8n node and a Docker setup. Version 1.3.0 added Flows, a visual automation builder with an AI reply step (see `docs/FLOWS.md`). Version 1.2.0 turned the gateway into a platform: a live dashboard with chats, statuses and an overview, per session automation, human like sending, step up confirmation for destructive actions, editable limits and generated API documentation at `/docs`. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
 
 ## More
 
@@ -45,7 +45,7 @@ Details and examples: `docs/ENVIRONMENT.md`.
 
 On a healthy start the logs contain these lines, in this order:
 
-1. `AllovWapp 1.4.0 listening on port <port>`
+1. `AllovWapp 1.4.1 listening on port <port>`
 2. `Database connected`
 3. `Migrations applied: <count>` (or `Migrations up to date` on later starts)
 4. `Owner account ready`
