@@ -12,8 +12,10 @@ import {
   waitNode,
   waitReplyNode,
 } from './flow-node-core.js';
+import { groupNode } from './flow-node-group.js';
 import { httpNode } from './flow-node-http.js';
 import { memoryNode } from './flow-node-memory.js';
+import { toolNode } from './flow-node-tool.js';
 import { markReadNode, reactNode, sendNode } from './flow-node-send.js';
 import type { NodeExecutor } from './flow-types.js';
 
@@ -40,6 +42,8 @@ export const EXECUTORS: Record<FlowNodeType, NodeExecutor> = {
   'action.ai': aiNode,
   'action.memory': memoryNode,
   'action.run_flow': runFlowNode,
+  'action.group': groupNode,
+  'action.tool': toolNode,
 };
 
 const OUTPUT_CAP = 4096;

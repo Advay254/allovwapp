@@ -4,12 +4,13 @@ import { AppError } from '../lib/app-error.js';
 import { limiter } from '../http/rate-limit.js';
 import { readChat, reactTo } from '../messages/message-actions.js';
 import { queueMessage } from '../messages/message-service.js';
+import { findByProviderId, getMessageRow } from '../messages/message-store.js';
 import { render } from './flow-resolve.js';
 import { FlowStepError, type NodeExecutor, type RunState } from './flow-types.js';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-function sessionFor(config: Record<string, unknown>, run: RunState): string {
+export function sessionFor(config: Record<string, unknown>, run: RunState): string {
   const id = render(str(config['sessionId']), run).trim() || run.trigger.sessionId;
   if (!id) {
     throw new FlowStepError(
@@ -21,7 +22,7 @@ function sessionFor(config: Record<string, unknown>, run: RunState): string {
 }
 
 /** Turns refusals from the shared send path into step failures with a plain hint. */
-function asStepError(err: unknown): never {
+export function asStepError(err: unknown): never {
   if (err instanceof AppError) {
     const never = [
       'duplicate_message',
@@ -38,6 +39,37 @@ function asStepError(err: unknown): never {
     throw new FlowStepError(err.code, err.message, retryable);
   }
   throw err;
+}
+
+/**
+ * Finds the stored picture or video a sticker should be made from: the message that started the
+ * flow, or the message it replied to.
+ */
+async function stickerSource(
+  source: string,
+  run: RunState,
+  sessionId: string,
+): Promise<string | undefined> {
+  const triggerId = String(run.trigger.data['messageId'] ?? '');
+  if (!triggerId) {
+    throw new FlowStepError(
+      'no_message',
+      'This flow does not start from a message, so there is no picture to make a sticker from.',
+    );
+  }
+  if (source === 'trigger') return triggerId;
+  const db = run.services.ctx.database.db;
+  const trigger = await getMessageRow(db, run.workspaceId, triggerId).catch(() => null);
+  const quoted = trigger?.quotedProviderId
+    ? await findByProviderId(db, run.workspaceId, sessionId, trigger.quotedProviderId)
+    : null;
+  if (!quoted) {
+    throw new FlowStepError(
+      'no_quoted_media',
+      'Reply to a picture or video with this message, so there is something to turn into a sticker.',
+    );
+  }
+  return quoted.id;
 }
 
 export const sendNode: NodeExecutor = async (_node, config, run) => {
@@ -70,6 +102,11 @@ export const sendNode: NodeExecutor = async (_node, config, run) => {
       true,
     );
   }
+  let sourceMessageId: string | undefined;
+  if (type === 'sticker') {
+    const source = str(config['source']) || 'url';
+    if (source !== 'url') sourceMessageId = await stickerSource(source, run, sessionId);
+  }
   const lat = Number(render(str(config['latitude']), run));
   const lon = Number(render(str(config['longitude']), run));
   try {
@@ -80,7 +117,10 @@ export const sendNode: NodeExecutor = async (_node, config, run) => {
       type,
       text: type === 'text' ? text : undefined,
       caption: text || undefined,
-      url: render(str(config['url']), run) || undefined,
+      url: sourceMessageId ? undefined : render(str(config['url']), run) || undefined,
+      sourceMessageId,
+      stickerPack: render(str(config['stickerPack']), run) || undefined,
+      stickerAuthor: render(str(config['stickerAuthor']), run) || undefined,
       fileName: render(str(config['fileName']), run) || undefined,
       latitude: type === 'location' ? lat : undefined,
       longitude: type === 'location' ? lon : undefined,

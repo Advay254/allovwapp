@@ -11,6 +11,8 @@ export function messageTrigger(data: Record<string, unknown>): TriggerData {
   const chatId = String(data['chatId'] ?? '');
   const from = typeof data['from'] === 'string' ? data['from'] : null;
   const number = from ? (phoneFromJid(from) ?? '') : (phoneFromJid(chatId) ?? '');
+  // "!lyrics Starboy" gives the command "!lyrics" and the rest "Starboy", for command style flows.
+  const parts = /^(\S+)\s*([\s\S]*)$/.exec(str(data['text']).trim());
   return {
     type: 'trigger.message',
     label: `Message from ${number || chatId}`,
@@ -19,6 +21,8 @@ export function messageTrigger(data: Record<string, unknown>): TriggerData {
     messageRef: { messageId: String(data['providerMessageId'] ?? ''), sender: from },
     data: {
       text: str(data['text']),
+      command: parts?.[1] ?? '',
+      args: (parts?.[2] ?? '').trim(),
       type: data['type'] ?? 'text',
       chatId,
       isGroup: isGroupJid(chatId),
