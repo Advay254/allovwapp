@@ -85,14 +85,14 @@ export const GATEWAY_TOOLS: McpTool[] = [
   },
   {
     name: 'messages_send_media',
-    description: 'Send an image, video, document or audio file from a public web address.',
+    description: 'Send an image, video, document, audio file or sticker from a public web address.',
     scope: 'messages:send',
     input: Type.Object(
       {
         sessionId: Id,
         to: Type.String({ minLength: 5, maxLength: 64 }),
         type: Type.Union(
-          ['image', 'video', 'document', 'audio', 'voice'].map((t) => Type.Literal(t)),
+          ['image', 'video', 'document', 'audio', 'voice', 'sticker'].map((t) => Type.Literal(t)),
         ),
         url: Type.String({ maxLength: 2048 }),
         caption: Type.Optional(Type.String({ maxLength: 1024 })),
@@ -133,6 +133,27 @@ export const GATEWAY_TOOLS: McpTool[] = [
     scope: 'messages:read',
     input: ThreadQuerySchema,
     call: (a) => ({ method: 'GET', path: '/chats/messages', query: a }),
+  },
+  {
+    name: 'groups_list',
+    description: 'List the WhatsApp groups a session is in, with their member counts.',
+    scope: 'messages:read',
+    input: only('sessionId'),
+    call: (a) => ({ method: 'GET', path: `/sessions/${str(a['sessionId'])}/groups` }),
+  },
+  {
+    name: 'groups_get',
+    description:
+      'Read one group: name, description, whether only admins can write, and the members with their roles.',
+    scope: 'messages:read',
+    input: Type.Object(
+      { sessionId: Id, groupId: Type.String({ minLength: 5, maxLength: 64 }) },
+      { additionalProperties: false },
+    ),
+    call: (a) => ({
+      method: 'GET',
+      path: `/sessions/${str(a['sessionId'])}/groups/${encodeURIComponent(str(a['groupId']))}`,
+    }),
   },
   {
     name: 'webhooks_list_endpoints',
