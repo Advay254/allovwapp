@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Baileys 7**: the WhatsApp library is now `@whiskeysockets/baileys` `^7.1.1`. Linked devices appear as `Ubuntu / Chrome / 20.0.04`. Phone numbers are preferred over private `@lid` addresses for chats, senders and group members. Re-pairing is not needed. AllovWapp has no separate QR or pairing helper scripts; pairing goes through the session API and dashboard.
+
+### Added
+
+- **View once capture**: every view once picture, video and voice note that arrives is downloaded at once and saved in the storage bucket, the same way status files are, and removed when it expires. A new View once page lists, plays, downloads and deletes them; `GET /view-once`, `GET /view-once/:id/file` and `DELETE /view-once/:id` do the same through the API; a `view_once.captured` webhook event announces each one. Settings, Data has a switch (on by default) and the hours to keep them (`viewOnceHours`, default 48); Delete data now can clear them. The chat message stays metadata only. Needs storage to be set up, and needs migration `0005_view_once`.
+
+- **Stickers**: send type `sticker` makes a 512 by 512 WebP sticker from a picture, GIF or short video, from a web address, an upload or a message the session received (`sourceMessageId`), with pack and author names. Videos use ffmpeg (`FFMPEG_PATH`, included in the Docker image).
+- **Groups API**: list groups, read members and roles, add, remove, promote and demote members, lock or unlock a group, and mention everyone or the admins in one message. Member changes are audited. Read only `groups_list` and `groups_get` MCP tools.
+- **Flow steps**: Group (with an admin check on the sender) and Tool (shorten a link, lyrics, movie info, wallpapers, avatars, website screenshots, video and audio downloads through your own Cobalt server). Send message gets a sticker type that can use the replied-to picture.
+- Message triggers read `{{trigger.command}}` and `{{trigger.args}}`.
+- Nine flow templates for command style bots: Sticker maker, Tag everyone, Remove a member, Short links, Song lyrics, Movie info, Wallpapers, Website screenshots and Video downloader.
+
 ## 1.4.0
 
 ### Added

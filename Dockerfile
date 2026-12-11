@@ -15,6 +15,9 @@ RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 FROM node:22-slim AS run
 ENV NODE_ENV=production PORT=3000
+# ffmpeg is only needed for animated stickers made from videos. Remove this line to save space.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
