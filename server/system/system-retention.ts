@@ -10,6 +10,7 @@ import { pruneMetrics } from '../metrics/metrics-collector.js';
 import { pruneSessionEvents } from '../sessions/session-service.js';
 import { getSettings } from '../settings/settings-store.js';
 import { removeExpiredStatuses } from '../statuses/status-service.js';
+import { removeExpiredViewOnce } from '../view-once/view-once-service.js';
 import { pruneDeliveries } from '../webhooks/webhook-service.js';
 import { listAllWorkspaceIds } from '../workspaces/workspace-service.js';
 
@@ -52,7 +53,7 @@ async function prune(ctx: AppContext): Promise<void> {
         webhookEvents += await pruneDeliveries(db, workspaceId, cutoff);
         flowRows += await pruneExecutions(db, workspaceId, hours);
       }
-      const statuses = await removeExpiredStatuses(ctx);
+      const statuses = (await removeExpiredStatuses(ctx)) + (await removeExpiredViewOnce(ctx));
       await pruneMetrics(ctx);
       flowRows +=
         (await pruneMemory(db)) +

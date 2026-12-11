@@ -3,6 +3,7 @@ import { purgeChatData } from '../chats/chat-store.js';
 import type { AppContext } from '../lib/context.js';
 import { purgeMessageData } from '../messages/message-prune.js';
 import { purgeStatuses } from '../statuses/status-service.js';
+import { purgeViewOnce } from '../view-once/view-once-service.js';
 import { pruneDeliveries } from '../webhooks/webhook-service.js';
 
 const AFTER_NOW_MS = 60_000;
@@ -21,6 +22,8 @@ export async function purgeData(
       removed['chats'] = await purgeChatData(db, workspaceId);
     } else if (target === 'statuses') {
       removed['statuses'] = await purgeStatuses(ctx, workspaceId);
+    } else if (target === 'view_once') {
+      removed['view_once'] = await purgeViewOnce(ctx, workspaceId);
     } else {
       removed['webhook_events'] = await pruneDeliveries(
         db,
