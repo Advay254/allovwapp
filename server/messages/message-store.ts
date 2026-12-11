@@ -103,6 +103,27 @@ export async function getMessageRow(
   return rows[0];
 }
 
+/** A stored message of a session, found by the id WhatsApp gave it. Null when not stored. */
+export async function findByProviderId(
+  db: Executor,
+  workspaceId: string,
+  sessionId: string,
+  providerMessageId: string,
+): Promise<MessageRow | null> {
+  const rows = await db
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.workspaceId, workspaceId),
+        eq(messages.sessionId, sessionId),
+        eq(messages.providerMessageId, providerMessageId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function getMessage(
   db: Executor,
   workspaceId: string,

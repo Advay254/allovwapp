@@ -1,12 +1,13 @@
 import type { SendableType } from '@allov/shared';
 
-export type MediaSendType = 'image' | 'video' | 'document' | 'audio' | 'voice';
+export type MediaSendType = 'image' | 'video' | 'document' | 'audio' | 'voice' | 'sticker';
 
 export function isMediaType(type: SendableType): type is MediaSendType {
-  return ['image', 'video', 'document', 'audio', 'voice'].includes(type);
+  return ['image', 'video', 'document', 'audio', 'voice', 'sticker'].includes(type);
 }
 import { AppError } from '../lib/app-error.js';
 import { GuardError, guardedRequest } from '../lib/net-guard.js';
+import { STICKER_INPUT_TYPES } from './message-sticker.js';
 
 /** Types that can be sent, by kind. Anything else is refused before it is queued. */
 const AUDIO = ['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr'];
@@ -16,6 +17,7 @@ const ALLOWED: Record<MediaSendType, readonly string[]> = {
   video: ['video/mp4', 'video/3gpp', 'video/quicktime'],
   audio: AUDIO,
   voice: AUDIO,
+  sticker: STICKER_INPUT_TYPES,
   document: [
     'application/pdf',
     'text/plain',

@@ -15,7 +15,7 @@ import { getMessageRow, toMessageDto, type MessageRow } from './message-store.js
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
 const READ_BATCH = 50;
 
-async function liveConnection(
+export async function liveConnection(
   ctx: AppContext,
   workspaceId: string,
   sessionId: string,

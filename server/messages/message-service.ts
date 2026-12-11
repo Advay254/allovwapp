@@ -9,6 +9,7 @@ import { parsePhoneDigits, type Recipient } from '../lib/phone.js';
 import { wake } from '../lib/wake.js';
 import { getSessionRow } from '../sessions/session-service.js';
 import { fingerprint, messageGuard } from './message-guard.js';
+import { DEFAULT_STICKER_META } from './message-sticker.js';
 import {
   assertAllowedMimetype,
   fileNameFromUrl,
@@ -47,6 +48,12 @@ export interface SendRequest {
   address?: string | undefined;
   contact?: { name: string; phone: string } | undefined;
   replyTo?: string | undefined;
+  /** Text only: addresses to mention. Used by the group tag feature. */
+  mentions?: string[] | undefined;
+  /** Stickers only: a stored picture or video message to convert. */
+  sourceMessageId?: string | undefined;
+  stickerPack?: string | undefined;
+  stickerAuthor?: string | undefined;
   simulate?: boolean | undefined;
   idempotencyKey?: string | undefined;
   maxMediaBytes: number;
@@ -87,7 +94,11 @@ async function prepare(request: SendRequest): Promise<Prepared> {
     if (request.url || request.upload) {
       throw new AppError('validation_failed', { message: 'Text messages cannot carry a file.' });
     }
-    return { ...blank, text };
+    return {
+      ...blank,
+      text,
+      meta: request.mentions && request.mentions.length > 0 ? { mentions: request.mentions } : null,
+    };
   }
   if (request.type === 'location') {
     if (request.latitude === undefined || request.longitude === undefined) {
@@ -119,6 +130,28 @@ async function prepare(request: SendRequest): Promise<Prepared> {
     return { ...blank, text: request.contact.name, meta: { name: request.contact.name, phone } };
   }
   if (!isMediaType(request.type)) throw new AppError('validation_failed');
+  const stickerMeta =
+    request.type === 'sticker'
+      ? {
+          sticker: {
+            pack: request.stickerPack?.trim() || DEFAULT_STICKER_META.pack,
+            author: request.stickerAuthor?.trim() || DEFAULT_STICKER_META.author,
+          },
+        }
+      : null;
+  if (request.sourceMessageId) {
+    if (request.type !== 'sticker' || request.url || request.upload) {
+      throw new AppError('validation_failed', {
+        message: 'A source message can only be used alone, to make a sticker.',
+      });
+    }
+    return {
+      ...blank,
+      mediaRef: `message:${request.sourceMessageId}`,
+      fileName: 'sticker.webp',
+      meta: stickerMeta,
+    };
+  }
   if (!request.url && !request.upload) {
     throw new AppError('validation_failed', {
       message: `A ${request.type} needs a file, by "url" or as an upload.`,
@@ -131,7 +164,14 @@ async function prepare(request: SendRequest): Promise<Prepared> {
     const mimetype = normalizeMimetype(request.upload.mimetype);
     assertAllowedMimetype(request.type, mimetype);
     const fileName = safeFileName(request.fileName, request.type);
-    return { ...blank, text: caption || null, mediaRef: `upload:${fileName}`, mimetype, fileName };
+    return {
+      ...blank,
+      text: caption || null,
+      mediaRef: `upload:${fileName}`,
+      mimetype,
+      fileName,
+      meta: stickerMeta,
+    };
   }
   const url = request.url ?? '';
   try {
@@ -145,6 +185,7 @@ async function prepare(request: SendRequest): Promise<Prepared> {
     text: caption || null,
     mediaRef: url,
     fileName: safeFileName(request.fileName, fileNameFromUrl(url, request.type)),
+    meta: stickerMeta,
   };
 }
 
@@ -157,6 +198,7 @@ export async function queueMessage(
   db: Executor,
   request: SendRequest,
 ): Promise<{ message: MessageDto; replay: boolean }> {
+  if (request.sourceMessageId) await assertStickerSource(db, request);
   const prepared = await prepare(request);
   const content = fingerprint({
     type: request.type,
@@ -238,6 +280,22 @@ export async function queueMessage(
       if (earlier) return resolveReplay(earlier, requestHash);
     }
     throw err;
+  }
+}
+
+/** The message to convert must be a picture, video or sticker received by this same session. */
+async function assertStickerSource(db: Executor, request: SendRequest): Promise<void> {
+  const source = await getMessageRow(db, request.workspaceId, request.sourceMessageId ?? '');
+  const info = source.mediaInfo as { kind?: string } | null;
+  if (
+    source.sessionId !== request.sessionId ||
+    source.deletedAt ||
+    !info ||
+    !['image', 'video', 'sticker'].includes(String(info.kind))
+  ) {
+    throw new AppError('validation_failed', {
+      message: 'The source message must be a picture, video or sticker of this session.',
+    });
   }
 }
 

@@ -7,7 +7,12 @@ import type { AppContext } from '../lib/context.js';
 import { describeError } from '../lib/log.js';
 import { onWake } from '../lib/wake.js';
 import { getMetrics } from '../metrics/metrics-collector.js';
-import type { ProviderConnection, QuotedRef, SendInput } from '../provider/provider-index.js';
+import type {
+  MediaInfo,
+  ProviderConnection,
+  QuotedRef,
+  SendInput,
+} from '../provider/provider-index.js';
 import { getAutomation } from '../sessions/session-automation.js';
 import type { SessionRef, SupervisorHooks } from '../sessions/session-supervisor.js';
 import { getSettings } from '../settings/settings-store.js';
@@ -19,7 +24,9 @@ import {
   providerMimetype,
   assertAllowedMimetype,
 } from './message-media.js';
-import type { MessageRow } from './message-store.js';
+import { openInboundMedia, readStream } from './message-inbound-media.js';
+import { DEFAULT_STICKER_META, makeSticker } from './message-sticker.js';
+import { getMessageRow, type MessageRow } from './message-store.js';
 
 const BUSY_MS = 1000;
 const QUIET_MS = 4000;
@@ -346,7 +353,14 @@ export class MessageEngine {
     const to = row.chatId;
     const quoted = await this.quoted(row);
     const base = quoted ? { to, quoted } : { to };
-    if (row.type === 'text') return { ...base, type: 'text', text: row.text ?? '' };
+    if (row.type === 'text') {
+      const mentions = Array.isArray(row.meta?.['mentions'])
+        ? (row.meta['mentions'] as unknown[]).filter((m): m is string => typeof m === 'string')
+        : [];
+      return mentions.length > 0
+        ? { ...base, type: 'text', text: row.text ?? '', mentions }
+        : { ...base, type: 'text', text: row.text ?? '' };
+    }
     if (row.type === 'location') {
       const meta = row.meta ?? {};
       return {
@@ -372,7 +386,8 @@ export class MessageEngine {
       row.type !== 'video' &&
       row.type !== 'document' &&
       row.type !== 'audio' &&
-      row.type !== 'voice'
+      row.type !== 'voice' &&
+      row.type !== 'sticker'
     ) {
       throw new SendRefused('This message type cannot be sent.');
     }
@@ -381,14 +396,42 @@ export class MessageEngine {
     if (!data) {
       if (!row.mediaRef || !isMediaType(row.type))
         throw new SendRefused('The file for this message is missing.');
-      const downloaded = await downloadMedia(row.mediaRef, this.ctx.config.maxMediaBytes);
-      data = downloaded.data;
-      mimetype = downloaded.mimetype;
+      if (row.mediaRef.startsWith('message:')) {
+        const source = await getMessageRow(
+          this.ctx.database.db,
+          row.workspaceId,
+          row.mediaRef.slice('message:'.length),
+        );
+        const info = source.mediaInfo as unknown as MediaInfo | null;
+        if (!info || source.sessionId !== row.sessionId)
+          throw new SendRefused('The picture to turn into a sticker is no longer available.');
+        data = await readStream(
+          await openInboundMedia(source.sessionId, info),
+          this.ctx.config.maxMediaBytes,
+        ).catch(() => {
+          throw new SendRefused('The picture could not be fetched from WhatsApp.');
+        });
+        mimetype = (info.mimetype ?? 'image/jpeg').split(';')[0]?.trim() ?? 'image/jpeg';
+        if (info.kind === 'image' && !mimetype.startsWith('image/')) mimetype = 'image/jpeg';
+        if (info.kind === 'sticker') mimetype = 'image/webp';
+      } else {
+        const downloaded = await downloadMedia(row.mediaRef, this.ctx.config.maxMediaBytes);
+        data = downloaded.data;
+        mimetype = downloaded.mimetype;
+      }
     }
     if (!isMediaType(row.type)) throw new SendRefused('This message type cannot be sent.');
     assertAllowedMimetype(row.type, mimetype);
     const caption = row.text ?? '';
     switch (row.type) {
+      case 'sticker': {
+        const meta = (row.meta?.['sticker'] ?? {}) as { pack?: string; author?: string };
+        const webp = await makeSticker(data, mimetype, {
+          pack: meta.pack ?? DEFAULT_STICKER_META.pack,
+          author: meta.author ?? DEFAULT_STICKER_META.author,
+        });
+        return { ...base, type: 'sticker', data: webp };
+      }
       case 'image':
         return { ...base, type: 'image', data, mimetype, caption };
       case 'video':
