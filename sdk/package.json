@@ -1,6 +1,6 @@
 {
   "name": "@allov/sdk",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "A small, dependency free TypeScript client for the AllovWapp REST API.",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
