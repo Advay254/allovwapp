@@ -30,6 +30,7 @@ const REFRESH: Record<string, string[]> = {
   message: ['chats', 'thread', 'messages', 'overview'],
   chat: ['chats', 'thread'],
   status: ['statuses'],
+  view_once: ['view-once'],
   session: ['gw-sessions', 'gw-session', 'overview'],
   flow: ['flows', 'flow-executions'],
 };

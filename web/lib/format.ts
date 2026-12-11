@@ -201,6 +201,7 @@ export const EVENT_LABELS: Record<string, string> = {
   'message.edited': 'Message edited',
   'message.deleted': 'Message deleted',
   'status.received': 'Status posted by a contact',
+  'view_once.captured': 'A view once message was saved',
   'session.status': 'Session status changed',
   'session.automation': 'Automation event (for example a chat taken over)',
   'chat.updated': 'A chat changed (read, renamed, taken over or handed back)',
