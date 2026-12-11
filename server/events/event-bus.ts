@@ -5,7 +5,7 @@ import { describeError } from '../lib/log.js';
 /** A small, id only notice. The dashboard reads the details through the normal API. */
 export interface BusEvent {
   workspaceId: string;
-  type: 'message' | 'chat' | 'status' | 'session' | 'presence' | 'flow';
+  type: 'message' | 'chat' | 'status' | 'view_once' | 'session' | 'presence' | 'flow';
   data: Record<string, unknown>;
 }
 
