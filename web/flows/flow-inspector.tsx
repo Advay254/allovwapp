@@ -5,6 +5,7 @@ import { Button } from '../components/button';
 import { PlainSelect, TemplateField } from './flow-fields';
 import { ActionBody } from './inspector-actions';
 import { MoreActionBody } from './inspector-actions-more';
+import { ToolActionBody } from './inspector-actions-tools';
 import { LogicBody } from './inspector-logic';
 import { s, type Cfg, type InspectorContext } from './inspector-shared';
 import { TriggerBody } from './inspector-triggers';
@@ -33,6 +34,7 @@ function Body(props: Pick<Props, 'node' | 'ctx' | 'onConfig'>) {
   if (type.startsWith('logic.')) return <LogicBody {...props} />;
   if (['action.ai', 'action.memory', 'action.run_flow'].includes(type))
     return <MoreActionBody {...props} />;
+  if (['action.group', 'action.tool'].includes(type)) return <ToolActionBody {...props} />;
   return <ActionBody {...props} />;
 }
 

@@ -52,6 +52,38 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
               onChange={(v) => onConfig({ text: v })}
             />
           ) : null}
+          {type === 'sticker' ? (
+            <>
+              <PlainSelect
+                label="Make the sticker from"
+                value={s(c['source']) || 'url'}
+                onChange={(v) => onConfig({ source: v })}
+                options={[
+                  ['url', 'A picture or video address'],
+                  ['quoted', 'The picture or video that was replied to'],
+                  ['trigger', 'The picture or video in the message that started the flow'],
+                ]}
+              />
+              {(s(c['source']) || 'url') === 'url' ? (
+                <TemplateField
+                  label="Picture or video address"
+                  value={s(c['url'])}
+                  onChange={(v) => onConfig({ url: v })}
+                  helper="A public https address. JPEG, PNG, WebP, GIF, or MP4 for an animated sticker."
+                />
+              ) : null}
+              <TemplateField
+                label="Pack name (optional)"
+                value={s(c['stickerPack'])}
+                onChange={(v) => onConfig({ stickerPack: v })}
+              />
+              <TemplateField
+                label="Author name (optional)"
+                value={s(c['stickerAuthor'])}
+                onChange={(v) => onConfig({ stickerAuthor: v })}
+              />
+            </>
+          ) : null}
           {media ? (
             <TemplateField
               label="File address"

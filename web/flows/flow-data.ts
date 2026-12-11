@@ -9,6 +9,8 @@ export interface DataItem {
 
 const MESSAGE_FIELDS = [
   'text',
+  'command',
+  'args',
   'from',
   'fromName',
   'chatId',
@@ -38,6 +40,8 @@ const OUTPUT_FIELDS: Partial<Record<FlowNodeType, string[]>> = {
   'action.ai': ['text', 'model'],
   'action.memory': ['value', 'found'],
   'action.run_flow': ['returns'],
+  'action.group': ['ok', 'count', 'mentioned', 'messageId'],
+  'action.tool': ['found', 'text', 'url'],
 };
 
 /** Steps that lead into a step, directly or not. */
