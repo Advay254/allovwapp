@@ -101,6 +101,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'message.deleted',
   'chat.updated',
   'status.received',
+  'view_once.captured',
   'session.status',
   'session.automation',
 ] as const;
@@ -115,6 +116,7 @@ export const CAPABILITY_IDS = [
   'message.send.media',
   'message.send.location',
   'message.send.contact',
+  'message.send.sticker',
   'message.react',
   'message.edit',
   'message.delete',
@@ -123,6 +125,8 @@ export const CAPABILITY_IDS = [
   'chat.read',
   'chat.presence',
   'status.read',
+  'group.read',
+  'group.manage',
 ] as const;
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 
@@ -153,6 +157,7 @@ export const SENDABLE_TYPES = [
   'voice',
   'location',
   'contact',
+  'sticker',
 ] as const;
 export type SendableType = (typeof SENDABLE_TYPES)[number];
 
@@ -199,7 +204,7 @@ export const PRESENCE_STATES = [
 export type PresenceState = (typeof PRESENCE_STATES)[number];
 
 /** Anything the dashboard can purge by hand. */
-export const PURGE_TARGETS = ['messages', 'statuses', 'webhook_events'] as const;
+export const PURGE_TARGETS = ['messages', 'statuses', 'view_once', 'webhook_events'] as const;
 export type PurgeTarget = (typeof PURGE_TARGETS)[number];
 
 export const MAX_TEXT_LENGTH = 4096;

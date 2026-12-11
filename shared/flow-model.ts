@@ -23,6 +23,8 @@ export const FLOW_NODE_TYPES = [
   'action.ai',
   'action.memory',
   'action.run_flow',
+  'action.group',
+  'action.tool',
 ] as const;
 export type FlowNodeType = (typeof FLOW_NODE_TYPES)[number];
 

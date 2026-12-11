@@ -117,6 +117,14 @@ export const ERROR_CODES = {
     status: 422,
     message: 'The file could not be downloaded from that address.',
   },
+  sticker_failed: {
+    status: 422,
+    message: 'The picture or video could not be turned into a sticker.',
+  },
+  group_action_failed: {
+    status: 422,
+    message: 'WhatsApp did not accept that group change. Check that the session is an admin.',
+  },
   url_not_allowed: {
     status: 400,
     message: 'That address is not allowed. It must be a public http or https address.',

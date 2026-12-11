@@ -36,6 +36,11 @@ export const SendMessageBodySchema = Type.Object(
     contact: Type.Optional(ContactCardSchema),
     /** The id of a stored message to reply to (quote). */
     replyTo: Type.Optional(Uuid),
+    /** Stickers only: the id of a stored picture or video message to turn into a sticker. */
+    sourceMessageId: Type.Optional(Uuid),
+    /** Stickers only: the pack and author names shown on the sticker. */
+    stickerPack: Type.Optional(Type.String({ maxLength: 60 })),
+    stickerAuthor: Type.Optional(Type.String({ maxLength: 60 })),
     /** Set false to skip the typing or recording indicator for this request. */
     simulate: Type.Optional(Type.Boolean()),
   },
@@ -49,6 +54,8 @@ export const UploadQuerySchema = Type.Object(
     caption: Type.Optional(Type.String({ maxLength: 1024 })),
     fileName: Type.Optional(Type.String({ maxLength: 200 })),
     replyTo: Type.Optional(Uuid),
+    stickerPack: Type.Optional(Type.String({ maxLength: 60 })),
+    stickerAuthor: Type.Optional(Type.String({ maxLength: 60 })),
     simulate: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },

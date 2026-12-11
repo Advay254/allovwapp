@@ -1,5 +1,6 @@
 import type { Spec } from './flow-spec-kit.js';
 import { clip, str } from './flow-spec-kit.js';
+import { FLOW_UTILITIES, GROUP_OPERATIONS } from './flow-tool-catalog.js';
 import type { FlowNodeType } from './flow-model.js';
 
 export const ACTION_SPECS: Partial<Record<FlowNodeType, Spec>> = {
@@ -16,6 +17,9 @@ export const ACTION_SPECS: Partial<Record<FlowNodeType, Spec>> = {
       if (type === 'text' && !str(c['text'])) p.push('has no message text');
       if (['image', 'video', 'document', 'audio', 'voice'].includes(type) && !str(c['url'])) {
         p.push('has no file address');
+      }
+      if (type === 'sticker' && (str(c['source']) || 'url') === 'url' && !str(c['url'])) {
+        p.push('has no picture address');
       }
       if (type === 'location' && (!str(c['latitude']) || !str(c['longitude']))) {
         p.push('has no location');
@@ -138,5 +142,45 @@ export const ACTION_SPECS: Partial<Record<FlowNodeType, Spec>> = {
     defaults: () => ({ flowId: '', inputs: [], wait: true }),
     check: (c) => (str(c['flowId']) ? [] : ['has no flow chosen']),
     summary: (c) => (c['wait'] === false ? 'start and continue' : 'wait for result'),
+  },
+  'action.group': {
+    type: 'action.group',
+    group: 'Actions',
+    label: 'Group',
+    help: 'Mentions everyone, adds, removes, promotes or demotes a member, or locks the group. The linked number must be an admin.',
+    defaults: () => ({
+      operation: 'tag_all',
+      groupId: '',
+      text: '{{trigger.args}}',
+      target: 'quoted',
+      members: '',
+      requireAdmin: true,
+    }),
+    check: (c) => {
+      const p: string[] = [];
+      const op = str(c['operation']) || 'tag_all';
+      if (!GROUP_OPERATIONS.some(([id]) => id === op)) p.push('has an unknown operation');
+      if (['add', 'remove', 'promote', 'demote'].includes(op)) {
+        if ((str(c['target']) || 'quoted') === 'custom' && !str(c['members'])) {
+          p.push('has no members');
+        }
+      }
+      return p;
+    },
+    summary: (c) =>
+      GROUP_OPERATIONS.find(([id]) => id === (str(c['operation']) || 'tag_all'))?.[1] ?? 'Group',
+  },
+  'action.tool': {
+    type: 'action.tool',
+    group: 'Actions',
+    label: 'Tool',
+    help: 'Ready made utilities: shorten a link, lyrics, movie info, wallpapers, avatars, screenshots and downloads. Each answers with found, text and url.',
+    defaults: () => ({ tool: 'shorten', query: '{{trigger.args}}', option: '' }),
+    check: (c) => {
+      const tool = FLOW_UTILITIES.find((t) => t.id === str(c['tool']));
+      if (!tool) return ['has no tool chosen'];
+      return tool.id === 'avatar' || str(c['query']) ? [] : ['has no input'];
+    },
+    summary: (c) => FLOW_UTILITIES.find((t) => t.id === str(c['tool']))?.label ?? 'no tool chosen',
   },
 };

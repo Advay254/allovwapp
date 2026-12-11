@@ -81,6 +81,11 @@ export const StorageSettingsSchema = Type.Object(
 export const RetentionSettingsSchema = Type.Object(
   {
     statusHours: int(1, 720, 'Hours a status and its stored file are kept.'),
+    viewOnceHours: int(1, 720, 'Hours a captured view once file is kept.'),
+    captureViewOnce: Type.Boolean({
+      description:
+        'Save every view once picture, video and voice note that arrives, in the bucket, until it expires.',
+    }),
     temporaryHours: int(
       1,
       720,
@@ -226,6 +231,8 @@ export const SETTINGS_DEFAULTS: Settings = {
   storage: { endpoint: '', bucket: '', region: 'auto', accessKeyId: '', publicBaseUrl: '' },
   retention: {
     statusHours: 48,
+    viewOnceHours: 48,
+    captureViewOnce: true,
     temporaryHours: 25,
     auditDays: 90,
     clearWebhookPayloadOnSuccess: true,
