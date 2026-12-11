@@ -4,7 +4,7 @@
 
 The API only writes intent into the database (for example "this session should be running"). The worker owns every WhatsApp socket and carries the intent out. With `ALLOV_ROLE=all` both run in one process and the API wakes the worker at once. As separate processes the worker looks at the database every 2 seconds.
 
-Only `server/provider/` imports the WhatsApp library (`@whiskeysockets/baileys` `^7.1.1`, linked-device identity `Ubuntu / Chrome / 20.0.04`). The rest of the code uses the normalized types in `provider-types.ts` and the capability list in `provider-capabilities.ts`, so the library can be swapped.
+Only `server/provider/` imports the WhatsApp library (`@whiskeysockets/baileys` `^7.1.1`, linked-device identity `Mac OS / Desktop / 10.15.7`, one constant in `server/provider/provider-identity.ts`). The rest of the code uses the normalized types in `provider-types.ts` and the capability list in `provider-capabilities.ts`, so the library can be swapped.
 
 ## Leases
 

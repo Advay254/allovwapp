@@ -29,7 +29,11 @@ The tool list follows the key's scopes, so a client only sees what it may use. E
 
 ## What is never available over MCP
 
-Anything that needs the owner or admin password stays in the dashboard: deleting or logging out a session, disconnecting a session, revoking keys, deleting webhooks or flows, purging data, and managing members. The pairing code and QR of a link attempt are not returned, a flow's secret webhook address is shown once in the dashboard and is removed from the result of `flows_publish`, and webhook signing secrets are never returned by any tool.
+Anything that needs the owner or admin password stays in the dashboard: deleting or logging out a session, disconnecting a session, revoking keys, deleting webhooks or flows, purging data, managing members and keys, and the admin password actions. The pairing code and QR of a link attempt are not returned, a flow's secret webhook address is shown once in the dashboard and is removed from the result of `flows_publish`, and webhook signing secrets are never returned by any tool.
+
+## Test runs
+
+`flows_test_run` with a dry test returns `executionId: null`. A test run is saved only when the flow's save test runs setting is on.
 
 ## Errors
 
