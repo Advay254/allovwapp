@@ -1,0 +1,242 @@
+import { randomUUID } from 'node:crypto';
+import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import type { ViewOnceItem, ViewOnceList } from '@allov/shared';
+import type { Executor } from '../db/connection.js';
+import { viewOnceCaptures } from '../db/schema.js';
+import { AppError } from '../lib/app-error.js';
+import type { AppContext } from '../lib/context.js';
+import { describeError } from '../lib/log.js';
+import { readStream } from '../messages/message-inbound-media.js';
+import type { InboundMessage, ProviderConnection } from '../provider/provider-index.js';
+import { getSettings } from '../settings/settings-store.js';
+import type { SessionRef } from '../sessions/session-supervisor.js';
+import { bucketFor, type Bucket } from '../storage/storage-s3.js';
+import { publish } from '../events/event-bus.js';
+import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
+
+type Row = typeof viewOnceCaptures.$inferSelect;
+
+const MAX_FILE_BYTES = 30 * 1024 * 1024;
+
+export function toViewOnceItem(row: Row): ViewOnceItem {
+  return {
+    id: row.id,
+    sessionId: row.sessionId,
+    chatId: row.chatId,
+    senderJid: row.senderJid,
+    senderName: row.senderName,
+    kind: row.kind,
+    caption: row.caption,
+    mimetype: row.mimetype,
+    size: row.size,
+    hasFile: row.storageKey !== null,
+    receivedAt: row.receivedAt.toISOString(),
+    expiresAt: row.expiresAt.toISOString(),
+  };
+}
+
+function extensionOf(mimetype: string | null): string {
+  const raw = (mimetype ?? '').split('/')[1]?.split(';')[0] ?? 'bin';
+  return raw.replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin';
+}
+
+/**
+ * Saves the file of a view once message in the bucket, the same way status files are saved, and
+ * keeps it until it expires. The message row itself stays metadata only. Nothing is kept when
+ * saving is switched off or no bucket is set up. Never throws: a failure is logged.
+ */
+export async function captureViewOnce(
+  ctx: AppContext,
+  session: SessionRef,
+  conn: ProviderConnection | null,
+  message: InboundMessage,
+): Promise<void> {
+  const held = message.viewOnceCapture;
+  if (!held || !conn || message.fromMe) return;
+  const db = ctx.database.db;
+  let key: string | null = null;
+  let bucket: Bucket | null = null;
+  try {
+    const settings = await getSettings(ctx).forWorkspace(session.workspaceId);
+    if (!settings.retention.captureViewOnce) return;
+    bucket = await bucketFor(ctx, session.workspaceId);
+    if (!bucket) {
+      ctx.logger.debug(
+        { sessionId: session.id },
+        'A view once message arrived but no bucket is set up',
+      );
+      return;
+    }
+    const known = await db
+      .select({ id: viewOnceCaptures.id })
+      .from(viewOnceCaptures)
+      .where(
+        and(
+          eq(viewOnceCaptures.sessionId, session.id),
+          eq(viewOnceCaptures.providerMessageId, message.providerMessageId),
+        ),
+      )
+      .limit(1);
+    if (known.length > 0) return;
+
+    const data = await readStream(await conn.downloadMedia(held.media), MAX_FILE_BYTES);
+    const id = randomUUID();
+    const mimetype = held.media.mimetype ?? 'application/octet-stream';
+    key = `${session.workspaceId}/view-once/${id}.${extensionOf(mimetype)}`;
+    await bucket.put(key, data, mimetype);
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + settings.retention.viewOnceHours * 3_600_000);
+    const rows = await db
+      .insert(viewOnceCaptures)
+      .values({
+        id,
+        workspaceId: session.workspaceId,
+        sessionId: session.id,
+        providerMessageId: message.providerMessageId,
+        chatId: message.chatId,
+        senderJid: message.sender ?? message.chatId,
+        senderName: message.senderName,
+        kind: held.kind,
+        caption: held.caption,
+        mimetype,
+        storageKey: key,
+        size: data.length,
+        receivedAt: now,
+        expiresAt,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!rows[0]) {
+      // Another delivery of the same message won the race. Its file is the one that counts.
+      await bucket.remove(key).catch(() => undefined);
+      return;
+    }
+    publish(ctx, {
+      workspaceId: session.workspaceId,
+      type: 'view_once',
+      data: { sessionId: session.id, captureId: id },
+    });
+    await enqueueWebhookEvent(db, session.workspaceId, 'view_once.captured', {
+      sessionId: session.id,
+      captureId: id,
+      chatId: message.chatId,
+      from: message.sender,
+      kind: held.kind,
+      caption: held.caption,
+      mimetype,
+      size: data.length,
+      receivedAt: now.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    });
+  } catch (err) {
+    ctx.logger.warn(
+      { err: describeError(err), sessionId: session.id },
+      'Could not save a view once file',
+    );
+    if (key && bucket) await bucket.remove(key).catch(() => undefined);
+  }
+}
+
+export async function listViewOnce(
+  ctx: AppContext,
+  workspaceId: string,
+  filter: { sessionId?: string | undefined; chatId?: string | undefined },
+): Promise<ViewOnceList> {
+  const db = ctx.database.db;
+  const rows = await db
+    .select()
+    .from(viewOnceCaptures)
+    .where(
+      and(
+        eq(viewOnceCaptures.workspaceId, workspaceId),
+        filter.sessionId ? eq(viewOnceCaptures.sessionId, filter.sessionId) : undefined,
+        filter.chatId ? eq(viewOnceCaptures.chatId, filter.chatId) : undefined,
+        gt(viewOnceCaptures.expiresAt, sql`now()`),
+      ),
+    )
+    .orderBy(desc(viewOnceCaptures.receivedAt))
+    .limit(300);
+  const settings = await getSettings(ctx).forWorkspace(workspaceId);
+  return {
+    items: rows.map(toViewOnceItem),
+    storageReady: (await bucketFor(ctx, workspaceId)) !== null,
+    capturing: settings.retention.captureViewOnce,
+  };
+}
+
+export async function getViewOnceRow(db: Executor, workspaceId: string, id: string): Promise<Row> {
+  const rows = await db
+    .select()
+    .from(viewOnceCaptures)
+    .where(
+      and(
+        eq(viewOnceCaptures.id, id),
+        eq(viewOnceCaptures.workspaceId, workspaceId),
+        gt(viewOnceCaptures.expiresAt, sql`now()`),
+      ),
+    )
+    .limit(1);
+  if (!rows[0]) throw new AppError('not_found');
+  return rows[0];
+}
+
+/** Removes one saved file now, before it expires. */
+export async function deleteViewOnce(
+  ctx: AppContext,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  const db = ctx.database.db;
+  const row = await getViewOnceRow(db, workspaceId, id);
+  if (row.storageKey) {
+    const bucket = await bucketFor(ctx, workspaceId);
+    if (bucket) await bucket.remove(row.storageKey);
+  }
+  await db.delete(viewOnceCaptures).where(eq(viewOnceCaptures.id, row.id));
+}
+
+/** Removes expired captures and their files. Returns how many were removed. */
+export async function removeExpiredViewOnce(ctx: AppContext): Promise<number> {
+  const db = ctx.database.db;
+  const expired = await db
+    .select()
+    .from(viewOnceCaptures)
+    .where(lt(viewOnceCaptures.expiresAt, sql`now()`))
+    .limit(500);
+  const buckets = new Map<string, Bucket | null>();
+  let removed = 0;
+  for (const row of expired) {
+    if (row.storageKey) {
+      if (!buckets.has(row.workspaceId))
+        buckets.set(row.workspaceId, await bucketFor(ctx, row.workspaceId));
+      try {
+        await buckets.get(row.workspaceId)?.remove(row.storageKey);
+      } catch (err) {
+        ctx.logger.warn(
+          { err: describeError(err), captureId: row.id },
+          'Could not remove an expired view once file',
+        );
+        continue;
+      }
+    }
+    await db.delete(viewOnceCaptures).where(eq(viewOnceCaptures.id, row.id));
+    removed += 1;
+  }
+  return removed;
+}
+
+/** Removes every saved view once file of a workspace. Used by the manual purge. */
+export async function purgeViewOnce(ctx: AppContext, workspaceId: string): Promise<number> {
+  const db = ctx.database.db;
+  const rows = await db
+    .select()
+    .from(viewOnceCaptures)
+    .where(eq(viewOnceCaptures.workspaceId, workspaceId));
+  const bucket = await bucketFor(ctx, workspaceId);
+  for (const row of rows) {
+    if (row.storageKey && bucket) await bucket.remove(row.storageKey).catch(() => undefined);
+  }
+  await db.delete(viewOnceCaptures).where(eq(viewOnceCaptures.workspaceId, workspaceId));
+  return rows.length;
+}
