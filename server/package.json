@@ -1,6 +1,6 @@
 {
   "name": "@allov/server",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@allov/shared": "1.4.0",
+    "@allov/shared": "1.4.1",
     "@fastify/cookie": "11.0.2",
     "@fastify/static": "11.0.0",
     "@fastify/swagger": "9.9.5",
