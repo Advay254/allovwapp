@@ -181,6 +181,19 @@ export type Overview = Static<typeof OverviewSchema>;
 // Storage and data ----------------------------------------------------------------------------
 
 export const StorageTestSchema = Type.Object({ ok: Type.Boolean(), message: Type.String() });
+
+export const AiModelsBodySchema = Type.Object({
+  baseUrl: Type.String({ maxLength: 500 }),
+  apiKey: Type.Optional(Type.String({ maxLength: 500 })),
+});
+
+export const AiModelsResultSchema = Type.Object({
+  ok: Type.Boolean(),
+  message: Type.String(),
+  /** False when the endpoint has no model list, so the person can type a name instead. */
+  listAvailable: Type.Boolean(),
+  models: Type.Array(Type.String()),
+});
 export const PurgeBodySchema = Type.Object(
   { targets: Type.Array(Type.Union(PURGE_TARGETS.map((t) => Type.Literal(t))), { minItems: 1 }) },
   { additionalProperties: false },

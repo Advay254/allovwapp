@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.4.1';
 
 export const PRODUCT_NAME = 'AllovWapp';
 export const TAGLINE = 'One gateway. Every integration.';
