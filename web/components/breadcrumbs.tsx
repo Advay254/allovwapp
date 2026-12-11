@@ -13,6 +13,7 @@ const LABELS: Record<string, string> = {
   audit: 'Audit log',
   settings: 'Settings',
   statuses: 'Statuses',
+  'view-once': 'View once',
   members: 'Members',
   profile: 'Profile',
 };
