@@ -6,6 +6,10 @@ export { installConsoleFilter } from './provider-console-filter.js';
 export { hasCapability, listCapabilities } from './provider-capabilities.js';
 export type {
   CredentialStore,
+  GroupDetails,
+  GroupMember,
+  GroupParticipantAction,
+  GroupParticipantResult,
   InboundMessage,
   InboundStatus,
   MediaInfo,

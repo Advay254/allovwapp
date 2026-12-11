@@ -44,6 +44,15 @@ export interface InboundMessage {
   /** Location and contact details. */
   meta: Record<string, unknown> | null;
   media: MediaInfo | null;
+  /**
+   * For a view once message: what it holds, so the service can save it. The message itself stays
+   * metadata only. Null for every other message.
+   */
+  viewOnceCapture: {
+    kind: 'image' | 'video' | 'audio';
+    caption: string | null;
+    media: MediaInfo;
+  } | null;
 }
 
 export type DeliveryStatus = 'sent' | 'delivered' | 'read' | 'failed';
@@ -102,7 +111,8 @@ export interface QuotedRef {
 }
 
 export type SendInput = { to: string; quoted?: QuotedRef } & (
-  | { type: 'text'; text: string }
+  | { type: 'text'; text: string; mentions?: string[] }
+  | { type: 'sticker'; data: Buffer }
   | { type: 'image'; data: Buffer; mimetype: string; caption: string }
   | { type: 'video'; data: Buffer; mimetype: string; caption: string }
   | { type: 'document'; data: Buffer; mimetype: string; fileName: string; caption: string }
@@ -111,6 +121,33 @@ export type SendInput = { to: string; quoted?: QuotedRef } & (
   | { type: 'location'; latitude: number; longitude: number; name: string; address: string }
   | { type: 'contact'; name: string; phone: string }
 );
+
+export interface GroupMember {
+  id: string;
+  phone: string | null;
+  admin: 'admin' | 'superadmin' | null;
+  /** True for the linked number itself. */
+  isSelf: boolean;
+}
+
+export interface GroupDetails {
+  id: string;
+  subject: string;
+  description: string | null;
+  size: number;
+  announce: boolean;
+  restrict: boolean;
+  createdAt: Date | null;
+  selfIsAdmin: boolean;
+  participants: GroupMember[];
+}
+
+export type GroupParticipantAction = 'add' | 'remove' | 'promote' | 'demote';
+
+export interface GroupParticipantResult {
+  id: string;
+  status: string;
+}
 
 export interface MessageRef {
   chatId: string;
@@ -145,6 +182,16 @@ export interface ProviderConnection {
     emoji: string,
   ): Promise<void>;
   rejectCall(callId: string, from: string): Promise<void>;
+  /** Every group this number is in, without member lists. */
+  listGroups(): Promise<Array<Pick<GroupDetails, 'id' | 'subject' | 'size' | 'announce'>>>;
+  groupDetails(groupId: string): Promise<GroupDetails>;
+  updateGroupParticipants(
+    groupId: string,
+    members: string[],
+    action: GroupParticipantAction,
+  ): Promise<GroupParticipantResult[]>;
+  /** True: only admins can write. False: everyone can. */
+  setGroupAnnounce(groupId: string, announce: boolean): Promise<void>;
   /** Closes the socket without logging out of WhatsApp. */
   close(): void;
   /** Unlinks this device on the WhatsApp side. Credentials are not touched here. */

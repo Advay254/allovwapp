@@ -225,13 +225,18 @@ function parseContent(content: Record<string, unknown>): Parsed | null {
 
 const STATUS_JID = 'status@broadcast';
 
+function phoneFirstOf(id: string | null | undefined, alt: unknown): string | null | undefined {
+  return id?.endsWith('@lid') && typeof alt === 'string' && alt !== '' ? alt : id;
+}
+
 function parseStatus(
   key: Record<string, unknown>,
   message: Record<string, unknown>,
   content: Record<string, unknown>,
 ): InboundStatus | null {
   const id = str(key['id']);
-  const sender = str(key['participant']) ?? str(message['participant']);
+  const sender =
+    phoneFirstOf(str(key['participant']), key['participantAlt']) ?? str(message['participant']);
   if (!id || !sender || key['fromMe'] === true) return null;
   const parsed = parseContent(content);
   if (!parsed) return null;
@@ -270,9 +275,11 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
   }
   if (remote.endsWith('@broadcast') || remote.endsWith('@newsletter')) return null;
 
-  const chatId = bareJid(remote);
-  const participant = str(key['participant']);
-  const sender = bareJid(participant ?? remote);
+  // Baileys 7 can address a person by a private @lid id and gives the phone address as an alternate.
+  // Prefer the phone address so chats and senders keep one stable id.
+  const chatId = bareJid(phoneFirstOf(remote, key['remoteJidAlt']) ?? remote);
+  const participant = phoneFirstOf(str(key['participant']), key['participantAlt']);
+  const sender = bareJid(participant ?? phoneFirstOf(remote, key['remoteJidAlt']) ?? remote);
   const timestamp = timestampOf(message['messageTimestamp']);
 
   const reaction = obj(content['reactionMessage']);
@@ -315,6 +322,12 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
   const parsed = parseContent(content);
   if (!parsed) return null;
   const context = contextOf(content);
+  const heldKind =
+    parsed.type === 'image' || parsed.type === 'video'
+      ? parsed.type
+      : parsed.type === 'audio' || parsed.type === 'voice'
+        ? 'audio'
+        : null;
   return {
     kind: 'message.received',
     message: {
@@ -331,6 +344,10 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
       quotedProviderId: str(context?.['stanzaId']),
       meta: viewOnce ? null : parsed.meta,
       media: viewOnce ? null : parsed.media,
+      viewOnceCapture:
+        viewOnce && heldKind && parsed.media
+          ? { kind: heldKind, caption: parsed.text, media: parsed.media }
+          : null,
     },
   };
 }

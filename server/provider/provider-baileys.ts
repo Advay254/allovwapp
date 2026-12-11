@@ -1,10 +1,16 @@
 import { pino } from 'pino';
 import { loadAuthState } from './provider-auth-state.js';
 import { TtlCache } from './provider-cache.js';
-import { loadLibrary, type WaLibrary, type WaSocket } from './provider-library.js';
+import {
+  loadLibrary,
+  type WaGroupMetadata,
+  type WaLibrary,
+  type WaSocket,
+} from './provider-library.js';
 import { normalizeStatusUpdate, normalizeUpsert } from './provider-normalize.js';
 import { getWhatsAppWebVersion } from './provider-version.js';
 import type {
+  GroupDetails,
   MediaInfo,
   MessageRef,
   OpenOptions,
@@ -40,7 +46,11 @@ function vcardFor(name: string, phone: string): string {
 function contentFor(input: SendInput): Record<string, unknown> {
   switch (input.type) {
     case 'text':
-      return { text: input.text };
+      return input.mentions && input.mentions.length > 0
+        ? { text: input.text, mentions: input.mentions }
+        : { text: input.text };
+    case 'sticker':
+      return { sticker: input.data };
     case 'image':
       return { image: input.data, caption: input.caption, mimetype: input.mimetype };
     case 'video':
@@ -114,6 +124,38 @@ function packMedia(library: WaLibrary, media: MediaInfo | null): MediaInfo | nul
   return media ? { ...media, descriptor: plain(library, media.descriptor) } : null;
 }
 
+function userPart(id: string | undefined): string {
+  return ((id ?? '').split('@')[0] ?? '').split(':')[0] ?? '';
+}
+
+function groupDetailsOf(meta: WaGroupMetadata, selfIds: string[]): GroupDetails {
+  const self = new Set(selfIds.map(userPart).filter((x) => x !== ''));
+  // A member can be shown by a private address (@lid). The phone number is kept when WhatsApp
+  // provides it, and is null otherwise.
+  const participants = meta.participants.map((raw) => {
+    const isSelf = [raw.id, raw.jid, raw.phoneNumber, raw.lid].some((id) => self.has(userPart(id)));
+    return {
+      id: raw.id,
+      phone: phoneOf(
+        raw.phoneNumber ?? raw.jid ?? (raw.id.endsWith('@s.whatsapp.net') ? raw.id : undefined),
+      ),
+      admin: raw.admin ?? null,
+      isSelf,
+    };
+  });
+  return {
+    id: meta.id,
+    subject: meta.subject,
+    description: meta.desc ?? null,
+    size: meta.size ?? participants.length,
+    announce: meta.announce === true,
+    restrict: meta.restrict === true,
+    createdAt: meta.creation ? new Date(meta.creation * 1000) : null,
+    selfIsAdmin: participants.some((p) => p.isSelf && p.admin !== null),
+    participants,
+  };
+}
+
 export function createBaileysProvider(log: Logger): WhatsAppProvider {
   return {
     name: 'baileys',
@@ -136,7 +178,7 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         version,
         logger: silent,
         printQRInTerminal: false,
-        browser: library.Browsers.macOS('Chrome'),
+        browser: ['Ubuntu', 'Chrome', '20.0.04'],
         syncFullHistory: false,
         markOnlineOnConnect: false,
         connectTimeoutMs: 60_000,
@@ -306,6 +348,32 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
           );
         },
         rejectCall: (callId, from) => sock.rejectCall(callId, from),
+        async listGroups() {
+          const all = await sock.groupFetchAllParticipating();
+          return Object.values(all).map((g) => ({
+            id: g.id,
+            subject: g.subject,
+            size: g.size ?? g.participants.length,
+            announce: g.announce === true,
+          }));
+        },
+        async groupDetails(groupId) {
+          const meta = await sock.groupMetadata(groupId);
+          const ids = [sock.user?.id, (sock.user as { lid?: string } | undefined)?.lid].filter(
+            (id): id is string => typeof id === 'string',
+          );
+          return groupDetailsOf(meta, ids);
+        },
+        async updateGroupParticipants(groupId, members, action) {
+          const result = await sock.groupParticipantsUpdate(groupId, members, action);
+          return result.map((r, i) => ({
+            id: r.jid ?? members[i] ?? '',
+            status: String(r.status),
+          }));
+        },
+        async setGroupAnnounce(groupId, announce) {
+          await sock.groupSettingUpdate(groupId, announce ? 'announcement' : 'not_announcement');
+        },
         close() {
           try {
             sock.end(undefined);

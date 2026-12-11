@@ -20,6 +20,7 @@ const DESCRIPTIONS: Record<CapabilityId, string> = {
   'message.send.media': 'Send images, video, documents, audio and voice notes.',
   'message.send.location': 'Send a location.',
   'message.send.contact': 'Send a contact card.',
+  'message.send.sticker': 'Send a sticker, made from a picture or a short video.',
   'message.react': 'React to a message.',
   'message.edit': 'Edit a message you sent.',
   'message.delete': 'Delete a message for everyone.',
@@ -28,6 +29,8 @@ const DESCRIPTIONS: Record<CapabilityId, string> = {
   'chat.read': 'Mark a chat as read.',
   'chat.presence': 'Show typing or recording, and see when a contact is typing.',
   'status.read': 'Receive, download and view WhatsApp statuses.',
+  'group.read': 'List the groups of the linked number and read their members.',
+  'group.manage': 'Add, remove, promote and demote members, lock a group and mention everyone.',
 };
 
 /** The Baileys provider supports every capability in the list. */

@@ -1,5 +1,5 @@
 /**
- * The one place that imports the WhatsApp library (@whiskeysockets/baileys, pinned to 6.7.22).
+ * The one place that imports the WhatsApp library (@whiskeysockets/baileys, ^7.1.1).
  * It is loaded on first use, so a process that never connects a socket never loads it.
  *
  * The library is CommonJS. Under Node ESM its exports can appear on the namespace or under
@@ -22,6 +22,34 @@ export interface WaSocket {
   sendPresenceUpdate(state: string, jid?: string): Promise<void>;
   presenceSubscribe(jid: string): Promise<void>;
   rejectCall(callId: string, from: string): Promise<void>;
+  groupMetadata(jid: string): Promise<WaGroupMetadata>;
+  groupFetchAllParticipating(): Promise<Record<string, WaGroupMetadata>>;
+  groupParticipantsUpdate(
+    jid: string,
+    participants: string[],
+    action: 'add' | 'remove' | 'promote' | 'demote',
+  ): Promise<Array<{ status: string; jid?: string }>>;
+  groupSettingUpdate(
+    jid: string,
+    setting: 'announcement' | 'not_announcement' | 'locked' | 'unlocked',
+  ): Promise<void>;
+}
+
+export interface WaGroupMetadata {
+  id: string;
+  subject: string;
+  desc?: string;
+  creation?: number;
+  size?: number;
+  announce?: boolean;
+  restrict?: boolean;
+  participants: Array<{
+    id: string;
+    jid?: string;
+    phoneNumber?: string;
+    lid?: string;
+    admin?: 'admin' | 'superadmin' | null;
+  }>;
 }
 
 export interface WaKeyStore {
@@ -39,7 +67,6 @@ export interface WaLibrary {
   proto: { Message: { AppStateSyncKeyData: { fromObject(value: unknown): unknown } } };
   makeCacheableSignalKeyStore(store: WaKeyStore, logger: unknown): WaKeyStore;
   downloadContentFromMessage(descriptor: unknown, type: string): Promise<AsyncIterable<Buffer>>;
-  Browsers: { macOS(name: string): [string, string, string] };
 }
 
 let loaded: Promise<WaLibrary> | null = null;
@@ -68,7 +95,6 @@ export function loadLibrary(): Promise<WaLibrary> {
       ['BufferJSON', merged['BufferJSON']],
       ['proto', merged['proto']],
       ['makeCacheableSignalKeyStore', merged['makeCacheableSignalKeyStore']],
-      ['Browsers', merged['Browsers']],
       ['downloadContentFromMessage', merged['downloadContentFromMessage']],
     ] as const;
     const missing = needed.filter(([, value]) => value === undefined).map(([name]) => name);
