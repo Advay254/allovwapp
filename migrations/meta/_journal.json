@@ -36,6 +36,13 @@
       "when": 1766400000000,
       "tag": "0004_members_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1767000000000,
+      "tag": "0005_view_once",
+      "breakpoints": true
     }
   ]
 }
