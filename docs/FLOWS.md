@@ -16,7 +16,15 @@ Triggers (one per flow): New message, Incoming webhook, Schedule, Session status
 
 Logic: If, Switch, Merge, Filter and Stop.
 
-Actions: Send message, React, Mark as read, Set variable, Wait, Wait for reply, HTTP request, AI reply, Memory and Run flow.
+Actions: Send message, React, Mark as read, Set variable, Wait, Wait for reply, HTTP request, AI reply, Memory, Run flow, Group and Tool.
+
+**Group** mentions everyone or the admins, adds, removes, promotes or demotes a member (the author of the message that was replied to, or numbers you list), and locks or unlocks a group. It works on the group the message came from, or on a group address you give. It starts with a check that the person who wrote the message is a group admin; switch that off only for flows members cannot start. The linked number must be an admin. A test run never changes a group.
+
+**Tool** gives ready made utilities that answer with `found`, `text` and `url`: shorten a link, song lyrics, movie info, wallpapers, random avatars, website screenshots, and downloading a video or audio from a social media link (needs `COBALT_API_URL`). Put `{{nodes["Tool"].output.text}}` in a Send message step, or the `url` as the address of a picture or file. Tools that create something outside AllovWapp (shorten, download) are not called in a test run.
+
+**Stickers**: Send message can send a sticker made from a web address, from the picture or video in the message that started the flow, or from the one it replied to.
+
+**Commands**: a message trigger also reads `{{trigger.command}}` (the first word) and `{{trigger.args}}` (the rest), so `.lyrics Starboy` gives `.lyrics` and `Starboy`. Ready made templates for these are in the new flow dialog: Sticker maker, Tag everyone, Remove a member, Short links, Song lyrics, Movie info, Wallpapers, Website screenshots and Video downloader.
 
 Steps run one after another in a fixed order. A step runs when a connected path leads to it. Paths that are not followed are skipped, and a Merge waits only for the paths that were followed.
 

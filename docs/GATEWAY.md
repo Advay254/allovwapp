@@ -4,7 +4,7 @@
 
 The API only writes intent into the database (for example "this session should be running"). The worker owns every WhatsApp socket and carries the intent out. With `ALLOV_ROLE=all` both run in one process and the API wakes the worker at once. As separate processes the worker looks at the database every 2 seconds.
 
-Only `server/provider/` imports the WhatsApp library (`@whiskeysockets/baileys`, pinned to 6.7.22). The rest of the code uses the normalized types in `provider-types.ts` and the capability list in `provider-capabilities.ts`, so the library can be swapped.
+Only `server/provider/` imports the WhatsApp library (`@whiskeysockets/baileys` `^7.1.1`, linked-device identity `Ubuntu / Chrome / 20.0.04`). The rest of the code uses the normalized types in `provider-types.ts` and the capability list in `provider-capabilities.ts`, so the library can be swapped.
 
 ## Leases
 
@@ -52,7 +52,7 @@ WhatsApp may restrict or ban accounts that send messages people do not want. The
 
 ## Receiving
 
-Messages, reactions, edits and deletions are stored and sent to webhooks. A reaction is kept on the message it belongs to. Messages you write on your phone are stored as sent. A received file is not stored: `GET /sessions/:id/messages/:messageId/media` streams it from WhatsApp when asked for. View once messages keep metadata only. Typing indicators of the other person reach the dashboard live.
+Messages, reactions, edits and deletions are stored and sent to webhooks. A reaction is kept on the message it belongs to. Messages you write on your phone are stored as sent. A received file is not stored: `GET /sessions/:id/messages/:messageId/media` streams it from WhatsApp when asked for. View once messages keep metadata only in the chat, and their file is saved separately in the bucket for a while (see below). Typing indicators of the other person reach the dashboard live.
 
 ## Automation (per session, off by default)
 
@@ -75,5 +75,7 @@ WhatsApp asks for a message again when a recipient could not read it. Sent messa
 - `MAX_CONNECTIONS` is still read as a fallback name for `MAX_SESSIONS`.
 
 ## Known limits of this version
+
+View once messages are stored as metadata only (type `view_once`, no text, no file). When saving is on and a bucket is set up, the file is also downloaded at once and kept in the bucket until the view once hours pass, outside the message record. See `docs/API.md`.
 
 Group messages are stored with the group as the chat and typing indicators are only watched for direct chats. Contacts are the ones WhatsApp has told the session about recently, kept for the same hours as other temporary data. Reactions, edits, deleting, read receipts and file downloads need the API and worker in one process. Replying to a status and reacting to one use the library's status path, which was written from its documentation and has not been tried against a real phone.

@@ -22,7 +22,7 @@ The tool list follows the key's scopes, so a client only sees what it may use. E
 | `sessions:read`   | `sessions_list`, `sessions_get`, `sessions_capabilities`, `sessions_link_status`                                               |
 | `sessions:write`  | `sessions_connect`                                                                                                             |
 | `messages:send`   | `messages_send_text`, `messages_send_media`                                                                                    |
-| `messages:read`   | `messages_list`, `messages_get`, `chats_list`, `chats_get`                                                                     |
+| `messages:read`   | `messages_list`, `messages_get`, `chats_list`, `chats_get`, `groups_list`, `groups_get`                                        |
 | `webhooks:manage` | `webhooks_list_endpoints`, `webhooks_list_deliveries`                                                                          |
 | `flows:read`      | `flows_list`, `flows_get`, `flows_validate`, `flows_run_history`, `flows_run_detail`                                           |
 | `flows:write`     | `flows_create`, `flows_update_draft`, `flows_test_run`, `flows_publish`, `flows_unpublish`, `flows_archive`, `flows_unarchive` |

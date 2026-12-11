@@ -71,6 +71,8 @@ Files: images `image/jpeg`, `image/png`, `image/webp`. Audio `audio/ogg`, `audio
 
 More types: `video`, `voice` (a voice note, recorded indicator), `location` (`latitude`, `longitude`, `placeName`, `address`) and `contact` (`contact: { name, phone }`). Add `replyTo` (the id of a stored message in the same chat) to quote it, and `simulate: false` to skip typing for one send. Video files are `video/mp4`, `video/3gpp` or `video/quicktime`.
 
+`sticker` makes a WhatsApp sticker from a picture or a short video (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, `video/mp4`, `video/3gpp`, `video/quicktime`). Give a public `url`, an upload, or `sourceMessageId` (the id of a picture, video or sticker this session received) instead of a file. `stickerPack` and `stickerAuthor` set the names shown on it. Pictures are resized to 512 by 512; videos become animated stickers of up to 8 seconds and need ffmpeg (see `FFMPEG_PATH`).
+
 Refusals: `duplicate_message` and `bulk_message_blocked` (409, with `Retry-After`), `rate_limited` (429). See `docs/GATEWAY.md`.
 
 More message actions, each needing the live session:
@@ -84,6 +86,32 @@ More message actions, each needing the live session:
 | `POST /sessions/:id/presence` `{ "to", "state" }`               | `composing`, `recording`, `paused`, `available` or `unavailable`. |
 | `GET /sessions/:id/messages/:messageId/media`                   | Stream a received file.                                           |
 | `GET /sessions/:id/contacts.csv`                                | Name, number and address of known contacts.                       |
+
+## View once
+
+A view once picture, video or voice note that someone sends is saved in the storage bucket the moment it arrives (when Settings, Data, Save view once messages is on and storage is set up) and removed when `retention.viewOnceHours` pass. The chat message itself stays metadata only, with type `view_once`. Voice notes and pictures sent by the owner from the phone are not saved.
+
+| Call                      | What it does                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /view-once`          | Saved files, newest first, with `kind` (`image`, `video` or `audio`), `caption`, `senderJid`, `chatId` and `expiresAt`. Filter with `sessionId` and `chatId`. |
+| `GET /view-once/:id/file` | The saved file, served by this service so the bucket can stay private.                                                                                        |
+| `DELETE /view-once/:id`   | Remove one now. Audited.                                                                                                                                      |
+
+Reading needs `messages:read`; deleting needs `messages:send`. The webhook event `view_once.captured` carries `sessionId`, `captureId`, `chatId`, `from`, `kind`, `caption`, `mimetype`, `size`, `receivedAt` and `expiresAt`, never the file.
+
+## Groups
+
+These need the live session. Reading needs `messages:read`; changing needs `messages:send`. A group address ends with `@g.us`. Changes are accepted by WhatsApp only when the linked number is an admin of the group; otherwise `group_action_failed` (422) comes back.
+
+| Call                                                                        | What it does                                                                                                         |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /sessions/:id/groups`                                                  | Every group the number is in: `id`, `subject`, `size`, `announce`.                                                   |
+| `GET /sessions/:id/groups/:groupId`                                         | One group with `description`, `restrict`, `selfIsAdmin` and `participants` (`id`, `phone`, `admin`, `self`).         |
+| `POST /sessions/:id/groups/:groupId/participants` `{ "action", "numbers" }` | `action` is `add`, `remove`, `promote` or `demote`. Up to 50 numbers (digits with country code). Answers per member. |
+| `POST /sessions/:id/groups/:groupId/lock` `{ "announce" }`                  | `true`: only admins can write. `false`: everyone can.                                                                |
+| `POST /sessions/:id/groups/:groupId/tag` `{ "text", "adminsOnly" }`         | Queues one message that mentions every member (or every admin). Answers `202` with `messageId` and `mentioned`.      |
+
+The linked number can never remove or demote itself. Member changes are written to the audit log. Members shown only by a private address have `phone: null`.
 
 `GET /messages?sessionId=&direction=inbound|outbound&status=&chat=&limit=&before=` pages newest first. Use `nextBefore` as `before` for the next page. `GET /messages/:id` reads one.
 
