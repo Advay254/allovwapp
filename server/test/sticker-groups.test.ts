@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { parseGroupId, parseMember } from '../groups/group-service.js';
-import { assertAllowedMimetype } from '../messages/message-media.js';
+import { assertStickerMimetype } from '../messages/message-media.js';
 import { makeSticker, stickerExif } from '../messages/message-sticker.js';
 
 const hasFfmpeg = (() => {
@@ -43,9 +43,9 @@ describe('stickers', () => {
   });
 
   it('accepts stickers from pictures and videos only', () => {
-    expect(() => assertAllowedMimetype('sticker', 'image/gif')).not.toThrow();
-    expect(() => assertAllowedMimetype('sticker', 'video/mp4')).not.toThrow();
-    expect(() => assertAllowedMimetype('sticker', 'application/pdf')).toThrow();
+    expect(() => assertStickerMimetype('image/gif')).not.toThrow();
+    expect(() => assertStickerMimetype('video/mp4')).not.toThrow();
+    expect(() => assertStickerMimetype('application/pdf')).toThrow();
   });
 
   it.runIf(hasFfmpeg)('turns a short video into an animated sticker', async () => {
