@@ -469,6 +469,34 @@ export const statuses = allov.table(
   ],
 );
 
+/** View once pictures, videos and voice notes, kept in the bucket until they expire. */
+export const viewOnceCaptures = allov.table(
+  'view_once_captures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: ownerColumn(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    providerMessageId: text('provider_message_id').notNull(),
+    chatId: text('chat_id').notNull(),
+    senderJid: text('sender_jid').notNull(),
+    senderName: text('sender_name'),
+    kind: text('kind').notNull(),
+    caption: text('caption'),
+    mimetype: text('mimetype'),
+    storageKey: text('storage_key'),
+    size: integer('size'),
+    receivedAt: timestamptz('received_at').notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('view_once_provider_id_idx').on(t.sessionId, t.providerMessageId),
+    index('view_once_workspace_received_idx').on(t.workspaceId, t.receivedAt.desc()),
+    index('view_once_expires_idx').on(t.expiresAt),
+  ],
+);
+
 // ---------------------------------------------------------------------------------------------
 // Flows (v1.3.0)
 // ---------------------------------------------------------------------------------------------
