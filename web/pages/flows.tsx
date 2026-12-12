@@ -165,7 +165,18 @@ export function FlowsPage() {
             header: 'Last 24 hours',
             cell: (f) => (
               <span className="tabular-nums">
-                {f.started24h} runs{f.failed24h ? `, ${f.failed24h} failed` : ''}
+                {f.started24h} runs
+                {f.failed24h ? (
+                  <>
+                    {', '}
+                    <Link
+                      to={`${prefix}/flows/${f.id}?panel=runs`}
+                      className="text-danger underline"
+                    >
+                      {f.failed24h} failed
+                    </Link>
+                  </>
+                ) : null}
               </span>
             ),
           },
@@ -179,6 +190,13 @@ export function FlowsPage() {
                     {f.lastRun.status === 'failed' ? 'Failed' : 'Succeeded'}
                   </StatusPill>{' '}
                   <span className="text-muted">{relativeTime(f.lastRun.at)}</span>
+                  {f.lastFailure ? (
+                    <span className="block text-xs text-muted">
+                      Last failure {relativeTime(f.lastFailure.at)}
+                      {f.lastFailure.step ? ` at ${f.lastFailure.step}` : ''}
+                      {f.lastFailure.message ? `: ${f.lastFailure.message}` : ''}
+                    </span>
+                  ) : null}
                 </span>
               ) : (
                 <span className="text-muted">Never run</span>

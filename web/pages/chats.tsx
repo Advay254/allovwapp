@@ -39,7 +39,11 @@ export function ChatsPage() {
     queryFn: () => api.get<SettingsView>('/settings'),
   });
   const retentionHelper = settings.data
-    ? `${retentionLines(settings.data.values.retention, settings.data.storageReady).slice(0, 1)[0] ?? ''} New messages appear as they arrive.`
+    ? (() => {
+        const lines = retentionLines(settings.data.values.retention, settings.data.storageReady);
+        const files = settings.data.storageReady ? '' : ` ${lines[lines.length - 1] ?? ''}`;
+        return `${lines[0] ?? ''}${files}`;
+      })()
     : 'New messages appear as they arrive.';
   const linked = (sessions.data?.items ?? []).filter((item) => item.linked);
   const sessionId = picked || linked[0]?.id || '';

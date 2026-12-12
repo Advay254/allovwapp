@@ -4,6 +4,7 @@ import type { GatewaySessionList, StatusList } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Card } from '../components/card';
 import { ErrorBlock } from '../components/error-block';
+import { CaptureStrip } from '../components/capture-strip';
 import { PageHeader } from '../components/page-header';
 import { SelectField } from '../components/select-field';
 import { CardSkeleton } from '../components/skeleton';
@@ -33,6 +34,7 @@ export function StatusesPage() {
         helper="Statuses your contacts post are kept until they expire, so you can see them after the phone lets them go."
       />
       <div className="space-y-6">
+        <CaptureStrip path="/statuses/diagnostics" noun="status" />
         {statuses.data && !statuses.data.storageReady ? (
           <Banner tone="info" title="Files are not being kept">
             Add a bucket under <Link to={`${prefix}/settings`}>Settings, Storage</Link> to keep

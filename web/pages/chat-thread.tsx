@@ -1,7 +1,9 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Paperclip, Pencil, Reply, Send, SmilePlus, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { ChatDto, MessageDto, MessageList } from '@allov/shared';
+import { Link } from 'react-router-dom';
+import type { ChatDto, MessageDto, MessageList, ViewOnceList } from '@allov/shared';
+import { runtimeConfig } from '../lib/config';
 import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { ErrorBlock } from '../components/error-block';
@@ -31,25 +33,133 @@ function Reactions({ meta }: { meta: MessageDto['meta'] }) {
   );
 }
 
-function Body({ message, sessionId }: { message: MessageDto; sessionId: string }) {
+/** A received or sent file. When it cannot be read any more the bubble says so in plain words. */
+function MediaFile({ message, url }: { message: MessageDto; url: string }) {
+  const [failed, setFailed] = useState(false);
+  const gone = (
+    <p className="mb-1 text-sm italic text-muted">
+      {message.mediaNote ?? 'File expired. It is no longer stored.'}
+    </p>
+  );
+  if (failed) return gone;
+  const note =
+    message.mediaNote && !message.mediaKept ? (
+      <p className="mb-1 text-xs text-muted">{message.mediaNote}</p>
+    ) : null;
+  let file: JSX.Element | null = null;
+  if (message.type === 'image' || message.type === 'sticker')
+    file = (
+      <img
+        src={url}
+        alt={message.type === 'sticker' ? 'Sticker' : 'Photo'}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className={`mb-1 rounded-md ${message.type === 'sticker' ? 'max-h-32' : 'max-h-64'}`}
+      />
+    );
+  else if (message.type === 'video')
+    file = (
+      <video
+        src={url}
+        controls
+        preload="metadata"
+        playsInline
+        onError={() => setFailed(true)}
+        className="mb-1 max-h-64 rounded-md"
+      />
+    );
+  else if (message.type === 'audio' || message.type === 'voice')
+    file = (
+      <audio
+        src={url}
+        controls
+        preload="none"
+        onError={() => setFailed(true)}
+        className="mb-1 max-w-full"
+      />
+    );
+  else if (message.type === 'document')
+    file = (
+      <a href={url} download className="mb-1 inline-flex min-h-11 items-center text-sm">
+        {message.mediaFilename ?? 'Download file'}
+      </a>
+    );
+  return (
+    <>
+      {file}
+      {note}
+    </>
+  );
+}
+
+const VIEW_ONCE_LABEL: Record<string, string> = {
+  image: 'View once photo',
+  video: 'View once video',
+  audio: 'View once voice note',
+};
+
+/** A view once message in a chat: what it was, whether it was saved, and a link to the saved file. */
+function ViewOnceBubble({ message, chat }: { message: MessageDto; chat: ChatDto }) {
+  const { prefix } = runtimeConfig();
+  const captures = useQuery({
+    queryKey: ['view-once', 'chat', chat.sessionId, chat.chatId],
+    queryFn: () =>
+      api.get<ViewOnceList>(
+        `/view-once?sessionId=${chat.sessionId}&chatId=${encodeURIComponent(chat.chatId)}`,
+      ),
+  });
+  const capture = captures.data?.items.find(
+    (item) => item.providerMessageId === message.providerMessageId,
+  );
+  const label = capture
+    ? (VIEW_ONCE_LABEL[capture.kind] ?? 'View once message')
+    : 'View once message';
+  const state = !captures.data
+    ? ''
+    : capture
+      ? capture.hasFile
+        ? 'Saved'
+        : (capture.failure ?? 'Not saved')
+      : 'No longer stored. It expired.';
+  return (
+    <div className="text-sm">
+      <p className="font-medium text-ink">{label}</p>
+      {message.sender && chat.chatId.endsWith('@g.us') ? (
+        <p className="text-xs text-muted">{`+${message.sender.split('@')[0]}`}</p>
+      ) : null}
+      {capture?.caption ? <p className="mt-1 whitespace-pre-wrap">{capture.caption}</p> : null}
+      <p className="mt-1 text-xs text-muted">
+        {state}
+        {capture ? (
+          <>
+            {' · '}
+            <Link to={`${prefix}/view-once?capture=${capture.id}`} className="text-link">
+              Open
+            </Link>
+          </>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+function Body({
+  message,
+  sessionId,
+  chat,
+}: {
+  message: MessageDto;
+  sessionId: string;
+  chat: ChatDto;
+}) {
   if (message.deletedAt)
     return <p className="text-sm italic text-muted">This message was deleted.</p>;
   const url = `/api/v1/sessions/${sessionId}/messages/${message.id}/media`;
   return (
     <>
-      {message.type === 'image' && message.hasMedia ? (
-        <img src={url} alt="Received" loading="lazy" className="mb-1 max-h-64 rounded-md" />
-      ) : null}
-      {message.type === 'video' && message.hasMedia ? (
-        <video src={url} controls preload="none" className="mb-1 max-h-64 rounded-md" />
-      ) : null}
-      {(message.type === 'audio' || message.type === 'voice') && message.hasMedia ? (
-        <audio src={url} controls preload="none" className="mb-1 max-w-full" />
-      ) : null}
-      {message.type === 'document' && message.hasMedia ? (
-        <a href={url} download className="mb-1 inline-flex min-h-11 items-center text-sm">
-          {message.mediaFilename ?? 'Download file'}
-        </a>
+      {message.hasMedia &&
+      ['image', 'sticker', 'video', 'audio', 'voice', 'document'].includes(message.type) ? (
+        <MediaFile message={message} url={url} />
       ) : null}
       {message.type === 'location' && message.meta ? (
         <p className="text-sm">
@@ -63,11 +173,7 @@ function Body({ message, sessionId }: { message: MessageDto; sessionId: string }
         </p>
       ) : null}
       {message.type === 'sticker' ? <p className="text-sm text-muted">Sticker</p> : null}
-      {message.type === 'view_once' ? (
-        <p className="text-sm italic text-muted">
-          A view once message. If saving is on, it is kept for a while under View once.
-        </p>
-      ) : null}
+      {message.type === 'view_once' ? <ViewOnceBubble message={message} chat={chat} /> : null}
       {message.text && !['contact', 'location'].includes(message.type) ? (
         <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
       ) : null}
@@ -266,7 +372,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
                         In reply to an earlier message
                       </p>
                     ) : null}
-                    <Body message={message} sessionId={chat.sessionId} />
+                    <Body message={message} sessionId={chat.sessionId} chat={chat} />
                     <Reactions meta={message.meta} />
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
                       <time dateTime={message.createdAt}>{relativeTime(message.createdAt)}</time>

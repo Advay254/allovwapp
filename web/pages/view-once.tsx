@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -7,6 +8,7 @@ import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { ErrorBlock } from '../components/error-block';
+import { CaptureStrip } from '../components/capture-strip';
 import { PageHeader } from '../components/page-header';
 import { SelectField } from '../components/select-field';
 import { CardSkeleton } from '../components/skeleton';
@@ -22,6 +24,8 @@ export function ViewOncePage() {
   const canWrite = useCanWrite();
   const queryClient = useQueryClient();
   const [sessionId, setSessionId] = useState('');
+  const [params] = useSearchParams();
+  const highlight = params.get('capture');
   const sessions = useQuery({
     queryKey: ['gw-sessions'],
     queryFn: () => api.get<GatewaySessionList>('/sessions'),
@@ -42,6 +46,7 @@ export function ViewOncePage() {
         helper="View once pictures, videos and voice notes are saved when they arrive and kept until they expire."
       />
       <div className="space-y-6">
+        <CaptureStrip path="/view-once/diagnostics" noun="view once message" />
         {items.data && !items.data.capturing ? (
           <Banner tone="info" title="Saving is off">
             Switch it on under <Link to={`${prefix}/settings`}>Settings, Data</Link>. Files already
@@ -79,14 +84,21 @@ export function ViewOncePage() {
           </div>
         ) : (
           <Card
-            title="Saved files"
-            description={`${items.data.items.length} kept until they expire`}
+            title="View once messages"
+            description={`${items.data.items.length} listed until they expire. Files that could not be saved say why.`}
           >
             <ul className="grid gap-4 sm:grid-cols-2">
               {items.data.items.map((item) => {
                 const url = `/api/v1/view-once/${item.id}/file`;
                 return (
-                  <li key={item.id} className="rounded-md border border-line p-3">
+                  <li
+                    key={item.id}
+                    id={`capture-${item.id}`}
+                    ref={(el) => {
+                      if (el && item.id === highlight) el.scrollIntoView({ block: 'center' });
+                    }}
+                    className={`rounded-md border p-3 ${item.id === highlight ? 'border-ink bg-soft-info' : 'border-line'}`}
+                  >
                     <p className="mb-2 text-sm font-medium text-ink">
                       {item.senderName ?? `+${item.senderJid.split('@')[0]}`}
                       {item.chatId.endsWith('@g.us') ? ' (in a group)' : ''}
@@ -115,10 +127,19 @@ export function ViewOncePage() {
                         {item.caption}
                       </p>
                     ) : null}
+                    {item.failure ? (
+                      <p className="mb-2 text-sm text-muted">{item.failure}</p>
+                    ) : null}
                     <div className="flex flex-wrap items-center gap-3">
-                      <a href={url} download className="inline-flex min-h-11 items-center text-sm">
-                        Download
-                      </a>
+                      {item.hasFile ? (
+                        <a
+                          href={url}
+                          download
+                          className="inline-flex min-h-11 items-center text-sm"
+                        >
+                          Download
+                        </a>
+                      ) : null}
                       {canWrite ? (
                         <Button
                           variant="danger"
