@@ -277,6 +277,10 @@ export const messages = allov.table(
     meta: jsonb('meta').$type<Record<string, unknown>>(),
     mediaInfo: jsonb('media_info').$type<Record<string, unknown>>(),
     mediaSize: integer('media_size'),
+    /** Where a received file is kept in the bucket. Empty when it was not saved. */
+    mediaKey: text('media_key'),
+    /** Why a file was not kept, in plain words. Empty when nothing went wrong. */
+    mediaNote: text('media_note'),
     simulate: boolean('simulate').notNull().default(true),
     idempotencyKey: text('idempotency_key'),
     idempotencyHash: text('idempotency_hash'),
@@ -291,6 +295,9 @@ export const messages = allov.table(
   (t) => [
     index('messages_workspace_created_idx').on(t.workspaceId, t.createdAt.desc()),
     index('messages_session_chat_idx').on(t.sessionId, t.chatId, t.createdAt.desc()),
+    index('messages_media_key_idx')
+      .on(t.workspaceId, t.createdAt)
+      .where(sql`${t.mediaKey} IS NOT NULL`),
     index('messages_queued_idx')
       .on(t.sessionId, t.createdAt)
       .where(sql`${t.status} = 'queued' AND ${t.direction} = 'outbound'`),
@@ -513,6 +520,8 @@ export const viewOnceCaptures = allov.table(
     caption: text('caption'),
     mimetype: text('mimetype'),
     storageKey: text('storage_key'),
+    /** Why the file was not saved, in plain words. Empty when it was saved. */
+    failure: text('failure'),
     size: integer('size'),
     receivedAt: timestamptz('received_at').notNull(),
     expiresAt: timestamptz('expires_at').notNull(),
@@ -549,6 +558,8 @@ export const flows = allov.table(
     webhookTokenHash: text('webhook_token_hash'),
     archivedAt: timestamptz('archived_at'),
     createdBy: uuid('created_by'),
+    /** The API key and source that last created or changed the flow, for example "key: Claude via MCP". */
+    createdVia: text('created_via'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
