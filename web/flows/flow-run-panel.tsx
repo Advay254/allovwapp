@@ -147,6 +147,8 @@ export function TestPanel({ flowId, triggerType, needsSession, onResult, disable
         startedAt: new Date().toISOString(),
         durationMs: null,
         errorMessage: result.message,
+        light: false,
+        failedStep: null,
         detail: { steps: done },
       });
     },
@@ -280,8 +282,8 @@ export function ExecutionsPanel({
   if (!list.data?.items.length)
     return (
       <p className="text-sm text-muted">
-        No saved runs. Nothing is stored until you turn on saving in the flow's Settings: successful
-        runs, failed runs or test runs. Each kind keeps the latest 6.
+        No runs yet. The latest 20 runs of this flow are listed here, with the outcome of every
+        step.
       </p>
     );
   return (
@@ -302,12 +304,15 @@ export function ExecutionsPanel({
                 {x.kind === 'test' ? 'Test: ' : ''}
                 {x.triggerLabel || 'Run'}
               </span>
-              <span className={x.status.startsWith('succeeded') ? 'text-ok' : 'text-danger'}>
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${x.status.startsWith('succeeded') ? 'bg-soft-ok text-ok' : 'bg-soft-danger text-danger'}`}
+              >
                 {x.status.replace('_', ' ')}
               </span>
               <span className="w-full text-xs text-muted">
                 {absoluteTime(x.startedAt)}
                 {x.durationMs !== null ? `, ${x.durationMs} ms` : ''}
+                {x.failedStep ? `. Failed at ${x.failedStep}` : ''}
                 {x.errorMessage ? `. ${x.errorMessage}` : ''}
               </span>
             </button>
@@ -319,6 +324,12 @@ export function ExecutionsPanel({
           <Button variant="secondary" onClick={() => onOpen(detail.data)}>
             Show this run on the canvas
           </Button>
+          {detail.data.light ? (
+            <p className="text-sm text-muted">
+              What went in and out of each step was not saved for this run. Turn on saving for this
+              kind of run in the flow's Settings to keep it next time.
+            </p>
+          ) : null}
           <StepList steps={stepsOf(detail.data)} />
         </div>
       ) : null}

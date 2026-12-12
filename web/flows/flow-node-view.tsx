@@ -24,6 +24,8 @@ export interface MarkInfo {
   mark: RunMark;
   /** Extra words, such as the retry count or the reason. */
   label?: string;
+  /** How many times a failed step was tried. */
+  attempts?: number;
 }
 
 export interface NodeData extends Record<string, unknown> {
@@ -61,7 +63,7 @@ export function FlowNodeView({ data, selected }: NodeProps) {
   const live = mark?.mark === 'running' || mark?.mark === 'retrying';
   return (
     <div
-      className={`w-60 border border-line-strong border-l-4 bg-surface shadow-card ${stripe} ${trigger ? 'rounded-l-[28px] rounded-r-md' : 'rounded-md'} ${selected ? 'outline outline-2 outline-offset-2 outline-ink' : ''} ${mark?.mark === 'skipped' ? 'opacity-60' : ''} ${live ? 'bg-soft-info outline outline-2 outline-accent motion-safe:animate-pulse' : ''} ${mark?.mark === 'failed' ? 'border-danger' : ''}`}
+      className={`w-60 border border-line-strong border-l-4 bg-surface shadow-card ${stripe} ${trigger ? 'rounded-l-[28px] rounded-r-md' : 'rounded-md'} ${selected ? 'outline outline-2 outline-offset-2 outline-ink' : ''} ${mark?.mark === 'skipped' ? 'opacity-60' : ''} ${live ? 'bg-soft-info outline outline-2 outline-accent motion-safe:animate-pulse' : ''} ${mark?.mark === 'failed' ? 'border-danger outline outline-2 outline-danger' : ''}${mark?.mark === 'skipped' ? ' border-dashed' : ''}`}
     >
       {trigger ? null : (
         <Handle
@@ -81,6 +83,15 @@ export function FlowNodeView({ data, selected }: NodeProps) {
             {spec.label}: {spec.summary(node.config)}
           </p>
           {note ? <p className="mt-1 truncate text-xs italic text-muted">{note}</p> : null}
+          {mark?.mark === 'failed' ? (
+            <p
+              role="alert"
+              className="mt-1 rounded-md bg-soft-danger px-2 py-1 text-xs text-danger"
+            >
+              Failed here{mark.label ? `: ${mark.label}` : ''}.
+              {mark.attempts && mark.attempts > 1 ? ` Tried ${mark.attempts} times.` : ''}
+            </p>
+          ) : null}
         </div>
         {m ? (
           <span className={`flex shrink-0 items-center gap-1 text-xs font-medium ${m.color}`}>

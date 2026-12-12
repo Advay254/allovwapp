@@ -62,7 +62,7 @@ export function useLiveRun(flowId: string, overlay: FlowExecutionDetail | null) 
     return new Map(
       stepsOf(overlay).map((s): [string, MarkInfo] => [
         s.id,
-        { mark: s.status, label: s.error?.message },
+        { mark: s.status, label: s.error?.message, attempts: s.attempts },
       ]),
     );
   }, [overlay, liveRun]);

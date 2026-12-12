@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
@@ -47,7 +48,10 @@ export function EditorBody({
   const [name, setName] = useState(initial.name);
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>('canvas');
-  const [tab, setTab] = useState<'edit' | 'test' | 'runs'>('edit');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'edit' | 'test' | 'runs'>(
+    params.get('panel') === 'runs' ? 'runs' : 'edit',
+  );
   const [overlay, setOverlay] = useState<FlowExecutionDetail | null>(null);
   const [insertEdge, setInsertEdge] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
