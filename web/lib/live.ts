@@ -60,49 +60,90 @@ export function onFlowNotice(listener: (notice: FlowStepNotice) => void): () => 
 
 const TYPING_MS = 6000;
 
+const RETRY_MIN_MS = 1000;
+const RETRY_MAX_MS = 30_000;
+
 function connect(queryClient: QueryClient): () => void {
   if (typeof EventSource === 'undefined') return () => undefined;
-  const source = new EventSource(`${API_PREFIX}/events`, { withCredentials: true });
-  source.onopen = () => set({ ...state, connected: true });
-  source.onerror = () => set({ ...state, connected: false });
-  for (const type of Object.keys(REFRESH)) {
-    source.addEventListener(type, () => {
-      for (const key of REFRESH[type] ?? [])
-        void queryClient.invalidateQueries({ queryKey: [key] });
+  let source: EventSource | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let delay = RETRY_MIN_MS;
+  let lostAt: number | null = null;
+  let stopped = false;
+
+  const open = (): void => {
+    if (stopped) return;
+    source = new EventSource(`${API_PREFIX}/events`, { withCredentials: true });
+    const current = source;
+    current.onopen = () => {
+      delay = RETRY_MIN_MS;
+      set({ ...state, connected: true });
+      // Anything that happened while the stream was down is read again.
+      if (lostAt !== null) {
+        lostAt = null;
+        for (const key of Object.values(REFRESH).flat())
+          void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    };
+    current.onerror = () => {
+      set({ ...state, connected: false });
+      lostAt ??= Date.now();
+      // The browser retries on its own after a network drop. After a refusal (sign in expired,
+      // too many streams) it gives up for good, so the connection is opened again here.
+      if (current.readyState === EventSource.CLOSED && !stopped) {
+        current.close();
+        retryTimer = setTimeout(open, delay);
+        delay = Math.min(delay * 2, RETRY_MAX_MS);
+      }
+    };
+    attach(current);
+  };
+
+  const attach = (source: EventSource): void => {
+    for (const type of Object.keys(REFRESH)) {
+      source.addEventListener(type, () => {
+        for (const key of REFRESH[type] ?? [])
+          void queryClient.invalidateQueries({ queryKey: [key] });
+      });
+    }
+    source.addEventListener('flow', (event) => {
+      try {
+        const notice = JSON.parse((event as MessageEvent<string>).data) as FlowStepNotice;
+        for (const listener of flowListeners) listener(notice);
+      } catch {
+        /* A notice that is not valid JSON is ignored. */
+      }
     });
-  }
-  source.addEventListener('flow', (event) => {
-    try {
-      const notice = JSON.parse((event as MessageEvent<string>).data) as FlowStepNotice;
-      for (const listener of flowListeners) listener(notice);
-    } catch {
-      /* A notice that is not valid JSON is ignored. */
-    }
-  });
-  source.addEventListener('presence', (event) => {
-    try {
-      const data = JSON.parse((event as MessageEvent<string>).data) as {
-        sessionId: string;
-        chatId: string;
-        state: string;
-      };
-      const key = `${data.sessionId}|${data.chatId}`;
-      const typing = { ...state.typing };
-      if (data.state === 'composing' || data.state === 'recording')
-        typing[key] = Date.now() + TYPING_MS;
-      else delete typing[key];
-      set({ ...state, typing });
-      setTimeout(() => {
-        if ((state.typing[key] ?? 0) > Date.now()) return;
-        const rest = { ...state.typing };
-        delete rest[key];
-        set({ ...state, typing: rest });
-      }, TYPING_MS + 100);
-    } catch {
-      /* A notice that is not valid JSON is ignored. */
-    }
-  });
-  return () => source.close();
+    source.addEventListener('presence', (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent<string>).data) as {
+          sessionId: string;
+          chatId: string;
+          state: string;
+        };
+        const key = `${data.sessionId}|${data.chatId}`;
+        const typing = { ...state.typing };
+        if (data.state === 'composing' || data.state === 'recording')
+          typing[key] = Date.now() + TYPING_MS;
+        else delete typing[key];
+        set({ ...state, typing });
+        setTimeout(() => {
+          if ((state.typing[key] ?? 0) > Date.now()) return;
+          const rest = { ...state.typing };
+          delete rest[key];
+          set({ ...state, typing: rest });
+        }, TYPING_MS + 100);
+      } catch {
+        /* A notice that is not valid JSON is ignored. */
+      }
+    });
+  };
+  open();
+  return () => {
+    stopped = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    source?.close();
+  };
 }
 
 /** Mounted once, by the shell. */
