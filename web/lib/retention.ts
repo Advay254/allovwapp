@@ -19,8 +19,8 @@ export function retentionLines(retention: Settings['retention'], storageReady: b
   ];
   lines.push(
     storageReady
-      ? `Chat photos, videos, voice notes and documents are kept in your storage bucket and expire with their messages, after ${span(retention.temporaryHours)}.`
-      : 'Storage is not set up, so chat files are not kept here. They show only while WhatsApp still serves them.',
+      ? `Chat photos, videos, voice notes and documents are kept in your storage bucket and expire with their messages, after ${span(retention.temporaryHours)}. Files over 30 MB are not kept.`
+      : 'Storage is not set up, so chat files are not kept here. They show only while WhatsApp still serves them, and files you send are not saved.',
   );
   return lines;
 }
