@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
+  AiModelsBodySchema,
+  AiModelsResultSchema,
   PurgeBodySchema,
   PurgeResultSchema,
   SettingsPatchSchema,
@@ -14,7 +16,7 @@ import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { testStorage } from '../storage/storage-s3.js';
 import { purgeData } from '../system/system-purge.js';
-import { testAi } from './settings-ai.js';
+import { listAiModels, testAi } from './settings-ai.js';
 import { getSettings } from './settings-store.js';
 
 export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -97,6 +99,21 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
       return testAi(ctx, principal.workspaceId);
+    },
+  );
+
+  // Dashboard sessions only, and only owners and admins. Keys and MCP never reach it.
+  r.post(
+    '/settings/ai/models',
+    {
+      onRequest: guard,
+      schema: { body: AiModelsBodySchema, response: { 200: AiModelsResultSchema } },
+    },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      if (principal.kind !== 'user') throw new AppError('dashboard_only');
+      if (principal.role !== 'owner' && principal.role !== 'admin') throw new AppError('forbidden');
+      return listAiModels(ctx, principal.workspaceId, request.body);
     },
   );
 
