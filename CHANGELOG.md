@@ -11,6 +11,13 @@
 - **Retention in plain words** on Chats and in Settings, Data, built from the real hours.
 - Flow Test tab: a Session dropdown (shown only when a step needs a session), a confirmation before Send for real, and a plain reason on steps that did not run.
 
+- **Chat files in storage** (migration `0007_chat_media`): received files and files you send are saved in the bucket and linked to their message (`messages.media_key`). They are read from the bucket first, with a fallback to WhatsApp, and they expire with their messages, on Delete data now and when a session is deleted. Files over 30 MB are not kept. A bubble shows "File expired" or the reason a file was not saved (`mediaKept` and `mediaNote` on the message). Without a bucket, Chats says so.
+- **Video playback in chats**: the media route answers Range requests and sends Content-Length for stored files, which video players need.
+- **Run history**: every live run leaves a light record (step outcomes, plain error messages, no inputs or outputs) even when the save toggles are off. Each flow keeps its newest 20 runs and its newest 5 failures. The Runs panel shows an outcome badge, the failed step and a note when inputs and outputs were not saved. A failed step on the canvas gets a red outline and "Failed here: reason. Tried N times." Test runs are still saved only when "save test runs" is on.
+- **Flows list**: the failure count links to the Runs panel, a "Last failure" line shows when, which step and why, and flows made or changed with an API key show the key name and source (`flows.created_via`, for example "key: Claude via MCP").
+- **Capture diagnostics**: `GET /statuses/diagnostics` and `GET /view-once/diagnostics` feed a status strip on both pages: receiving or not, sessions connected, time of the last item, and why the list may be empty.
+- **View once**: a view once message that cannot be saved now leaves a row with the reason (`view_once_captures.failure`): saving switched off, no bucket, session not connected, file too large, or WhatsApp no longer had it. Messages from the account's own other devices are tried too. In a chat each one is a bubble ("View once photo", "View once video", "View once voice note") with Saved or the reason, and Open leads to its card, which is highlighted on the View once page.
+
 ### Changed
 
 - **Linked device identity** is `Mac OS / Desktop / 10.15.7`, so the phone lists AllovWapp as a desktop app instead of `Google Chrome (Ubuntu)`. Sessions linked earlier keep their old name until they are linked again.
