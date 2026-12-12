@@ -1,11 +1,17 @@
 import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { IdParamsSchema, StatusListQuerySchema, StatusListSchema } from '@allov/shared';
+import {
+  CaptureDiagnosticsSchema,
+  IdParamsSchema,
+  StatusListQuerySchema,
+  StatusListSchema,
+} from '@allov/shared';
 import { authenticatePrincipal, authorize, requirePrincipal } from '../http/principal.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { bucketFor } from '../storage/storage-s3.js';
+import { diagnoseCapture } from '../system/capture-diagnostics.js';
 import { getStatusRow, listStatuses } from './status-service.js';
 
 export function registerStatusRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -28,6 +34,16 @@ export function registerStatusRoutes(app: FastifyInstance, ctx: AppContext): voi
         request.query.sessionId,
         bucket !== null,
       );
+    },
+  );
+
+  r.get(
+    '/statuses/diagnostics',
+    { onRequest: guard, schema: { response: { 200: CaptureDiagnosticsSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'messages:read', false);
+      return diagnoseCapture(ctx, principal.workspaceId, 'status');
     },
   );
 
