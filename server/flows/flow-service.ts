@@ -177,6 +177,7 @@ export async function createFlow(
   ctx: AppContext,
   workspaceId: string,
   userId: string | null,
+  via: string | null,
   body: {
     name: string;
     description?: string | undefined;
@@ -203,6 +204,7 @@ export async function createFlow(
       draft: graph as unknown as Record<string, unknown>,
       triggerType: triggerTypeOf(graph),
       createdBy: userId,
+      createdVia: via,
     })
     .returning();
   return detail(ctx, rows[0] as FlowRow);
@@ -220,6 +222,7 @@ export async function updateFlow(
     graph?: FlowGraphBody | undefined;
     settings?: FlowSettingsBody | undefined;
   },
+  via: string | null = null,
 ): Promise<FlowDetail> {
   const db = ctx.database.db;
   const row = await getFlowRow(db, workspaceId, id);
@@ -271,6 +274,7 @@ export async function updateFlow(
         ? { draft: graph as unknown as Record<string, unknown>, triggerType: triggerTypeOf(graph) }
         : {}),
       ...(body.settings ? { settings: { ...(row.settings as object), ...body.settings } } : {}),
+      createdVia: via,
       updatedAt: new Date(),
     })
     .where(eq(flows.id, id))

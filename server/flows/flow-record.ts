@@ -19,18 +19,40 @@ export interface ExecutionInput {
   trigger: unknown;
   message: string | null;
   returns: unknown;
+  /** A light record: steps and outcomes only, no trigger data and no step outputs. */
+  light?: boolean;
 }
 
-/** Saved runs kept for each flow and kind. Fixed on purpose, so storage stays small. */
-export const EXECUTIONS_PER_KIND = 6;
+/** Runs kept for each flow, whichever kind. Fixed on purpose, so storage stays small. */
+export const EXECUTIONS_PER_FLOW = 20;
+/** The newest failed runs are also kept, so a failure is not pushed out by later good runs. */
+export const FAILED_KEPT = 5;
 
 /** Stores a run and drops the oldest of the same kind past the limit, in one transaction. */
 export async function saveExecution(db: Executor, input: ExecutionInput): Promise<string> {
-  let steps = input.steps;
-  let detail = JSON.stringify({ trigger: input.trigger, steps, returns: input.returns ?? null });
+  const light = input.light === true;
+  let steps = light
+    ? input.steps.map((s) => ({
+        ...s,
+        output: null,
+        error: s.error ? { ...s.error, snippet: undefined, cause: null } : null,
+      }))
+    : input.steps;
+  const failedStep = input.steps.find((s) => s.status === 'failed');
+  const extra = {
+    light,
+    failedStep: failedStep?.name ?? null,
+    failedStepId: failedStep?.id ?? null,
+  };
+  let detail = JSON.stringify({
+    ...extra,
+    trigger: light ? null : input.trigger,
+    steps,
+    returns: light ? null : (input.returns ?? null),
+  });
   if (detail.length > DETAIL_CAP) {
     steps = steps.map((s) => ({ ...s, output: s.output === null ? null : { truncated: true } }));
-    detail = JSON.stringify({ trigger: input.trigger, steps, returns: null });
+    detail = JSON.stringify({ ...extra, trigger: input.trigger, steps, returns: null });
   }
   const finishedAt = new Date();
   return db.transaction(async (tx) => {
@@ -53,16 +75,21 @@ export async function saveExecution(db: Executor, input: ExecutionInput): Promis
     const newest = await tx
       .select({ id: flowExecutions.id })
       .from(flowExecutions)
-      .where(and(eq(flowExecutions.flowId, input.flowId), eq(flowExecutions.kind, input.kind)))
+      .where(eq(flowExecutions.flowId, input.flowId))
       .orderBy(desc(flowExecutions.startedAt))
-      .limit(EXECUTIONS_PER_KIND);
+      .limit(EXECUTIONS_PER_FLOW);
+    const failed = await tx
+      .select({ id: flowExecutions.id })
+      .from(flowExecutions)
+      .where(and(eq(flowExecutions.flowId, input.flowId), eq(flowExecutions.kind, 'failed')))
+      .orderBy(desc(flowExecutions.startedAt))
+      .limit(FAILED_KEPT);
     await tx.delete(flowExecutions).where(
       and(
         eq(flowExecutions.flowId, input.flowId),
-        eq(flowExecutions.kind, input.kind),
         notInArray(
           flowExecutions.id,
-          newest.map((r) => r.id),
+          [...newest, ...failed].map((r) => r.id),
         ),
       ),
     );

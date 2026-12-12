@@ -86,6 +86,8 @@ export function registerFlowRunRoutes(app: FastifyInstance, ctx: AppContext): vo
         startedAt: x.startedAt.toISOString(),
         durationMs: x.durationMs,
         errorMessage: x.errorMessage,
+        light: x.detail['light'] === true,
+        failedStep: typeof x.detail['failedStep'] === 'string' ? x.detail['failedStep'] : null,
         detail: x.detail,
       };
     },

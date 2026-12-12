@@ -103,6 +103,8 @@ export async function testFlow(
   };
 }
 
+const EXECUTIONS_LIST_LIMIT = 100;
+
 export async function listExecutions(
   db: Executor,
   workspaceId: string,
@@ -119,6 +121,8 @@ export async function listExecutions(
       startedAt: flowExecutions.startedAt,
       durationMs: flowExecutions.durationMs,
       errorMessage: flowExecutions.errorMessage,
+      light: sql<boolean>`coalesce((${flowExecutions.detail}->>'light')::boolean, false)`,
+      failedStep: sql<string | null>`${flowExecutions.detail}->>'failedStep'`,
     })
     .from(flowExecutions)
     .where(
@@ -131,7 +135,7 @@ export async function listExecutions(
       ),
     )
     .orderBy(sql`${flowExecutions.startedAt} desc`)
-    .limit(100);
+    .limit(EXECUTIONS_LIST_LIMIT);
 }
 
 export async function getExecution(db: Executor, workspaceId: string, flowId: string, id: string) {

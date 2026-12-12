@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { FlowDetail, FlowGraph, FlowSettingsBody, FlowSummary } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
-import { flowMetricsHourly, flows, users } from '../db/schema.js';
+import { flowExecutions, flowMetricsHourly, flows, users } from '../db/schema.js';
 import { flowLastRuns } from '../db/schema-members.js';
 import { AppError } from '../lib/app-error.js';
 
@@ -21,10 +21,11 @@ export function triggerTypeOf(graph: FlowGraph): string | null {
 
 export interface FlowExtras {
   lastRun: FlowSummary['lastRun'];
+  lastFailure: FlowSummary['lastFailure'];
   createdBy: string | null;
 }
 
-export const NO_EXTRAS: FlowExtras = { lastRun: null, createdBy: null };
+export const NO_EXTRAS: FlowExtras = { lastRun: null, lastFailure: null, createdBy: null };
 
 /** The newest run and the creator's name for each flow given. One query each, never one per flow. */
 export async function extrasFor(db: Executor, rows: FlowRow[]): Promise<Map<string, FlowExtras>> {
@@ -39,6 +40,25 @@ export async function extrasFor(db: Executor, rows: FlowRow[]): Promise<Map<stri
         rows.map((r) => r.id),
       ),
     );
+  const failures = await db
+    .selectDistinctOn([flowExecutions.flowId], {
+      flowId: flowExecutions.flowId,
+      at: flowExecutions.startedAt,
+      message: flowExecutions.errorMessage,
+      step: sql<string | null>`${flowExecutions.detail}->>'failedStep'`,
+    })
+    .from(flowExecutions)
+    .where(
+      and(
+        eq(flowExecutions.kind, 'failed'),
+        inArray(
+          flowExecutions.flowId,
+          rows.map((r) => r.id),
+        ),
+      ),
+    )
+    .orderBy(flowExecutions.flowId, desc(flowExecutions.startedAt));
+  const failureOf = new Map(failures.map((f) => [f.flowId, f]));
   const creators = [...new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))];
   const names = creators.length
     ? await db
@@ -58,7 +78,15 @@ export async function extrasFor(db: Executor, rows: FlowRow[]): Promise<Map<stri
             message: l.lastMessage,
           }
         : null,
-      createdBy: r.createdBy ? (nameOf.get(r.createdBy) ?? null) : null,
+      lastFailure: failureOf.has(r.id)
+        ? {
+            at: (failureOf.get(r.id)?.at ?? new Date()).toISOString(),
+            step: failureOf.get(r.id)?.step ?? null,
+            message: failureOf.get(r.id)?.message ?? null,
+          }
+        : null,
+      // A key that changed the flow last is named. A person's edit shows the person.
+      createdBy: r.createdVia ?? (r.createdBy ? (nameOf.get(r.createdBy) ?? null) : null),
     });
   }
   return out;
@@ -86,6 +114,7 @@ export function toSummary(
     started24h: counts.started,
     failed24h: counts.failed,
     lastRun: extras.lastRun,
+    lastFailure: extras.lastFailure,
     createdBy: extras.createdBy,
   };
 }

@@ -9,6 +9,8 @@ import {
   FlowUpdateSchema,
   IdParamsSchema,
 } from '@allov/shared';
+import { auditSource } from '../audit/audit-service.js';
+import type { Principal } from '../http/principal.js';
 import type { AppContext } from '../lib/context.js';
 import { createFlow, getFlow, listFlows, updateFlow, type FlowState } from './flow-service.js';
 import { dependentsOf, exportFlow } from './flow-service-lifecycle.js';
@@ -24,6 +26,13 @@ const ListQuery = Type.Object({
     ]),
   ),
 });
+
+/** Who made a change when no person did: the API key name and whether it came through MCP or the API. */
+function viaOf(p: Principal): string | null {
+  if (p.kind !== 'key') return null;
+  const source = auditSource.getStore() === 'mcp' ? 'MCP' : 'API';
+  return `${p.actor.replace(/^key:/, 'key: ')} via ${source}`.slice(0, 120);
+}
 
 export function registerFlowRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { r, guard, reader, writer, audit, tag } = flowRouteKit(app, ctx);
@@ -62,7 +71,7 @@ export function registerFlowRoutes(app: FastifyInstance, ctx: AppContext): void 
     },
     async (request, reply) => {
       const p = writer(request);
-      const flow = await createFlow(ctx, p.workspaceId, p.userId, request.body);
+      const flow = await createFlow(ctx, p.workspaceId, p.userId, viaOf(p), request.body);
       await audit(request, p, 'flow.created', flow.id, { name: flow.name });
       return reply.status(201).send(flow);
     },
@@ -82,7 +91,7 @@ export function registerFlowRoutes(app: FastifyInstance, ctx: AppContext): void 
     },
     async (request, reply) => {
       const p = writer(request);
-      const flow = await createFlow(ctx, p.workspaceId, p.userId, {
+      const flow = await createFlow(ctx, p.workspaceId, p.userId, viaOf(p), {
         name: request.body.name,
         description: request.body.description,
         graph: request.body.graph,
@@ -149,6 +158,12 @@ export function registerFlowRoutes(app: FastifyInstance, ctx: AppContext): void 
       },
     },
     async (request) =>
-      updateFlow(ctx, writer(request).workspaceId, request.params.id, request.body),
+      updateFlow(
+        ctx,
+        writer(request).workspaceId,
+        request.params.id,
+        request.body,
+        viaOf(writer(request)),
+      ),
   );
 }

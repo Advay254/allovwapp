@@ -54,7 +54,7 @@ export async function finishRun(
     }
     const failed = !isSuccess(status);
     const kind: ExecutionKind = !live ? 'test' : failed ? 'failed' : 'success';
-    // Every kind is off until the flow turns it on. Nothing is stored for a kind that is off.
+    // The full record of a kind is off until the flow turns it on. A live run still gets a light one.
     const wanted =
       kind === 'test'
         ? flow.settings.saveTest === true
@@ -62,7 +62,9 @@ export async function finishRun(
           ? flow.settings.saveFailed === true
           : flow.settings.saveSuccess === true && !result?.filtered;
     let executionId: string | null = null;
-    if (wanted) {
+    // A live run always leaves a light record. A test run is saved only when its setting is on.
+    const light = !wanted && live && !result?.filtered;
+    if (wanted || light) {
       executionId = await saveExecution(db, {
         workspaceId: flow.workspaceId,
         flowId: flow.id,
@@ -75,6 +77,7 @@ export async function finishRun(
         trigger: redactSecrets(state.trigger.data, state.services.secrets),
         message,
         returns: result?.returns ?? null,
+        light,
       });
     }
     publish(ctx, {
