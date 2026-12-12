@@ -2,7 +2,7 @@ import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
 import { and, asc, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import type { ChatDto, ChatList } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
-import { chats, sessionContacts } from '../db/schema.js';
+import { chats, contacts } from '../db/schema.js';
 import { deleteInBatches } from '../lib/batch-delete.js';
 import { isGroupJid, phoneFromJid } from '../lib/phone.js';
 
@@ -254,8 +254,8 @@ export async function pruneChatData(
   );
   await deleteInBatches(
     db,
-    'session_contacts',
-    sql`workspace_id = ${workspaceId} and seen_at < ${cutoff}`,
+    'contacts',
+    sql`workspace_id = ${workspaceId} and updated_at < ${cutoff}`,
   );
   return removed;
 }
@@ -286,38 +286,102 @@ export async function purgeChatData(db: Executor, workspaceId: string): Promise<
   return pruneChatData(db, workspaceId, new Date(Date.now() + 60_000));
 }
 
-/** Remembers contacts WhatsApp told the session about. A known name is never replaced by none. */
+export interface ContactInput {
+  /** The address the library used: a phone address, or a private LID address. */
+  jid: string;
+  /** The private LID address, when the library gave both. */
+  lid?: string | null;
+  /** The phone address, when the library gave both. */
+  phoneJid?: string | null;
+  savedName?: string | null;
+  pushName?: string | null;
+}
+
+/**
+ * Remembers who WhatsApp told the session about. A known value is never replaced by none. When a
+ * LID address and a phone address turn out to be one person, the two rows become one.
+ */
 export async function upsertContacts(
   db: Executor,
   workspaceId: string,
   sessionId: string,
-  list: Array<{ jid: string; name: string | null }>,
+  list: ContactInput[],
 ): Promise<void> {
-  for (let i = 0; i < list.length; i += 200) {
-    const rows = list
-      .slice(i, i + 200)
-      .map((c) => ({ sessionId, workspaceId, jid: c.jid, name: c.name, seenAt: new Date() }));
+  for (const c of list) {
+    const phoneJid = c.phoneJid ?? (c.jid.endsWith('@s.whatsapp.net') ? c.jid : null);
+    const lid = c.lid ?? (c.jid.endsWith('@lid') ? c.jid : null);
+    const canonicalId = phoneJid ?? c.jid;
+    const phone = phoneJid ? (phoneJid.split('@')[0] ?? null) : null;
+    if (phoneJid && lid) {
+      // The earlier row kept under the private address is folded into the phone row.
+      const earlier = await db
+        .select()
+        .from(contacts)
+        .where(and(eq(contacts.sessionId, sessionId), eq(contacts.canonicalId, lid)))
+        .limit(1);
+      if (earlier[0]) {
+        await db
+          .delete(contacts)
+          .where(and(eq(contacts.sessionId, sessionId), eq(contacts.canonicalId, lid)));
+        c.savedName = c.savedName ?? earlier[0].savedName;
+        c.pushName = c.pushName ?? earlier[0].pushName;
+      }
+    }
     await db
-      .insert(sessionContacts)
-      .values(rows)
+      .insert(contacts)
+      .values({
+        sessionId,
+        workspaceId,
+        canonicalId,
+        phone,
+        lid,
+        savedName: c.savedName ?? null,
+        pushName: c.pushName ?? null,
+      })
       .onConflictDoUpdate({
-        target: [sessionContacts.sessionId, sessionContacts.jid],
-        set: { name: sql`coalesce(excluded.name, ${sessionContacts.name})`, seenAt: sql`now()` },
+        target: [contacts.sessionId, contacts.canonicalId],
+        set: {
+          phone: sql`coalesce(excluded.phone, ${contacts.phone})`,
+          lid: sql`coalesce(excluded.lid, ${contacts.lid})`,
+          savedName: sql`coalesce(excluded.saved_name, ${contacts.savedName})`,
+          pushName: sql`coalesce(excluded.push_name, ${contacts.pushName})`,
+          updatedAt: sql`now()`,
+        },
       });
   }
 }
 
-/** One page of contacts after the given address, in address order. */
+export interface ContactRow {
+  canonicalId: string;
+  phone: string | null;
+  lid: string | null;
+  savedName: string | null;
+  pushName: string | null;
+}
+
+/** One page of people (not groups) after the given id, in id order. */
 export async function contactsPage(
   db: Executor,
   sessionId: string,
   after: string,
   limit: number,
-): Promise<Array<{ jid: string; name: string | null }>> {
+): Promise<ContactRow[]> {
   return db
-    .select({ jid: sessionContacts.jid, name: sessionContacts.name })
-    .from(sessionContacts)
-    .where(and(eq(sessionContacts.sessionId, sessionId), gt(sessionContacts.jid, after)))
-    .orderBy(asc(sessionContacts.jid))
+    .select({
+      canonicalId: contacts.canonicalId,
+      phone: contacts.phone,
+      lid: contacts.lid,
+      savedName: contacts.savedName,
+      pushName: contacts.pushName,
+    })
+    .from(contacts)
+    .where(
+      and(
+        eq(contacts.sessionId, sessionId),
+        gt(contacts.canonicalId, after),
+        sql`${contacts.canonicalId} not like '%@g.us'`,
+      ),
+    )
+    .orderBy(asc(contacts.canonicalId))
     .limit(limit);
 }
