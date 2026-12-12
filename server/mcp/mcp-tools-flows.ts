@@ -68,7 +68,8 @@ export const FLOW_TOOLS: McpTool[] = [
   },
   {
     name: 'flows_test_run',
-    description: 'Run the draft once. mode dry sends and writes nothing. mode live does real work.',
+    description:
+      'Run the draft once. mode dry sends and writes nothing. mode live does real work. The result has executionId null unless the flow setting save test runs is on, and an unsaved test run is not listed in run history.',
     scope: 'flows:write',
     input: Type.Composite([flowOnly, FlowTestSchema]),
     call: (a) => ({ method: 'POST', path: flowPath(a, '/test'), body: rest(a, ['flowId']) }),
