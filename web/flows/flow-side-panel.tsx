@@ -116,6 +116,19 @@ export function FlowSidePanel(props: Props) {
             key={graph.nodes.find((n) => isTrigger(n.type))?.type ?? 'none'}
             flowId={flowId}
             triggerType={graph.nodes.find((n) => isTrigger(n.type))?.type ?? null}
+            needsSession={graph.nodes.some((n) =>
+              [
+                'action.send',
+                'action.react',
+                'action.mark_read',
+                'action.memory',
+                'action.group',
+                'action.wait_reply',
+                'trigger.message',
+                'trigger.session_status',
+                'trigger.status_received',
+              ].includes(n.type),
+            )}
             onResult={onOverlay}
             disabled={testDisabled}
           />

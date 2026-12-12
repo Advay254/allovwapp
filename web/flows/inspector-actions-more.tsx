@@ -1,5 +1,38 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import type { SettingsView } from '@allov/shared';
+import { ModelCombobox } from '../components/model-combobox';
+import { api } from '../lib/api';
+import { useAiModels } from '../lib/use-ai-models';
 import { KeyValueList, NumberField, PlainSelect, TemplateField } from './flow-fields';
 import { list, n, s, type BodyProps } from './inspector-shared';
+
+/** The model of an AI step. Empty means the default model from Settings. */
+function AiModelField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const settings = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => api.get<SettingsView>('/settings'),
+  });
+  const catalog = useAiModels();
+  const address = settings.data?.values.ai.baseUrl ?? '';
+  const { load } = catalog;
+  useEffect(() => {
+    if (address) void load(address);
+  }, [address, load]);
+  return (
+    <ModelCombobox
+      label="Model"
+      info="Which model answers. Use the default model to follow Settings, or pick one for this step only."
+      value={value}
+      onChange={onChange}
+      models={catalog.models}
+      listAvailable={catalog.listAvailable}
+      loading={catalog.loading}
+      emptyChoice="Use the default model"
+      helper={catalog.message && !catalog.message.ok ? catalog.message.text : undefined}
+    />
+  );
+}
 
 export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
   const c = node.config;
@@ -26,12 +59,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
             value={s(c['userPrompt'])}
             onChange={(v) => onConfig({ userPrompt: v })}
           />
-          <TemplateField
-            label="Model (optional)"
-            value={s(c['model'])}
-            onChange={(v) => onConfig({ model: v })}
-            helper="Leave empty to use the model from Settings."
-          />
+          <AiModelField value={s(c['model'])} onChange={(v) => onConfig({ model: v })} />
           <NumberField
             label="Earlier messages to include"
             value={n(c['historyCount'])}

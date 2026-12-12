@@ -1,9 +1,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
-import type { FlowExecutionDetail, FlowExecutionSummary } from '@allov/shared';
+import type { FlowExecutionDetail, FlowExecutionSummary, GatewaySessionList } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Button } from '../components/button';
+import { Dialog } from '../components/dialog';
+import { SelectField } from '../components/select-field';
 import { ApiError, api } from '../lib/api';
 import { absoluteTime } from '../lib/format';
 import { TEXT_SAMPLE } from './flow-sample';
@@ -61,7 +63,13 @@ function StepList({ steps }: { steps: StepView[] }) {
               {s.error.hint ? ` ${s.error.hint}` : ''}
             </p>
           ) : null}
-          {s.note ? <p className="mt-1 text-muted">{s.note}</p> : null}
+          {s.status === 'skipped' ? (
+            <p className="mt-1 text-muted">
+              {s.note ?? 'Did not run because an earlier step sent the flow another way.'}
+            </p>
+          ) : s.note ? (
+            <p className="mt-1 text-muted">{s.note}</p>
+          ) : null}
           {s.output !== null && s.output !== undefined && s.status !== 'skipped' ? (
             <pre className="mt-2 max-h-40 overflow-auto rounded-sm bg-canvas p-2 font-mono text-xs text-ink">
               {JSON.stringify(s.output, null, 2)}
@@ -76,14 +84,35 @@ function StepList({ steps }: { steps: StepView[] }) {
 interface TestProps {
   flowId: string;
   triggerType: string | null;
+  /** True when a step reads memory, sends, manages a group or starts from a session event. */
+  needsSession: boolean;
   onResult: (detail: FlowExecutionDetail | null) => void;
   disabled: boolean;
 }
 
+function sampleChat(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw || '{}') as { chatId?: unknown };
+    return typeof parsed.chatId === 'string' ? parsed.chatId : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Runs the draft with sample data. A dry run sends and writes nothing. */
-export function TestPanel({ flowId, triggerType, onResult, disabled }: TestProps) {
+export function TestPanel({ flowId, triggerType, needsSession, onResult, disabled }: TestProps) {
   const [sample, setSample] = useState(TEXT_SAMPLE[triggerType ?? ''] ?? '{}');
   const [live, setLive] = useState(false);
+  const [sessionId, setSessionId] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const sessions = useQuery({
+    queryKey: ['gw-sessions'],
+    queryFn: () => api.get<GatewaySessionList>('/sessions'),
+    enabled: needsSession,
+  });
+  const connected = (sessions.data?.items ?? []).filter((item) => item.linked);
+  // The first connected session is used until one is picked.
+  const chosen = sessionId || connected[0]?.id || '';
   const [parseError, setParseError] = useState<string | null>(null);
   const [steps, setSteps] = useState<StepView[]>([]);
   const run = useMutation({
@@ -99,7 +128,11 @@ export function TestPanel({ flowId, triggerType, onResult, disabled }: TestProps
         status: string;
         message: string | null;
         steps: StepView[];
-      }>(`/flows/${flowId}/test`, { mode: live ? 'live' : 'dry', sample: parsed });
+      }>(`/flows/${flowId}/test`, {
+        mode: live ? 'live' : 'dry',
+        sample: parsed,
+        ...(chosen ? { sessionId: chosen } : {}),
+      });
       return { result, steps: result.steps };
     },
     onMutate: () => setParseError(null),
@@ -131,6 +164,27 @@ export function TestPanel({ flowId, triggerType, onResult, disabled }: TestProps
           ? 'A live test sends real messages and writes real memory.'
           : 'Nothing is sent until you choose Send for real.'}
       </p>
+      {needsSession ? (
+        <div>
+          <SelectField
+            label="Session"
+            info="The WhatsApp number the test uses. A dry run only pretends to use it. Send for real uses it to send."
+            value={chosen}
+            onChange={(e) => setSessionId(e.target.value)}
+            options={
+              connected.length
+                ? connected.map((item) => ({ value: item.id, label: item.name }))
+                : [{ value: '', label: 'No connected session' }]
+            }
+          />
+          {connected.length === 0 && !sessions.isPending ? (
+            <p className="mt-1 text-sm text-muted">
+              A session is needed only for memory, sending and session triggers. A dry run works
+              without one. Link a number to send for real.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <label className="block text-sm font-medium text-ink" htmlFor="sample">
         Sample data (JSON)
       </label>
@@ -151,9 +205,40 @@ export function TestPanel({ flowId, triggerType, onResult, disabled }: TestProps
         />
         Send for real
       </label>
-      <Button loading={run.isPending} disabled={disabled} onClick={() => run.mutate()}>
+      <Button
+        loading={run.isPending}
+        disabled={disabled || (live && !chosen)}
+        onClick={() => (live ? setConfirming(true) : run.mutate())}
+      >
         {live ? 'Run live test' : 'Run test'}
       </Button>
+      {live && !chosen ? (
+        <p className="text-sm text-muted">Sending for real needs a connected session.</p>
+      ) : null}
+      {confirming ? (
+        <Dialog open onClose={() => setConfirming(false)} title="Send for real?">
+          <p className="mt-3 text-sm text-ink">
+            This test sends real messages
+            {connected.find((item) => item.id === chosen)
+              ? ` from ${connected.find((item) => item.id === chosen)?.name}`
+              : ''}
+            {`, to ${sampleChat(sample) || 'the sample chat'}, and writes real memory.`}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button
+              onClick={() => {
+                setConfirming(false);
+                run.mutate();
+              }}
+            >
+              Send for real
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
       {parseError ? <Banner tone="danger" title={parseError} /> : null}
       {message ? <Banner tone="danger" title={message} /> : null}
       {run.data ? (
