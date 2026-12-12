@@ -98,7 +98,16 @@ export type ProviderEvent =
   | { kind: 'message.deleted'; chatId: string; providerMessageId: string; fromMe: boolean }
   | { kind: 'status.posted'; status: InboundStatus }
   | { kind: 'presence.update'; chatId: string; sender: string | null; state: string }
-  | { kind: 'contacts.update'; contacts: Array<{ jid: string; name: string | null }> }
+  | {
+      kind: 'contacts.update';
+      contacts: Array<{
+        jid: string;
+        lid: string | null;
+        phoneJid: string | null;
+        savedName: string | null;
+        pushName: string | null;
+      }>;
+    }
   | { kind: 'call.offer'; callId: string; from: string }
   | { kind: 'retry.request'; answered: boolean };
 

@@ -1,3 +1,4 @@
+import { LINKED_DEVICE_IDENTITY } from './provider-identity.js';
 import { pino } from 'pino';
 import { loadAuthState } from './provider-auth-state.js';
 import { TtlCache } from './provider-cache.js';
@@ -178,7 +179,7 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         version,
         logger: silent,
         printQRInTerminal: false,
-        browser: ['Ubuntu', 'Chrome', '20.0.04'],
+        browser: LINKED_DEVICE_IDENTITY,
         syncFullHistory: false,
         markOnlineOnConnect: false,
         connectTimeoutMs: 60_000,
@@ -265,12 +266,35 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
       const onContacts = (arg: unknown): void => {
         const list = (Array.isArray(arg) ? arg : []) as Array<{
           id?: string;
+          lid?: string;
+          phoneNumber?: string;
           name?: string;
           notify?: string;
         }>;
         const contacts = list
-          .filter((c) => typeof c.id === 'string' && c.id.endsWith('@s.whatsapp.net'))
-          .map((c) => ({ jid: c.id as string, name: c.name ?? c.notify ?? null }));
+          .filter(
+            (c) =>
+              typeof c.id === 'string' &&
+              (c.id.endsWith('@s.whatsapp.net') || c.id.endsWith('@lid')),
+          )
+          .map((c) => {
+            const id = c.id as string;
+            const phoneJid = id.endsWith('@s.whatsapp.net')
+              ? id
+              : typeof c.phoneNumber === 'string' && c.phoneNumber !== ''
+                ? c.phoneNumber.includes('@')
+                  ? c.phoneNumber
+                  : `${c.phoneNumber.replace(/\D/g, '')}@s.whatsapp.net`
+                : null;
+            const lid = id.endsWith('@lid') ? id : (c.lid ?? null);
+            return {
+              jid: id,
+              lid,
+              phoneJid,
+              savedName: c.name ?? null,
+              pushName: c.notify ?? null,
+            };
+          });
         if (contacts.length > 0) emit({ kind: 'contacts.update', contacts });
       };
       sock.ev.on('contacts.upsert', onContacts);
