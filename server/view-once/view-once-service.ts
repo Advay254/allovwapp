@@ -23,6 +23,7 @@ export function toViewOnceItem(row: Row): ViewOnceItem {
     id: row.id,
     sessionId: row.sessionId,
     chatId: row.chatId,
+    providerMessageId: row.providerMessageId,
     senderJid: row.senderJid,
     senderName: row.senderName,
     kind: row.kind,
@@ -30,6 +31,7 @@ export function toViewOnceItem(row: Row): ViewOnceItem {
     mimetype: row.mimetype,
     size: row.size,
     hasFile: row.storageKey !== null,
+    failure: row.failure,
     receivedAt: row.receivedAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
   };
@@ -52,21 +54,12 @@ export async function captureViewOnce(
   message: InboundMessage,
 ): Promise<void> {
   const held = message.viewOnceCapture;
-  if (!held || !conn || message.fromMe) return;
+  if (!held) return;
   const db = ctx.database.db;
   let key: string | null = null;
   let bucket: Bucket | null = null;
   try {
     const settings = await getSettings(ctx).forWorkspace(session.workspaceId);
-    if (!settings.retention.captureViewOnce) return;
-    bucket = await bucketFor(ctx, session.workspaceId);
-    if (!bucket) {
-      ctx.logger.debug(
-        { sessionId: session.id },
-        'A view once message arrived but no bucket is set up',
-      );
-      return;
-    }
     const known = await db
       .select({ id: viewOnceCaptures.id })
       .from(viewOnceCaptures)
@@ -77,9 +70,70 @@ export async function captureViewOnce(
         ),
       )
       .limit(1);
+    // The same message delivered twice is saved once.
     if (known.length > 0) return;
-
-    const data = await readStream(await conn.downloadMedia(held.media), MAX_FILE_BYTES);
+    // A message that cannot be saved still leaves a row, so the chat can say why.
+    const noteFailure = async (reason: string): Promise<void> => {
+      const now = new Date();
+      const rows = await db
+        .insert(viewOnceCaptures)
+        .values({
+          workspaceId: session.workspaceId,
+          sessionId: session.id,
+          providerMessageId: message.providerMessageId,
+          chatId: message.chatId,
+          senderJid: message.sender ?? message.chatId,
+          senderName: message.senderName,
+          kind: held.kind,
+          caption: held.caption,
+          mimetype: held.media.mimetype ?? null,
+          storageKey: null,
+          failure: reason,
+          size: null,
+          receivedAt: now,
+          expiresAt: new Date(now.getTime() + settings.retention.viewOnceHours * 3_600_000),
+        })
+        .onConflictDoNothing()
+        .returning({ id: viewOnceCaptures.id });
+      if (rows[0])
+        publish(ctx, {
+          workspaceId: session.workspaceId,
+          type: 'view_once',
+          data: { sessionId: session.id, captureId: rows[0].id },
+        });
+    };
+    if (!settings.retention.captureViewOnce) {
+      await noteFailure('Not saved: saving view once messages is switched off.');
+      return;
+    }
+    bucket = await bucketFor(ctx, session.workspaceId);
+    if (!bucket) {
+      ctx.logger.debug({ sessionId: session.id }, 'A view once message arrived but no bucket');
+      await noteFailure('Not saved: no storage bucket is set up.');
+      return;
+    }
+    if (!conn) {
+      await noteFailure('Not saved: the session was not connected when it arrived.');
+      return;
+    }
+    let data: Buffer;
+    try {
+      data = await readStream(await conn.downloadMedia(held.media), MAX_FILE_BYTES);
+    } catch (err) {
+      ctx.logger.warn(
+        { err: describeError(err), sessionId: session.id },
+        'Could not download a view once file',
+      );
+      const tooLarge = err instanceof Error && /larger than the allowed/i.test(err.message);
+      await noteFailure(
+        tooLarge
+          ? 'Not saved: the file is larger than 30 MB.'
+          : message.fromMe
+            ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
+            : 'Not saved: WhatsApp no longer had the file.',
+      );
+      return;
+    }
     const id = randomUUID();
     const mimetype = held.media.mimetype ?? 'application/octet-stream';
     key = `${session.workspaceId}/view-once/${id}.${extensionOf(mimetype)}`;

@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
+  CaptureDiagnosticsSchema,
   IdParamsSchema,
   OkSchema,
   ViewOnceListQuerySchema,
@@ -11,6 +12,7 @@ import { recordAudit } from '../audit/audit-service.js';
 import { authenticatePrincipal, authorize, requirePrincipal } from '../http/principal.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
+import { diagnoseCapture } from '../system/capture-diagnostics.js';
 import { bucketFor } from '../storage/storage-s3.js';
 import { deleteViewOnce, getViewOnceRow, listViewOnce } from './view-once-service.js';
 
@@ -28,6 +30,16 @@ export function registerViewOnceRoutes(app: FastifyInstance, ctx: AppContext): v
       const principal = requirePrincipal(request);
       authorize(principal, 'messages:read', false);
       return listViewOnce(ctx, principal.workspaceId, request.query);
+    },
+  );
+
+  r.get(
+    '/view-once/diagnostics',
+    { onRequest: guard, schema: { response: { 200: CaptureDiagnosticsSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'messages:read', false);
+      return diagnoseCapture(ctx, principal.workspaceId, 'view_once');
     },
   );
 
