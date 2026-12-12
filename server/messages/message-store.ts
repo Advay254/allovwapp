@@ -18,6 +18,8 @@ export function toMessageDto(row: MessageRow): MessageDto {
     text: row.deletedAt ? null : row.text,
     mediaRef: row.mediaRef && row.mediaRef.startsWith('upload:') ? null : row.mediaRef,
     hasMedia: row.mediaInfo !== null || row.mediaRef !== null,
+    mediaKept: row.mediaKey !== null,
+    mediaNote: row.mediaNote,
     mediaMimetype: row.mediaMimetype,
     mediaFilename: row.mediaFilename,
     quotedProviderId: row.quotedProviderId,

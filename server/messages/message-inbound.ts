@@ -1,3 +1,4 @@
+import { saveInboundMedia } from './message-media-store.js';
 import { MAX_TEXT_LENGTH } from '@allov/shared';
 import { messages } from '../db/schema.js';
 import { Batcher } from '../automation/automation-batcher.js';
@@ -113,6 +114,7 @@ export class InboundProcessor {
     metrics.add(session.workspaceId, session.id, 'received');
     // A view once file is downloaded at once, while WhatsApp still serves it.
     if (message.viewOnceCapture) void captureViewOnce(this.ctx, session, conn, message);
+    else if (message.media) void saveInboundMedia(this.ctx, session, conn, message, row.id);
     const direct = !isGroupJid(message.chatId);
     const { pausedUntil } = await touchChat(db, {
       workspaceId: session.workspaceId,

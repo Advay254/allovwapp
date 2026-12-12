@@ -26,6 +26,7 @@ import {
   type MediaSendType,
 } from './message-media.js';
 import { resolveMedia } from './message-media-detect.js';
+import { saveOutboundMedia } from './message-media-store.js';
 import { openInboundMedia, readStream } from './message-inbound-media.js';
 import { DEFAULT_STICKER_META, makeSticker } from './message-sticker.js';
 import { getMessageRow, type MessageRow } from './message-store.js';
@@ -275,6 +276,18 @@ export class MessageEngine {
         })
         .where(and(eq(messages.id, row.id), eq(messages.status, 'queued')))
         .returning();
+      if (updated[0] && 'data' in input && Buffer.isBuffer(input.data)) {
+        void saveOutboundMedia(
+          this.ctx,
+          row.workspaceId,
+          row.id,
+          input.data,
+          'mimetype' in input && typeof input.mimetype === 'string'
+            ? input.mimetype
+            : (row.mediaMimetype ?? ''),
+          row.mediaFilename,
+        );
+      }
       if (result.stored) {
         await db
           .insert(resendStore)

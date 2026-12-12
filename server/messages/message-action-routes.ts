@@ -1,3 +1,4 @@
+import { bucketFor } from '../storage/storage-s3.js';
 import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -141,9 +142,38 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
         request.params.messageId,
       );
       if (row.sessionId !== request.params.id) throw new AppError('not_found');
-      if (!row.mediaInfo || row.deletedAt) throw new AppError('media_unavailable');
-      const info = row.mediaInfo as unknown as MediaInfo;
-      const stream = await openInboundMedia(row.sessionId, info);
+      if (row.deletedAt) throw new AppError('media_unavailable');
+      const info = (row.mediaInfo ?? {
+        kind: row.type,
+        mimetype: row.mediaMimetype,
+      }) as unknown as MediaInfo;
+      let stream: Readable | null = null;
+      let status = 200;
+      const headers: Record<string, string> = {};
+      const range = typeof request.headers.range === 'string' ? request.headers.range : undefined;
+      // The copy in storage comes first and supports ranges, which video players need.
+      if (row.mediaKey) {
+        const bucket = await bucketFor(ctx, principal.workspaceId);
+        const stored = bucket ? await bucket.get(row.mediaKey, range).catch(() => null) : null;
+        if (stored?.body) {
+          stream = Readable.fromWeb(stored.body as never);
+          status = stored.status === 206 ? 206 : 200;
+          for (const name of ['content-length', 'content-range']) {
+            const value = stored.headers.get(name);
+            if (value) headers[name] = value;
+          }
+          headers['accept-ranges'] = 'bytes';
+        }
+      }
+      if (!stream && row.mediaData) {
+        stream = Readable.from(row.mediaData);
+        headers['content-length'] = String(row.mediaData.length);
+      }
+      if (!stream) {
+        if (!row.mediaInfo) throw new AppError('media_unavailable');
+        stream = await openInboundMedia(row.sessionId, info);
+        headers['accept-ranges'] = 'none';
+      }
       const name = (row.mediaFilename ?? `file-${row.id}`)
         .replace(/[^A-Za-z0-9._-]/g, '_')
         .slice(0, 120);
@@ -153,6 +183,8 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
         info.kind === 'audio' ||
         info.kind === 'sticker';
       return reply
+        .status(status)
+        .headers(headers)
         .header(
           'content-type',
           (info.mimetype ?? 'application/octet-stream').split(';')[0] ?? 'application/octet-stream',
