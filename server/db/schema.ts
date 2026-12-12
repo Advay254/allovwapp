@@ -426,6 +426,33 @@ export const sessionContacts = allov.table(
   ],
 );
 
+/**
+ * One row per person or group a session knows. canonical_id is the phone address when it is known
+ * and the private LID address until then, so both addresses of one person end up in one row.
+ */
+export const contacts = allov.table(
+  'contacts',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    canonicalId: text('canonical_id').notNull(),
+    workspaceId: ownerColumn(),
+    phone: text('phone'),
+    lid: text('lid'),
+    savedName: text('saved_name'),
+    pushName: text('push_name'),
+    groupSubject: text('group_subject'),
+    groupMemberCount: integer('group_member_count'),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.canonicalId] }),
+    index('contacts_session_lid_idx').on(t.sessionId, t.lid),
+    index('contacts_updated_idx').on(t.updatedAt),
+  ],
+);
+
 export const resendStore = allov.table(
   'resend_store',
   {
