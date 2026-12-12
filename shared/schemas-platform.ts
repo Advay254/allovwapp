@@ -116,6 +116,21 @@ export const StatusListSchema = Type.Object({
   groups: Type.Array(StatusGroupSchema),
   storageReady: Type.Boolean(),
 });
+/** What a capture page shows above its list: is it working, and why might it be empty. */
+export const CaptureDiagnosticsSchema = Type.Object({
+  receiving: Type.Boolean(),
+  connectedSessions: Type.Integer(),
+  totalSessions: Type.Integer(),
+  /** The time of the newest item received, or null when nothing has arrived. */
+  lastAt: Type.Union([Type.String(), Type.Null()]),
+  storageReady: Type.Boolean(),
+  /** Whether saving is switched on. Always true for statuses. */
+  captureOn: Type.Boolean(),
+  itemCount: Type.Integer(),
+  reasons: Type.Array(Type.String()),
+});
+export type CaptureDiagnostics = Static<typeof CaptureDiagnosticsSchema>;
+
 export type StatusItem = Static<typeof StatusItemSchema>;
 export type StatusList = Static<typeof StatusListSchema>;
 

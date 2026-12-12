@@ -99,7 +99,16 @@ export const FlowSummarySchema = Type.Object({
     }),
     Type.Null(),
   ]),
-  /** Who created the flow, when known. */
+  /** The newest failed live run, even when later runs succeeded. */
+  lastFailure: Type.Union([
+    Type.Object({
+      at: Type.String(),
+      step: Type.Union([Type.String(), Type.Null()]),
+      message: Type.Union([Type.String(), Type.Null()]),
+    }),
+    Type.Null(),
+  ]),
+  /** Who last created or changed the flow: a person, or an API key with its source. */
   createdBy: Type.Union([Type.String(), Type.Null()]),
 });
 
@@ -142,6 +151,9 @@ export const FlowExecutionSummarySchema = Type.Object({
   startedAt: Type.String(),
   durationMs: Type.Union([Type.Integer(), Type.Null()]),
   errorMessage: Type.Union([Type.String(), Type.Null()]),
+  /** True when only the outcome of each step was kept, not what went in or out. */
+  light: Type.Boolean(),
+  failedStep: Type.Union([Type.String(), Type.Null()]),
 });
 
 export const FlowExecutionDetailSchema = Type.Composite([

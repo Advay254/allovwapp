@@ -70,6 +70,10 @@ export const MessageSchema = Type.Object({
   text: NullableString,
   mediaRef: NullableString,
   hasMedia: Type.Boolean(),
+  /** True when the file is kept in storage and expires with the message. */
+  mediaKept: Type.Boolean(),
+  /** A plain reason when the file could not be kept, such as "Not saved: too large". */
+  mediaNote: Type.Union([Type.String(), Type.Null()]),
   mediaMimetype: NullableString,
   mediaFilename: NullableString,
   quotedProviderId: NullableString,
