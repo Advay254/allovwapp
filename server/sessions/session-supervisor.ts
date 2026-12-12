@@ -1,3 +1,4 @@
+import { removeSessionChatMedia } from '../messages/message-media-store.js';
 import { randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
 import { eq } from 'drizzle-orm';
@@ -860,6 +861,7 @@ export class SessionSupervisor {
     await this.tryLogout(runtime);
     this.forget(runtime);
     // Credentials, events, messages and the lease go with the row.
+    await removeSessionChatMedia(this.ctx, row.workspaceId, row.id);
     await this.db.delete(sessions).where(eq(sessions.id, row.id));
   }
 

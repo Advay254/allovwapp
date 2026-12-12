@@ -1,3 +1,4 @@
+import { removeSessionChatMedia } from '../messages/message-media-store.js';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -280,6 +281,7 @@ export function registerSessionRoutes(app: FastifyInstance, ctx: AppContext, box
         session.desiredState === 'stopped' &&
         ['created', 'logged_out', 'disconnected', 'error'].includes(session.status);
       if (idle) {
+        await removeSessionChatMedia(ctx, principal.workspaceId, session.id);
         await dbOf().delete(sessions).where(eq(sessions.id, session.id));
         return { ok: true, pending: false };
       }
