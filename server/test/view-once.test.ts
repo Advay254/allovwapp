@@ -89,6 +89,52 @@ describe('view once messages from the library', () => {
   });
 });
 
+describe('view once wrappers and chat kinds', () => {
+  const upsert = (message: unknown, key: Record<string, unknown> = {}) =>
+    normalizeUpsert({
+      key: { remoteJid: '254712345678@s.whatsapp.net', id: 'W1', fromMe: false, ...key },
+      pushName: 'Sam',
+      messageTimestamp: 1_700_000_000,
+      message,
+    });
+  const image = { imageMessage: { mimetype: 'image/jpeg', mediaKey: 'a2V5', viewOnce: true } };
+  const kindOf = (event: ReturnType<typeof upsert>) =>
+    event?.kind === 'message.received' ? (event.message.viewOnceCapture?.kind ?? null) : 'none';
+
+  it('reads the V2 extension wrapper', () => {
+    expect(kindOf(upsert({ viewOnceMessageV2Extension: { message: image } }))).toBe('image');
+  });
+
+  it('reads a view once inside an ephemeral message', () => {
+    expect(
+      kindOf(upsert({ ephemeralMessage: { message: { viewOnceMessageV2: { message: image } } } })),
+    ).toBe('image');
+  });
+
+  it('reads one in a group, with the sender kept', () => {
+    const event = upsert(
+      { viewOnceMessage: { message: image } },
+      { remoteJid: '1203630@g.us', participant: '254700000009@s.whatsapp.net' },
+    );
+    expect(kindOf(event)).toBe('image');
+    if (event?.kind !== 'message.received') return;
+    expect(event.message.chatId).toBe('1203630@g.us');
+    expect(event.message.sender).toBe('254700000009@s.whatsapp.net');
+  });
+
+  it("keeps one sent from the account's own other device", () => {
+    const event = upsert({ viewOnceMessage: { message: image } }, { fromMe: true });
+    expect(kindOf(event)).toBe('image');
+    expect(event?.kind === 'message.received' && event.message.fromMe).toBe(true);
+  });
+
+  it('does not treat a plain picture as view once', () => {
+    expect(
+      kindOf(upsert({ imageMessage: { mimetype: 'image/jpeg', mediaKey: 'a2V5' } })),
+    ).toBeNull();
+  });
+});
+
 const suite = TEST_DB ? describe : describe.skip;
 
 suite('saving view once files (real database)', () => {
@@ -155,7 +201,7 @@ suite('saving view once files (real database)', () => {
     expect([...files.values()].map(String)).toEqual(['PIXELS']);
   });
 
-  it('skips messages from the owner and ones without a file', async () => {
+  it("saves messages from the account's own other devices and ignores ones without a file", async () => {
     await captureViewOnce(ctx, session(), connection('x'), message('M2', { fromMe: true }));
     await captureViewOnce(
       ctx,
@@ -163,21 +209,45 @@ suite('saving view once files (real database)', () => {
       connection('x'),
       message('M3', { viewOnceCapture: null }),
     );
-    expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(1);
+    expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(2);
   });
 
-  it('saves nothing while the switch is off', async () => {
+  it('leaves a row with the reason while saving is switched off', async () => {
     await getSettings(ctx).update(workspaceId, { retention: { captureViewOnce: false } });
     await captureViewOnce(ctx, session(), connection('x'), message('M4'));
     const list = await listViewOnce(ctx, workspaceId, {});
-    expect(list.items).toHaveLength(1);
+    expect(list.items).toHaveLength(3);
     expect(list.capturing).toBe(false);
+    expect(list.items.find((i) => i.failure)).toMatchObject({
+      hasFile: false,
+      failure: expect.stringMatching(/switched off/),
+    });
     await getSettings(ctx).update(workspaceId, { retention: { captureViewOnce: true } });
+  });
+
+  it('records why a file could not be downloaded and does not crash', async () => {
+    const broken = {
+      downloadMedia: async () => {
+        throw new Error('gone');
+      },
+    } as unknown as ProviderConnection;
+    await captureViewOnce(ctx, session(), broken, message('M7'));
+    const list = await listViewOnce(ctx, workspaceId, {});
+    expect(list.items.map((i) => i.failure).filter(Boolean)).toContainEqual(
+      expect.stringMatching(/no longer had the file/),
+    );
+  });
+
+  it('saves one capture when the same message is delivered twice', async () => {
+    const before = (await listViewOnce(ctx, workspaceId, {})).items.length;
+    await captureViewOnce(ctx, session(), connection('x'), message('M7'));
+    expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(before);
   });
 
   it('removes expired captures and their files, and keeps the rest', async () => {
     await captureViewOnce(ctx, session(), connection('KEEP'), message('M5'));
     const db = ctx.database.db;
+    const before = (await listViewOnce(ctx, workspaceId, {})).items.length;
     const [old] = await db
       .select()
       .from(viewOnceCaptures)
@@ -186,19 +256,19 @@ suite('saving view once files (real database)', () => {
       .update(viewOnceCaptures)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(viewOnceCaptures.id, old?.id ?? ''));
-    expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(1);
+    expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(before - 1);
     expect(await removeExpiredViewOnce(ctx)).toBe(1);
     expect(files.has(old?.storageKey ?? '')).toBe(false);
-    expect([...files.values()].map(String)).toEqual(['KEEP']);
+    expect([...files.values()].map(String).sort()).toEqual(['KEEP', 'x']);
   });
 
   it('deletes one early and purges the rest', async () => {
     await captureViewOnce(ctx, session(), connection('TWO'), message('M6'));
     const items = (await listViewOnce(ctx, workspaceId, {})).items;
-    expect(items).toHaveLength(2);
+    const total = items.length;
     await deleteViewOnce(ctx, workspaceId, items[0]?.id ?? '');
-    expect(files.size).toBe(1);
-    expect(await purgeViewOnce(ctx, workspaceId)).toBe(1);
+    expect(files.size).toBe(2);
+    expect(await purgeViewOnce(ctx, workspaceId)).toBe(total - 1);
     expect(files.size).toBe(0);
     expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(0);
   });
