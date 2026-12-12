@@ -1,3 +1,4 @@
+import { removeChatMediaBefore } from '../messages/message-media-store.js';
 import type { PurgeTarget } from '@allov/shared';
 import { purgeChatData } from '../chats/chat-store.js';
 import type { AppContext } from '../lib/context.js';
@@ -18,6 +19,7 @@ export async function purgeData(
   const removed: Record<string, number> = {};
   for (const target of new Set(targets)) {
     if (target === 'messages') {
+      await removeChatMediaBefore(ctx, workspaceId, new Date(Date.now() + 60_000));
       removed['messages'] = await purgeMessageData(db, workspaceId);
       removed['chats'] = await purgeChatData(db, workspaceId);
     } else if (target === 'statuses') {

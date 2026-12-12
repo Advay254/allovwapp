@@ -5,6 +5,7 @@ import { pruneExecutions, pruneFlowMetrics, sweepDeadRuns } from '../flows/flow-
 import { pruneChatData } from '../chats/chat-store.js';
 import type { AppContext } from '../lib/context.js';
 import type { Job } from '../lib/job-runner.js';
+import { removeChatMediaBefore } from '../messages/message-media-store.js';
 import { pruneMessageData } from '../messages/message-prune.js';
 import { pruneMetrics } from '../metrics/metrics-collector.js';
 import { pruneSessionEvents } from '../sessions/session-service.js';
@@ -47,6 +48,7 @@ async function prune(ctx: AppContext): Promise<void> {
       for (const workspaceId of await listAllWorkspaceIds(db)) {
         const hours = (await settings.forWorkspace(workspaceId)).retention.temporaryHours;
         const cutoff = new Date(Date.now() - hours * 3_600_000);
+        await removeChatMediaBefore(ctx, workspaceId, cutoff);
         messages += await pruneMessageData(db, workspaceId, cutoff);
         await pruneChatData(db, workspaceId, cutoff);
         events += await pruneSessionEvents(db, workspaceId, cutoff);
