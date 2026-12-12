@@ -6,44 +6,20 @@ export function isMediaType(type: SendableType): type is MediaSendType {
   return ['image', 'video', 'document', 'audio', 'voice', 'sticker'].includes(type);
 }
 import { AppError } from '../lib/app-error.js';
+import { normalizeMimetype } from './message-media-detect.js';
 import { GuardError, guardedRequest } from '../lib/net-guard.js';
 import { STICKER_INPUT_TYPES } from './message-sticker.js';
 
-/** Types that can be sent, by kind. Anything else is refused before it is queued. */
-const AUDIO = ['audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr'];
-
-const ALLOWED: Record<MediaSendType, readonly string[]> = {
-  image: ['image/jpeg', 'image/png', 'image/webp'],
-  video: ['video/mp4', 'video/3gpp', 'video/quicktime'],
-  audio: AUDIO,
-  voice: AUDIO,
-  sticker: STICKER_INPUT_TYPES,
-  document: [
-    'application/pdf',
-    'text/plain',
-    'text/csv',
-    'application/zip',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'application/vnd.ms-powerpoint',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  ],
-};
-
-/** "image/JPEG; charset=x" becomes "image/jpeg". */
-export function normalizeMimetype(raw: string | undefined | null): string {
-  return (raw ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
-}
-
-export function assertAllowedMimetype(type: MediaSendType, mimetype: string): void {
-  if (!ALLOWED[type].includes(mimetype)) {
+/** Stickers accept pictures, GIFs and short videos. Everything else is decided in message-media-detect. */
+export function assertStickerMimetype(mimetype: string): void {
+  if (!(STICKER_INPUT_TYPES as readonly string[]).includes(mimetype)) {
     throw new AppError('media_unsupported', {
-      message: `A ${type} cannot be sent as ${mimetype || 'an unknown type'}. Allowed: ${ALLOWED[type].join(', ')}.`,
+      message: `A sticker cannot be made from ${mimetype || 'an unknown type'}. Use a picture, a GIF or a short video.`,
     });
   }
 }
+
+export { normalizeMimetype };
 
 /** Voice notes must be labelled as Opus in Ogg for WhatsApp to play them as a voice note. */
 export function providerMimetype(type: MediaSendType, mimetype: string): string {

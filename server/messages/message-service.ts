@@ -10,8 +10,9 @@ import { wake } from '../lib/wake.js';
 import { getSessionRow } from '../sessions/session-service.js';
 import { fingerprint, messageGuard } from './message-guard.js';
 import { DEFAULT_STICKER_META } from './message-sticker.js';
+import { resolveMedia } from './message-media-detect.js';
 import {
-  assertAllowedMimetype,
+  assertStickerMimetype,
   fileNameFromUrl,
   isMediaType,
   normalizeMimetype,
@@ -70,6 +71,8 @@ function sha(...parts: Array<string | Buffer | undefined>): string {
 }
 
 interface Prepared {
+  /** Set when a file goes as another kind than asked, for example a document. */
+  type?: SendableType;
   text: string | null;
   mediaRef: string | null;
   mimetype: string | null;
@@ -161,16 +164,33 @@ async function prepare(request: SendRequest): Promise<Prepared> {
     if (request.upload.data.length === 0)
       throw new AppError('validation_failed', { message: 'The file is empty.' });
     if (request.upload.data.length > request.maxMediaBytes) throw new AppError('media_too_large');
-    const mimetype = normalizeMimetype(request.upload.mimetype);
-    assertAllowedMimetype(request.type, mimetype);
     const fileName = safeFileName(request.fileName, request.type);
+    if (request.type === 'sticker') {
+      const mimetype = normalizeMimetype(request.upload.mimetype);
+      assertStickerMimetype(mimetype);
+      return {
+        ...blank,
+        text: caption || null,
+        mediaRef: `upload:${fileName}`,
+        mimetype,
+        fileName,
+        meta: stickerMeta,
+      };
+    }
+    const resolved = resolveMedia(
+      request.type,
+      request.upload.data,
+      request.upload.mimetype,
+      fileName,
+    );
     return {
       ...blank,
+      type: resolved.type,
       text: caption || null,
       mediaRef: `upload:${fileName}`,
-      mimetype,
+      mimetype: resolved.mimetype,
       fileName,
-      meta: stickerMeta,
+      meta: resolved.note ? { note: resolved.note } : null,
     };
   }
   const url = request.url ?? '';
@@ -254,7 +274,7 @@ export async function queueMessage(
         sessionId: session.id,
         direction: 'outbound',
         chatId,
-        type: request.type,
+        type: prepared.type ?? request.type,
         text: prepared.text,
         mediaRef: prepared.mediaRef,
         mediaData: request.upload?.data ?? null,

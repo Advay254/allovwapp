@@ -51,22 +51,36 @@ export async function statusPosted(
 export async function contacts(
   ctx: AppContext,
   session: SessionRef,
-  list: Array<{ jid: string; name: string | null }>,
+  list: Array<{
+    jid: string;
+    lid?: string | null;
+    phoneJid?: string | null;
+    savedName?: string | null;
+    pushName?: string | null;
+  }>,
 ): Promise<void> {
   const db = ctx.database.db;
-  const cleaned = list.map((c) => ({ jid: bareJid(c.jid), name: c.name }));
+  const cleaned = list.map((c) => ({
+    ...c,
+    jid: bareJid(c.jid),
+    phoneJid: c.phoneJid ? bareJid(c.phoneJid) : null,
+  }));
   await upsertContacts(db, session.workspaceId, session.id, cleaned);
-  for (const c of cleaned) if (c.name) await setChatName(db, session.id, c.jid, c.name);
+  for (const c of cleaned) {
+    const name = c.savedName ?? c.pushName;
+    if (name) await setChatName(db, session.id, c.phoneJid ?? c.jid, name);
+  }
 }
 
+/** A name seen on a message. It is the sender's own push name, never a name saved on the phone. */
 export async function contact(
   ctx: AppContext,
   session: SessionRef,
   jid: string,
-  name: string | null,
+  pushName: string | null,
 ): Promise<void> {
   if (isGroupJid(jid)) return;
-  await contacts(ctx, session, [{ jid, name }]);
+  await contacts(ctx, session, [{ jid, pushName }]);
 }
 
 export async function call(

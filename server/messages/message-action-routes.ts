@@ -164,7 +164,7 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
     },
   );
 
-  // The contacts this session has been told about: name, number and address. Streamed in pages.
+  // The people this session knows: saved name, WhatsApp name, number and id. Groups are left out.
   r.get(
     '/sessions/:id/contacts.csv',
     { onRequest: guard, schema: { params: IdParamsSchema } },
@@ -178,14 +178,18 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
       );
       const db = ctx.database.db;
       async function* lines(): AsyncGenerator<string> {
-        yield 'name,number,jid\r\n';
+        yield 'saved_name,whatsapp_name,number,number_status,id\r\n';
         let after = '';
         for (;;) {
           const page = await contactsPage(db, session.id, after, 1000);
           if (page.length === 0) return;
-          for (const c of page)
-            yield `${csvCell(c.name ?? '')},${csvCell(phoneFromJid(c.jid) ?? '')},${csvCell(c.jid)}\r\n`;
-          after = page[page.length - 1]?.jid ?? '';
+          for (const c of page) {
+            const number = c.phone ?? phoneFromJid(c.canonicalId) ?? '';
+            // A private address is never shown as a number. The status column says why it is empty.
+            const status = number ? 'known' : 'hidden by WhatsApp';
+            yield `${csvCell(c.savedName ?? '')},${csvCell(c.pushName ?? '')},${csvCell(number)},${csvCell(status)},${csvCell(c.canonicalId)}\r\n`;
+          }
+          after = page[page.length - 1]?.canonicalId ?? '';
           if (page.length < 1000) return;
         }
       }

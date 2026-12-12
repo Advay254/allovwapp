@@ -22,8 +22,10 @@ import {
   downloadMedia,
   isMediaType,
   providerMimetype,
-  assertAllowedMimetype,
+  assertStickerMimetype,
+  type MediaSendType,
 } from './message-media.js';
+import { resolveMedia } from './message-media-detect.js';
 import { openInboundMedia, readStream } from './message-inbound-media.js';
 import { DEFAULT_STICKER_META, makeSticker } from './message-sticker.js';
 import { getMessageRow, type MessageRow } from './message-store.js';
@@ -421,9 +423,17 @@ export class MessageEngine {
       }
     }
     if (!isMediaType(row.type)) throw new SendRefused('This message type cannot be sent.');
-    assertAllowedMimetype(row.type, mimetype);
+    let sendType: MediaSendType = row.type;
+    if (sendType === 'sticker') {
+      assertStickerMimetype(mimetype);
+    } else {
+      // A file fetched from an address is checked here, with the same rules as an upload.
+      const resolved = resolveMedia(sendType, data, mimetype, row.mediaFilename);
+      sendType = resolved.type;
+      mimetype = resolved.mimetype;
+    }
     const caption = row.text ?? '';
-    switch (row.type) {
+    switch (sendType) {
       case 'sticker': {
         const meta = (row.meta?.['sticker'] ?? {}) as { pack?: string; author?: string };
         const webp = await makeSticker(data, mimetype, {

@@ -12,12 +12,28 @@ import {
 import { authenticatePrincipal, authorize, requirePrincipal } from '../http/principal.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
+import type { MessageDto } from '@allov/shared';
 import { parseRecipient } from '../lib/phone.js';
+import { publish } from '../events/event-bus.js';
 import { normalizeMimetype } from './message-media.js';
 import { getMessage, listMessages } from './message-store.js';
 import { parseIdempotencyKey, queueMessage } from './message-service.js';
 import { getSettings } from '../settings/settings-store.js';
 import { enforce, limiter } from '../http/rate-limit.js';
+
+/** Tells open dashboards a message was queued, so the bubble shows before it is sent. */
+function announceQueued(ctx: AppContext, workspaceId: string, message: MessageDto): void {
+  publish(ctx, {
+    workspaceId,
+    type: 'message',
+    data: {
+      sessionId: message.sessionId,
+      chatId: message.chatId,
+      messageId: message.id,
+      status: message.status,
+    },
+  });
+}
 
 export function recipientOrThrow(raw: string) {
   const recipient = parseRecipient(raw);
@@ -78,6 +94,7 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
         maxMediaBytes: ctx.config.maxMediaBytes,
         rules: settings.messaging,
       });
+      if (!result.replay) announceQueued(ctx, principal.workspaceId, result.message);
       if (result.replay) {
         reply.header('Idempotent-Replay', 'true');
         return reply.status(200).send(result.message);
@@ -137,6 +154,7 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
           idempotencyKey: parseIdempotencyKey(request.headers[IDEMPOTENCY_HEADER.toLowerCase()]),
           maxMediaBytes: ctx.config.maxMediaBytes,
         });
+        if (!result.replay) announceQueued(ctx, principal.workspaceId, result.message);
         if (result.replay) {
           reply.header('Idempotent-Replay', 'true');
           return reply.status(200).send(result.message);
