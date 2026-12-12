@@ -1,21 +1,27 @@
 import { useId, type InputHTMLAttributes } from 'react';
+import { InfoTip } from './info-tip';
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   label: string;
   helper?: string;
   error?: string | null;
+  /** A short note shown behind an info button next to the label. */
+  info?: string;
 }
 
-export function TextField({ label, helper, error, className = '', ...rest }: TextFieldProps) {
+export function TextField({ label, helper, error, info, className = '', ...rest }: TextFieldProps) {
   const id = useId();
   const helperId = `${id}-helper`;
   const errorId = `${id}-error`;
   const describedBy = [helper ? helperId : null, error ? errorId : null].filter(Boolean).join(' ');
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
-        {label}
-      </label>
+      <div className="flex items-center">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
+          {label}
+        </label>
+        {info ? <InfoTip text={info} label={label} /> : null}
+      </div>
       <input
         id={id}
         aria-invalid={error ? true : undefined}

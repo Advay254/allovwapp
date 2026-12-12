@@ -1,15 +1,18 @@
 import { useId } from 'react';
+import { InfoTip } from './info-tip';
 
 interface ToggleProps {
   label: string;
   help?: string;
+  /** A short note shown behind an info button. */
+  info?: string;
   checked: boolean;
   onChange: (value: boolean) => void;
   disabled?: boolean;
 }
 
 /** A labelled switch. It is a real checkbox, so keyboard and screen readers work as expected. */
-export function Toggle({ label, help, checked, onChange, disabled }: ToggleProps) {
+export function Toggle({ label, help, info, checked, onChange, disabled }: ToggleProps) {
   const id = useId();
   return (
     <div className="flex min-h-11 items-start gap-3 py-1">
@@ -31,6 +34,7 @@ export function Toggle({ label, help, checked, onChange, disabled }: ToggleProps
           </span>
         ) : null}
       </label>
+      {info ? <InfoTip text={info} label={label} /> : null}
     </div>
   );
 }
