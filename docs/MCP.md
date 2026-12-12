@@ -33,7 +33,7 @@ Anything that needs the owner or admin password stays in the dashboard: deleting
 
 ## Test runs
 
-`flows_test_run` with a dry test returns `executionId: null`. A test run is saved only when the flow's save test runs setting is on.
+`flows_test_run` with a dry test returns `executionId: null`. A test run is saved, and listed in run history, only when the flow's save test runs setting is on. Live runs always leave a light record. Flows created or changed through MCP or an API key show the key name and source in the Flows list.
 
 ## Errors
 
