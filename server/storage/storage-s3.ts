@@ -15,7 +15,8 @@ const TIMEOUT_MS = 30_000;
 
 export interface Bucket {
   put(key: string, data: Buffer, mimetype: string): Promise<void>;
-  get(key: string): Promise<Response>;
+  /** Reads a file. A range such as `bytes=0-1023` returns only that part, with status 206. */
+  get(key: string, range?: string): Promise<Response>;
   remove(key: string): Promise<void>;
 }
 
@@ -48,8 +49,11 @@ export function makeBucket(settings: Settings['storage'], secret: string): Bucke
       });
       if (!response.ok) throw new Error(`Storage answered ${response.status} when saving a file.`);
     },
-    async get(key) {
-      const response = await call(key, { method: 'GET' });
+    async get(key, range) {
+      const response = await call(key, {
+        method: 'GET',
+        ...(range ? { headers: { range } } : {}),
+      });
       if (!response.ok) {
         await response.body?.cancel();
         throw new Error(`Storage answered ${response.status} when reading a file.`);
