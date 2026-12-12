@@ -6,8 +6,10 @@ import { Button } from '../components/button';
 import { Card } from '../components/card';
 import { ConfirmDialog } from '../components/confirm-dialog';
 import { TextField } from '../components/field';
+import { ModelCombobox } from '../components/model-combobox';
 import { Toggle } from '../components/toggle';
 import { ApiError, api } from '../lib/api';
+import { useAiModels } from '../lib/use-ai-models';
 import { useCanWrite } from '../lib/use-write-access';
 import { Num, SectionCard } from './settings-section';
 
@@ -73,6 +75,15 @@ export function AiCard({ view, workspaceId }: { view: SettingsView; workspaceId:
   const [priv, setPriv] = useState(view.values.ai.allowPrivateNetwork);
   const [key, setKey] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const catalog = useAiModels();
+  const loadCatalog = catalog.load;
+  // The list loads after the person leaves the endpoint or key field, not on every keystroke.
+  const loadModels = () => {
+    if (baseUrl.trim() && (key || view.aiKeySet)) void catalog.load(baseUrl, key || undefined);
+  };
+  useEffect(() => {
+    if (view.values.ai.baseUrl && view.aiKeySet) void loadCatalog(view.values.ai.baseUrl);
+  }, [view.values.ai.baseUrl, view.aiKeySet, loadCatalog]);
   useEffect(() => {
     setBaseUrl(view.values.ai.baseUrl);
     setModel(view.values.ai.model);
@@ -118,14 +129,9 @@ export function AiCard({ view, workspaceId }: { view: SettingsView; workspaceId:
           value={baseUrl}
           disabled={!canWrite}
           onChange={(e) => setBaseUrl(e.target.value)}
+          onBlur={loadModels}
+          info="The web address of your AI provider. It usually ends in /v1. Models are loaded from it."
           helper="The address that ends in /v1, or the full /chat/completions address."
-        />
-        <TextField
-          label="Default model"
-          value={model}
-          disabled={!canWrite}
-          onChange={(e) => setModel(e.target.value)}
-          helper="A step can use a different model."
         />
         <TextField
           label="API key"
@@ -135,9 +141,45 @@ export function AiCard({ view, workspaceId }: { view: SettingsView; workspaceId:
           disabled={!canWrite}
           placeholder={view.aiKeySet ? 'Saved. Type to replace.' : ''}
           onChange={(e) => setKey(e.target.value)}
+          onBlur={loadModels}
+          info="The secret that lets AllovWapp use your AI account. It is stored encrypted and is never shown again."
         />
+        <div>
+          <ModelCombobox
+            label="Default model"
+            info="The model AI steps use unless a step picks another one. Pick it from the list, then Save."
+            value={model}
+            onChange={setModel}
+            models={catalog.models}
+            listAvailable={catalog.listAvailable}
+            loading={catalog.loading}
+            disabled={!canWrite}
+            helper="A step can use a different model."
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {canWrite ? (
+              <Button
+                variant="secondary"
+                loading={catalog.loading}
+                disabled={!baseUrl.trim() || !(key || view.aiKeySet)}
+                onClick={loadModels}
+              >
+                Refresh models
+              </Button>
+            ) : null}
+            {catalog.message ? (
+              <p
+                role="status"
+                className={`text-sm ${catalog.message.ok ? 'text-ok' : 'text-muted'}`}
+              >
+                {catalog.message.text}
+              </p>
+            ) : null}
+          </div>
+        </div>
         <Toggle
           label="Allow a private network address"
+          info="Lets AI steps reach a model on your own network. Leave it off for cloud providers."
           checked={priv}
           disabled={!canWrite}
           onChange={setPriv}

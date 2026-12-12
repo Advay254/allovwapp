@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { MessageSquare, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ChatDto, ChatList, GatewaySessionList } from '@allov/shared';
+import type { ChatDto, ChatList, GatewaySessionList, SettingsView } from '@allov/shared';
 import { Button } from '../components/button';
 import { ErrorBlock } from '../components/error-block';
 import { TextField } from '../components/field';
@@ -10,6 +10,7 @@ import { SelectField } from '../components/select-field';
 import { CardSkeleton } from '../components/skeleton';
 import { api } from '../lib/api';
 import { relativeTime } from '../lib/format';
+import { retentionLines } from '../lib/retention';
 import { useLiveConnected } from '../lib/live';
 import { ChatThread } from './chat-thread';
 
@@ -33,6 +34,13 @@ export function ChatsPage() {
   const q = useDebounced(search.trim(), 300);
   const [open, setOpen] = useState<ChatDto | null>(null);
 
+  const settings = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => api.get<SettingsView>('/settings'),
+  });
+  const retentionHelper = settings.data
+    ? `${retentionLines(settings.data.values.retention, settings.data.storageReady).slice(0, 1)[0] ?? ''} New messages appear as they arrive.`
+    : 'New messages appear as they arrive.';
   const linked = (sessions.data?.items ?? []).filter((item) => item.linked);
   const sessionId = picked || linked[0]?.id || '';
 
@@ -56,10 +64,7 @@ export function ChatsPage() {
 
   return (
     <>
-      <PageHeader
-        title="Chats"
-        helper="Conversations kept for the last day. New messages appear as they arrive."
-      />
+      <PageHeader title="Chats" helper={retentionHelper} />
       {sessions.isPending ? (
         <CardSkeleton rows={3} />
       ) : sessions.isError ? (

@@ -21,6 +21,7 @@ export const whole = (value: string, fallback: number): number => {
 export function Num({
   label,
   helper,
+  info,
   value,
   min,
   max,
@@ -30,6 +31,7 @@ export function Num({
 }: {
   label: string;
   helper?: string;
+  info?: string;
   value: number;
   min: number;
   max: number;
@@ -41,6 +43,7 @@ export function Num({
     <TextField
       label={label}
       helper={helper}
+      info={info}
       type="number"
       inputMode="decimal"
       min={min}

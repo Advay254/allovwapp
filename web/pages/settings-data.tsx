@@ -6,6 +6,7 @@ import { useToast } from '../components/toast';
 import { ConfirmDialog } from '../components/confirm-dialog';
 import { Toggle } from '../components/toggle';
 import { api } from '../lib/api';
+import { retentionLines } from '../lib/retention';
 import { useSession } from '../lib/session';
 import { useCanConfirm } from '../lib/use-write-access';
 import { Num, SectionCard } from './settings-section';
@@ -41,6 +42,7 @@ export function DataCard({ view }: { view: SettingsView }) {
               <div className="grid gap-4 sm:grid-cols-3">
                 <Num
                   label="Messages, chats, events (hours)"
+                  info="How long messages, chats, webhook events and chat files are kept before they are deleted. There is no limit on how many."
                   value={r.temporaryHours}
                   min={1}
                   max={720}
@@ -49,6 +51,7 @@ export function DataCard({ view }: { view: SettingsView }) {
                 />
                 <Num
                   label="Statuses and files (hours)"
+                  info="How long statuses and their saved pictures and videos are kept. View once files have their own time."
                   value={r.statusHours}
                   min={1}
                   max={720}
@@ -57,6 +60,7 @@ export function DataCard({ view }: { view: SettingsView }) {
                 />
                 <Num
                   label="Audit entries (days)"
+                  info="How long the record of who changed what is kept. It is not deleted with the other data."
                   value={r.auditDays}
                   min={1}
                   max={3650}
@@ -64,8 +68,14 @@ export function DataCard({ view }: { view: SettingsView }) {
                   disabled={off}
                 />
               </div>
+              <ul className="space-y-1 text-sm text-muted">
+                {retentionLines(r, view.storageReady).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
               <Toggle
                 label="Save view once messages"
+                info="When on, a view once picture, video or voice note is saved the moment it arrives, so you can open it later. Needs storage."
                 help="Every view once picture, video or voice note that arrives is saved in the bucket until the hours below pass. Needs storage in Settings."
                 checked={r.captureViewOnce}
                 disabled={off}
@@ -74,6 +84,7 @@ export function DataCard({ view }: { view: SettingsView }) {
               <div className="max-w-xs">
                 <Num
                   label="Saved view once files (hours)"
+                  info="How long saved view once files stay before they are deleted from storage."
                   value={r.viewOnceHours}
                   min={1}
                   max={720}
@@ -83,6 +94,7 @@ export function DataCard({ view }: { view: SettingsView }) {
               </div>
               <Toggle
                 label="Remove a webhook payload once it was delivered"
+                info="Deletes the message text from a webhook event after it was delivered. It saves space, but the event cannot be sent again."
                 help="Keeps less message text on the server. A cleared event cannot be sent again."
                 checked={r.clearWebhookPayloadOnSuccess}
                 disabled={off}
