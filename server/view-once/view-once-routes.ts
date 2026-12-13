@@ -1,4 +1,3 @@
-import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
@@ -10,6 +9,7 @@ import {
 } from '@allov/shared';
 import { recordAudit } from '../audit/audit-service.js';
 import { authenticatePrincipal, authorize, requirePrincipal } from '../http/principal.js';
+import { serveStored } from '../media/media-serve.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { diagnoseCapture } from '../system/capture-diagnostics.js';
@@ -53,18 +53,12 @@ export function registerViewOnceRoutes(app: FastifyInstance, ctx: AppContext): v
       const row = await getViewOnceRow(ctx.database.db, principal.workspaceId, request.params.id);
       const bucket = await bucketFor(ctx, principal.workspaceId);
       if (!row.storageKey || !bucket) throw new AppError('media_unavailable');
-      const upstream = await bucket.get(row.storageKey).catch(() => {
-        throw new AppError('media_unavailable');
+      const served = await serveStored(reply, bucket, row.storageKey, {
+        mimetype: row.mimetype,
+        range: request.headers.range,
       });
-      if (!upstream.body) throw new AppError('media_unavailable');
-      return reply
-        .header(
-          'content-type',
-          (row.mimetype ?? 'application/octet-stream').split(';')[0] ?? 'application/octet-stream',
-        )
-        .header('cache-control', 'private, max-age=300')
-        .header('x-content-type-options', 'nosniff')
-        .send(Readable.fromWeb(upstream.body as never));
+      if (!served) throw new AppError('media_unavailable');
+      return reply;
     },
   );
 

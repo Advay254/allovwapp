@@ -6,7 +6,8 @@ import { viewOnceCaptures } from '../db/schema.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { describeError } from '../lib/log.js';
-import { readStream } from '../messages/message-inbound-media.js';
+import { largestFileBytes, tooLargeText } from '../media/media-limit.js';
+import { once, spool, TooLarge, transfer, type Spooled } from '../media/media-spool.js';
 import type { InboundMessage, ProviderConnection } from '../provider/provider-index.js';
 import { getSettings } from '../settings/settings-store.js';
 import type { SessionRef } from '../sessions/session-supervisor.js';
@@ -15,8 +16,6 @@ import { publish } from '../events/event-bus.js';
 import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
 
 type Row = typeof viewOnceCaptures.$inferSelect;
-
-const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
 export function toViewOnceItem(row: Row): ViewOnceItem {
   return {
@@ -48,6 +47,17 @@ function extensionOf(mimetype: string | null): string {
  * saving is switched off or no bucket is set up. Never throws: a failure is logged.
  */
 export async function captureViewOnce(
+  ctx: AppContext,
+  session: SessionRef,
+  conn: ProviderConnection | null,
+  message: InboundMessage,
+): Promise<void> {
+  await once(`view-once:${session.id}:${message.providerMessageId}`, () =>
+    capture(ctx, session, conn, message),
+  );
+}
+
+async function capture(
   ctx: AppContext,
   session: SessionRef,
   conn: ProviderConnection | null,
@@ -116,28 +126,33 @@ export async function captureViewOnce(
       await noteFailure('Not saved: the session was not connected when it arrived.');
       return;
     }
-    let data: Buffer;
+    const id = randomUUID();
+    const mimetype = held.media.mimetype ?? 'application/octet-stream';
+    const limit = await largestFileBytes(ctx, session.workspaceId);
+    let file: Spooled;
     try {
-      data = await readStream(await conn.downloadMedia(held.media), MAX_FILE_BYTES);
+      file = await transfer(async () => spool(await conn.downloadMedia(held.media), limit));
     } catch (err) {
       ctx.logger.warn(
         { err: describeError(err), sessionId: session.id },
         'Could not download a view once file',
       );
-      const tooLarge = err instanceof Error && /larger than the allowed/i.test(err.message);
       await noteFailure(
-        tooLarge
-          ? 'Not saved: the file is larger than 30 MB.'
+        err instanceof TooLarge
+          ? `Not saved: ${tooLargeText(limit)}`
           : message.fromMe
             ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
             : 'Not saved: WhatsApp no longer had the file.',
       );
       return;
     }
-    const id = randomUUID();
-    const mimetype = held.media.mimetype ?? 'application/octet-stream';
+    const size = file.size;
     key = `${session.workspaceId}/view-once/${id}.${extensionOf(mimetype)}`;
-    await bucket.put(key, data, mimetype);
+    try {
+      await bucket.put(key, await file.blob(mimetype), mimetype);
+    } finally {
+      await file.remove();
+    }
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + settings.retention.viewOnceHours * 3_600_000);
@@ -155,7 +170,7 @@ export async function captureViewOnce(
         caption: held.caption,
         mimetype,
         storageKey: key,
-        size: data.length,
+        size,
         receivedAt: now,
         expiresAt,
       })
@@ -179,7 +194,7 @@ export async function captureViewOnce(
       kind: held.kind,
       caption: held.caption,
       mimetype,
-      size: data.length,
+      size,
       receivedAt: now.toISOString(),
       expiresAt: expiresAt.toISOString(),
     });
