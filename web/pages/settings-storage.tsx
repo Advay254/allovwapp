@@ -20,7 +20,7 @@ export function StorageCard({ view }: { view: SettingsView }) {
   return (
     <SectionCard
       title="Storage"
-      description="An S3 compatible bucket (Cloudflare R2, Backblaze B2, MinIO, AWS) that keeps status pictures and videos. Without it statuses are listed but their files are not kept."
+      description="An S3 compatible bucket (Cloudflare R2, Backblaze B2, MinIO, AWS) that keeps chat, status and view once files and your uploads, never the database. Without it status files are not kept, and a failed send with an uploaded file cannot be retried."
       view={view}
       build={(d) => ({ storage: d.storage, ...(secret ? { storageSecretAccessKey: secret } : {}) })}
     >

@@ -6,6 +6,7 @@ import { useSettings } from './settings-section';
 import { AiCard, FlowLimitsCard, FlowSecretsCard } from './settings-flows';
 import { McpCard } from './settings-mcp';
 import { StorageCard } from './settings-storage';
+import { ToolsCard } from './settings-tools';
 
 export function SettingsPlatform({ workspaceId }: { workspaceId?: string }) {
   const settings = useSettings();
@@ -21,6 +22,7 @@ export function SettingsPlatform({ workspaceId }: { workspaceId?: string }) {
       <FlowSecretsCard view={settings.data} />
       <McpCard view={settings.data} />
       <StorageCard view={settings.data} />
+      <ToolsCard view={settings.data} />
       <DataCard view={settings.data} />
     </>
   );

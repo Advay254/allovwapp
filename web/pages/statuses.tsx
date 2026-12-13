@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { VideoPlayer } from '../components/video-player';
 import { Link } from 'react-router-dom';
 import type { GatewaySessionList, StatusList } from '@allov/shared';
 import { Banner } from '../components/banner';
@@ -83,15 +84,15 @@ export function StatusesPage() {
                       />
                     ) : null}
                     {item.hasFile && item.type === 'video' ? (
-                      <video
+                      <VideoPlayer
                         src={`/api/v1/statuses/${item.id}/file`}
-                        controls
-                        preload="none"
                         className="mb-2 max-h-64 w-full rounded-md"
                       />
                     ) : null}
                     {!item.hasFile && item.type !== 'text' ? (
-                      <p className="mb-2 text-sm text-muted">The {item.type} file was not kept.</p>
+                      <p className="mb-2 text-sm text-muted">
+                        The {item.type} file was not kept. {item.failure}
+                      </p>
                     ) : null}
                     {item.text ? (
                       <p className="whitespace-pre-wrap break-words text-sm text-ink">

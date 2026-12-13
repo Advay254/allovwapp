@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { VideoPlayer } from '../components/video-player';
 import { ArrowLeft, Paperclip, Pencil, Reply, Send, SmilePlus, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -58,16 +59,7 @@ function MediaFile({ message, url }: { message: MessageDto; url: string }) {
       />
     );
   else if (message.type === 'video')
-    file = (
-      <video
-        src={url}
-        controls
-        preload="metadata"
-        playsInline
-        onError={() => setFailed(true)}
-        className="mb-1 max-h-64 rounded-md"
-      />
-    );
+    file = <VideoPlayer src={url} className="mb-1 max-h-64 rounded-md" />;
   else if (message.type === 'audio' || message.type === 'voice')
     file = (
       <audio

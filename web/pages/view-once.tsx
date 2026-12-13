@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import { VideoPlayer } from '../components/video-player';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -112,12 +113,7 @@ export function ViewOncePage() {
                       />
                     ) : null}
                     {item.hasFile && item.kind === 'video' ? (
-                      <video
-                        src={url}
-                        controls
-                        preload="none"
-                        className="mb-2 max-h-64 w-full rounded-md"
-                      />
+                      <VideoPlayer src={url} className="mb-2 max-h-64 w-full rounded-md" />
                     ) : null}
                     {item.hasFile && item.kind === 'audio' ? (
                       <audio src={url} controls preload="none" className="mb-2 w-full" />

@@ -217,16 +217,16 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                     inputMode="numeric"
                     autoComplete="off"
                     value={phone}
-                    maxLength={15}
+                    maxLength={20}
                     placeholder="254712345678"
                     error={
                       phone && phoneInvalid
                         ? 'Use digits only, with the country code, 7 to 15 digits.'
                         : null
                     }
-                    helper="The number you are linking. No plus sign, spaces or dashes."
+                    helper="The number you are linking, starting with the country code."
                     onChange={(event) => {
-                      setPhone(event.target.value.trim());
+                      setPhone(event.target.value.replace(/[\s+()-]/g, '').replace(/^00/, ''));
                       start.reset();
                     }}
                   />
