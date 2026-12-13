@@ -99,6 +99,8 @@ export const StatusItemSchema = Type.Object({
   mimetype: NullableString,
   size: Type.Union([Type.Integer(), Type.Null()]),
   hasFile: Type.Boolean(),
+  /** Why the file of this status was not kept, in plain words. */
+  failure: NullableString,
   postedAt: Type.String(),
   expiresAt: Type.String(),
 });

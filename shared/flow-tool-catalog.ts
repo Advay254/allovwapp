@@ -73,7 +73,7 @@ export const FLOW_UTILITIES: readonly FlowToolInfo[] = [
   {
     id: 'download',
     label: 'Download a video or audio',
-    help: 'Gets a file from a social media link through your Cobalt server (COBALT_API_URL). Answers with the file in url.',
+    help: 'Gets a file from a social media link through your download server (Settings, Tools). Answers with the file in url.',
     inputLabel: 'Link to the video or post',
     inputHelp: 'For example {{trigger.args}}.',
     optionLabel: 'Get',

@@ -26,6 +26,7 @@ export const DASHBOARD_PATHS = [
   '/sessions',
   '/chats',
   '/statuses',
+  '/view-once',
   '/messages',
   '/api-keys',
   '/webhooks',
@@ -170,6 +171,9 @@ export const LINK_LIMITS = {
 } as const;
 
 export const WEBHOOK_MAX_ATTEMPTS = 8;
+
+/** The "Largest file" setting. The ceiling is the safe limit for WhatsApp media. */
+export const MEDIA_LIMITS = { defaultMb: 30, minMb: 1, ceilingMb: 50 } as const;
 
 // ---------------------------------------------------------------------------------------------
 // Platform (v1.2.0)

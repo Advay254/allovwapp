@@ -1,3 +1,4 @@
+import { MEDIA_LIMITS } from './constants.js';
 import { Type, type Static, type TObject, type TProperties } from '@sinclair/typebox';
 
 /**
@@ -145,6 +146,20 @@ export const McpSettingsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export const ToolSettingsSchema = Type.Object(
+  {
+    largestFileMb: int(
+      MEDIA_LIMITS.minMb,
+      MEDIA_LIMITS.ceilingMb,
+      'Largest file that may be sent, received or downloaded, in megabytes.',
+    ),
+    cobaltUrl: Type.String({ maxLength: 300, description: 'Download server address (Cobalt).' }),
+    maxConversions: int(1, 4, 'Sticker videos converted at the same time.'),
+    conversionSeconds: int(10, 120, 'Longest time one conversion may take, in seconds.'),
+  },
+  { additionalProperties: false },
+);
+
 export const SettingsSchema = Type.Object(
   {
     security: SecuritySettingsSchema,
@@ -154,6 +169,7 @@ export const SettingsSchema = Type.Object(
     flows: FlowSettingsSchema,
     ai: AiSettingsSchema,
     mcp: McpSettingsSchema,
+    tools: ToolSettingsSchema,
   },
   { additionalProperties: false },
 );
@@ -180,6 +196,9 @@ export const SettingsPatchSchema = Type.Object(
     flows: Type.Optional(partial(FlowSettingsSchema)),
     ai: Type.Optional(partial(AiSettingsSchema)),
     mcp: Type.Optional(partial(McpSettingsSchema)),
+    tools: Type.Optional(partial(ToolSettingsSchema)),
+    /** Write only. Empty removes it. */
+    cobaltApiKey: Type.Optional(Type.String({ maxLength: 500 })),
     /** Write only. Empty removes it. */
     aiApiKey: Type.Optional(Type.String({ maxLength: 500 })),
     /** Write only. A name with an empty value is removed. Names are letters, digits and underscores. */
@@ -200,6 +219,7 @@ export const SettingsPatchSchema = Type.Object(
 export type SettingsPatch = Static<typeof SettingsPatchSchema>;
 
 export const SettingsViewSchema = Type.Object({
+  downloadKeySet: Type.Boolean(),
   values: SettingsSchema,
   defaults: SettingsSchema,
   /** The secret itself is never returned, only whether one is stored. */
@@ -256,6 +276,12 @@ export const SETTINGS_DEFAULTS: Settings = {
   },
   ai: { baseUrl: '', model: '', allowPrivateNetwork: false },
   mcp: { enabled: true },
+  tools: {
+    largestFileMb: MEDIA_LIMITS.defaultMb,
+    cobaltUrl: '',
+    maxConversions: 2,
+    conversionSeconds: 60,
+  },
 };
 
 /** Cross field rules the schema cannot express. Returns a sentence, or null when fine. */

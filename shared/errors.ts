@@ -112,6 +112,7 @@ export const ERROR_CODES = {
     message: 'That Idempotency-Key was already used for a different request.',
   },
   media_too_large: { status: 413, message: 'The file is larger than the allowed size.' },
+  transfers_busy: { status: 503, message: 'Too many files are moving at once. Try again shortly.' },
   media_unsupported: { status: 400, message: 'That file type cannot be sent.' },
   media_fetch_failed: {
     status: 422,

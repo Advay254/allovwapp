@@ -156,9 +156,20 @@ export const FlowExecutionSummarySchema = Type.Object({
   failedStep: Type.Union([Type.String(), Type.Null()]),
 });
 
+const RunLinkSchema = Type.Union([
+  Type.Object({ flowId: Type.String(), executionId: Type.String() }),
+  Type.Null(),
+]);
+
 export const FlowExecutionDetailSchema = Type.Composite([
   FlowExecutionSummarySchema,
-  Type.Object({ detail: Type.Record(Type.String(), Type.Unknown()) }),
+  Type.Object({
+    detail: Type.Record(Type.String(), Type.Unknown()),
+    /** The failed run that started this error flow run. */
+    sourceRun: RunLinkSchema,
+    /** The error flow run that this failed run started. */
+    errorRun: RunLinkSchema,
+  }),
 ]);
 
 export const FlowTestResultSchema = Type.Object({
