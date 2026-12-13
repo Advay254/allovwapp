@@ -12,9 +12,10 @@ import { getSettings } from '../settings/settings-store.js';
  */
 
 const TIMEOUT_MS = 30_000;
+const PUT_TIMEOUT_MS = 180_000;
 
 export interface Bucket {
-  put(key: string, data: Buffer, mimetype: string): Promise<void>;
+  put(key: string, data: Buffer | Blob, mimetype: string): Promise<void>;
   /** Reads a file. A range such as `bytes=0-1023` returns only that part, with status 206. */
   get(key: string, range?: string): Promise<Response>;
   remove(key: string): Promise<void>;
@@ -38,15 +39,32 @@ export function makeBucket(settings: Settings['storage'], secret: string): Bucke
     service: 's3',
   });
   const root = base(settings);
-  const call = (key: string, init: RequestInit): Promise<Response> =>
-    client.fetch(objectUrl(root, key), { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  // The timeout covers the wait for an answer only. Ending it then lets a large file stream to a
+  // slow phone for as long as it needs.
+  const call = async (
+    key: string,
+    init: RequestInit,
+    timeoutMs = TIMEOUT_MS,
+  ): Promise<Response> => {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
+    try {
+      return await client.fetch(objectUrl(root, key), { ...init, signal: abort.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   return {
     async put(key, data, mimetype) {
-      const response = await call(key, {
-        method: 'PUT',
-        body: new Uint8Array(data),
-        headers: { 'content-type': mimetype },
-      });
+      const response = await call(
+        key,
+        {
+          method: 'PUT',
+          body: data instanceof Blob ? data : new Uint8Array(data),
+          headers: { 'content-type': mimetype },
+        },
+        PUT_TIMEOUT_MS,
+      );
       if (!response.ok) throw new Error(`Storage answered ${response.status} when saving a file.`);
     },
     async get(key, range) {
