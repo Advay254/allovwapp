@@ -15,13 +15,15 @@ import {
 } from '@allov/shared';
 import { contactsPage } from '../chats/chat-store.js';
 import { authenticatePrincipal, authorize, requirePrincipal } from '../http/principal.js';
+import { largestFileBytes } from '../media/media-limit.js';
+import { liveFile } from '../media/media-live.js';
+import { serveLocal, serveStored } from '../media/media-serve.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { phoneFromJid } from '../lib/phone.js';
 import type { MediaInfo } from '../provider/provider-index.js';
 import { getSessionRow } from '../sessions/session-service.js';
 import { deleteMessage, editMessage, reactTo, readChat, setPresence } from './message-actions.js';
-import { openInboundMedia } from './message-inbound-media.js';
 import { getMessageRow } from './message-store.js';
 
 function csvCell(value: string): string {
@@ -147,52 +149,43 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
         kind: row.type,
         mimetype: row.mediaMimetype,
       }) as unknown as MediaInfo;
-      let stream: Readable | null = null;
-      let status = 200;
-      const headers: Record<string, string> = {};
       const range = typeof request.headers.range === 'string' ? request.headers.range : undefined;
-      // The copy in storage comes first and supports ranges, which video players need.
-      if (row.mediaKey) {
-        const bucket = await bucketFor(ctx, principal.workspaceId);
-        const stored = bucket ? await bucket.get(row.mediaKey, range).catch(() => null) : null;
-        if (stored?.body) {
-          stream = Readable.fromWeb(stored.body as never);
-          status = stored.status === 206 ? 206 : 200;
-          for (const name of ['content-length', 'content-range']) {
-            const value = stored.headers.get(name);
-            if (value) headers[name] = value;
-          }
-          headers['accept-ranges'] = 'bytes';
-        }
-      }
-      if (!stream && row.mediaData) {
-        stream = Readable.from(row.mediaData);
-        headers['content-length'] = String(row.mediaData.length);
-      }
-      if (!stream) {
-        if (!row.mediaInfo) throw new AppError('media_unavailable');
-        stream = await openInboundMedia(row.sessionId, info);
-        headers['accept-ranges'] = 'none';
-      }
       const name = (row.mediaFilename ?? `file-${row.id}`)
         .replace(/[^A-Za-z0-9._-]/g, '_')
         .slice(0, 120);
-      const inline =
-        info.kind === 'image' ||
-        info.kind === 'video' ||
-        info.kind === 'audio' ||
-        info.kind === 'sticker';
-      return reply
-        .status(status)
-        .headers(headers)
-        .header(
-          'content-type',
-          (info.mimetype ?? 'application/octet-stream').split(';')[0] ?? 'application/octet-stream',
-        )
-        .header('content-disposition', `${inline ? 'inline' : 'attachment'}; filename="${name}"`)
-        .header('cache-control', 'private, no-store')
-        .header('x-content-type-options', 'nosniff')
-        .send(stream);
+      const inline = ['image', 'video', 'audio', 'sticker'].includes(info.kind);
+      const options = {
+        mimetype: info.mimetype ?? row.mediaMimetype,
+        range,
+        disposition: `${inline ? 'inline' : 'attachment'}; filename="${name}"`,
+      };
+      // The copy in storage comes first.
+      if (row.mediaKey) {
+        const bucket = await bucketFor(ctx, principal.workspaceId);
+        if (bucket && (await serveStored(reply, bucket, row.mediaKey, options))) return reply;
+      }
+      // Rows from before files left the database, until the move job has copied them.
+      const legacy = row.mediaData;
+      if (legacy) {
+        await serveLocal(
+          reply,
+          {
+            size: legacy.length,
+            read: (start = 0, end = legacy.length - 1) =>
+              Readable.from([legacy.subarray(start, end + 1)]),
+          },
+          options,
+        );
+        return reply;
+      }
+      if (!row.mediaInfo) throw new AppError('media_unavailable');
+      const limit = await largestFileBytes(ctx, principal.workspaceId);
+      const file = await liveFile(row.id, row.sessionId, info, limit).catch((err: unknown) => {
+        if (err instanceof AppError) throw err;
+        throw new AppError('media_unavailable');
+      });
+      await serveLocal(reply, file, options);
+      return reply;
     },
   );
 

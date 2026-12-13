@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { removeStoredMedia } from './message-media-store.js';
 import { MAX_TEXT_LENGTH } from '@allov/shared';
 import { messages } from '../db/schema.js';
 import { publish } from '../events/event-bus.js';
@@ -89,19 +90,24 @@ export async function applyDelete(
   event: Extract<ProviderEvent, { kind: 'message.deleted' }>,
 ): Promise<void> {
   const db = ctx.database.db;
+  const target = and(
+    eq(messages.sessionId, session.id),
+    // Naming the direction lets the lookup use the provider id index.
+    inArray(messages.direction, ['inbound', 'outbound']),
+    eq(messages.providerMessageId, event.providerMessageId),
+  );
+  const stored = await db.select({ key: messages.mediaKey }).from(messages).where(target);
   const rows = await db
     .update(messages)
-    .set({ deletedAt: new Date(), text: null, mediaInfo: null, mediaData: null })
-    .where(
-      and(
-        eq(messages.sessionId, session.id),
-        // Naming the direction lets the lookup use the provider id index.
-        inArray(messages.direction, ['inbound', 'outbound']),
-        eq(messages.providerMessageId, event.providerMessageId),
-      ),
-    )
+    .set({ deletedAt: new Date(), text: null, mediaInfo: null, mediaData: null, mediaKey: null })
+    .where(target)
     .returning({ id: messages.id });
   if (!rows[0]) return;
+  await removeStoredMedia(
+    ctx,
+    session.workspaceId,
+    stored.map((row) => row.key),
+  );
   publish(ctx, {
     workspaceId: session.workspaceId,
     type: 'message',

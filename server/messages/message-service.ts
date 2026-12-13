@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { MessageDto, SendableType, Settings } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
@@ -11,6 +11,8 @@ import { getSessionRow } from '../sessions/session-service.js';
 import { fingerprint, messageGuard } from './message-guard.js';
 import { DEFAULT_STICKER_META } from './message-sticker.js';
 import { resolveMedia } from './message-media-detect.js';
+import { tooLargeError } from '../media/media-limit.js';
+import { NO_STORAGE_NOTE, type UploadStore } from './message-uploads.js';
 import {
   assertStickerMimetype,
   fileNameFromUrl,
@@ -43,6 +45,8 @@ export interface SendRequest {
   url?: string | undefined;
   fileName?: string | undefined;
   upload?: { data: Buffer; mimetype: string } | undefined;
+  /** Required with `upload`. The bytes never go to the database. */
+  uploads?: UploadStore | undefined;
   latitude?: number | undefined;
   longitude?: number | undefined;
   placeName?: string | undefined;
@@ -163,7 +167,8 @@ async function prepare(request: SendRequest): Promise<Prepared> {
   if (request.upload) {
     if (request.upload.data.length === 0)
       throw new AppError('validation_failed', { message: 'The file is empty.' });
-    if (request.upload.data.length > request.maxMediaBytes) throw new AppError('media_too_large');
+    if (request.upload.data.length > request.maxMediaBytes)
+      throw tooLargeError(request.maxMediaBytes);
     const fileName = safeFileName(request.fileName, request.type);
     if (request.type === 'sticker') {
       const mimetype = normalizeMimetype(request.upload.mimetype);
@@ -266,10 +271,22 @@ export async function queueMessage(
 
   const chatId = request.to.chatId;
   messageGuard.admit(session.id, chatId, content, request.rules);
+  const id = randomUUID();
+  let mediaKey: string | null = null;
   try {
+    if (request.upload) {
+      if (!request.uploads) throw new Error('No upload store was given.');
+      mediaKey = await request.uploads.save(
+        id,
+        request.upload.data,
+        prepared.mimetype ?? request.upload.mimetype,
+        prepared.fileName ?? 'file',
+      );
+    }
     const rows = await db
       .insert(messages)
       .values({
+        id,
         workspaceId: request.workspaceId,
         sessionId: session.id,
         direction: 'outbound',
@@ -277,7 +294,8 @@ export async function queueMessage(
         type: prepared.type ?? request.type,
         text: prepared.text,
         mediaRef: prepared.mediaRef,
-        mediaData: request.upload?.data ?? null,
+        mediaKey,
+        mediaNote: request.upload && !mediaKey ? NO_STORAGE_NOTE : null,
         mediaMimetype: prepared.mimetype,
         mediaFilename: prepared.fileName,
         mediaSize: request.upload?.data.length ?? null,
@@ -295,6 +313,7 @@ export async function queueMessage(
     return { message: toMessageDto(row), replay: false };
   } catch (err) {
     messageGuard.release(session.id, chatId, content);
+    if (request.upload) await request.uploads?.discard(id, mediaKey);
     if ((err as { code?: string }).code === '23505' && request.idempotencyKey) {
       const earlier = await findByKey(db, request.workspaceId, request.idempotencyKey);
       if (earlier) return resolveReplay(earlier, requestHash);

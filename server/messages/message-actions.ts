@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
+import { removeStoredMedia } from './message-media-store.js';
 import type { MessageDto, PresenceState } from '@allov/shared';
 import { messages } from '../db/schema.js';
 import { markChatRead } from '../chats/chat-store.js';
@@ -81,6 +82,7 @@ export async function reactTo(
     })
     .where(eq(messages.id, row.id))
     .returning();
+  await removeStoredMedia(ctx, workspaceId, [row.mediaKey]);
   announce(ctx, row);
   return toMessageDto(rows[0] ?? row);
 }
@@ -132,7 +134,7 @@ export async function deleteMessage(
   await conn.deleteForEveryone(refOf(row));
   const rows = await ctx.database.db
     .update(messages)
-    .set({ deletedAt: new Date(), text: null, mediaData: null, mediaInfo: null })
+    .set({ deletedAt: new Date(), text: null, mediaData: null, mediaInfo: null, mediaKey: null })
     .where(eq(messages.id, row.id))
     .returning();
   announce(ctx, row);

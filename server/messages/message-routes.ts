@@ -16,6 +16,8 @@ import type { MessageDto } from '@allov/shared';
 import { parseRecipient } from '../lib/phone.js';
 import { publish } from '../events/event-bus.js';
 import { normalizeMimetype } from './message-media.js';
+import { CEILING_BYTES, largestFileBytes, tooLargeError } from '../media/media-limit.js';
+import { uploadStore } from './message-uploads.js';
 import { getMessage, listMessages } from './message-store.js';
 import { parseIdempotencyKey, queueMessage } from './message-service.js';
 import { getSettings } from '../settings/settings-store.js';
@@ -91,7 +93,7 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
         stickerAuthor: body.stickerAuthor,
         simulate: body.simulate,
         idempotencyKey: parseIdempotencyKey(request.headers[IDEMPOTENCY_HEADER.toLowerCase()]),
-        maxMediaBytes: ctx.config.maxMediaBytes,
+        maxMediaBytes: await largestFileBytes(ctx, principal.workspaceId),
         rules: settings.messaging,
       });
       if (!result.replay) announceQueued(ctx, principal.workspaceId, result.message);
@@ -108,15 +110,23 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
   void app.register(async (scope) => {
     scope.addContentTypeParser(
       '*',
-      { parseAs: 'buffer', bodyLimit: ctx.config.maxMediaBytes },
+      { parseAs: 'buffer', bodyLimit: CEILING_BYTES },
       (_request, body, done) => done(null, body),
     );
     const upload = scope.withTypeProvider<TypeBoxTypeProvider>();
     upload.post(
       '/sessions/:id/messages/upload',
       {
-        onRequest: guard,
-        bodyLimit: ctx.config.maxMediaBytes,
+        // The setting is checked from the declared length, after sign in and before the body is read.
+        onRequest: [
+          guard,
+          async (request) => {
+            const principal = requirePrincipal(request);
+            const limit = await largestFileBytes(ctx, principal.workspaceId);
+            if (Number(request.headers['content-length'] ?? 0) > limit) throw tooLargeError(limit);
+          },
+        ],
+        bodyLimit: CEILING_BYTES,
         schema: {
           params: IdParamsSchema,
           querystring: UploadQuerySchema,
@@ -151,8 +161,9 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
           simulate: query.simulate,
           rules: settings.messaging,
           upload: { data, mimetype: normalizeMimetype(request.headers['content-type']) },
+          uploads: uploadStore(ctx, principal.workspaceId, request.params.id),
           idempotencyKey: parseIdempotencyKey(request.headers[IDEMPOTENCY_HEADER.toLowerCase()]),
-          maxMediaBytes: ctx.config.maxMediaBytes,
+          maxMediaBytes: await largestFileBytes(ctx, principal.workspaceId),
         });
         if (!result.replay) announceQueued(ctx, principal.workspaceId, result.message);
         if (result.replay) {

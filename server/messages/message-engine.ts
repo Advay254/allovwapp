@@ -1,4 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { largestFileBytes } from '../media/media-limit.js';
+import { bucketFor } from '../storage/storage-s3.js';
+import { dropPendingUpload, pendingUpload } from './message-uploads.js';
 import type { Settings } from '@allov/shared';
 import { messages, resendStore } from '../db/schema.js';
 import { touchChat } from '../chats/chat-store.js';
@@ -276,10 +279,12 @@ export class MessageEngine {
         })
         .where(and(eq(messages.id, row.id), eq(messages.status, 'queued')))
         .returning();
-      if (updated[0] && 'data' in input && Buffer.isBuffer(input.data)) {
+      dropPendingUpload(row.id);
+      if (updated[0] && !row.mediaKey && 'data' in input && Buffer.isBuffer(input.data)) {
         void saveOutboundMedia(
           this.ctx,
           row.workspaceId,
+          row.sessionId,
           row.id,
           input.data,
           'mimetype' in input && typeof input.mimetype === 'string'
@@ -335,8 +340,16 @@ export class MessageEngine {
         })
         .where(and(eq(messages.id, row.id), eq(messages.status, 'queued')))
         .returning();
+      dropPendingUpload(row.id);
       if (failed[0]) await this.inbound.statuses.announce(failed[0]);
     }
+  }
+
+  private async storedFile(row: MessageRow): Promise<Buffer> {
+    const bucket = await bucketFor(this.ctx, row.workspaceId);
+    const stored = bucket ? await bucket.get(row.mediaKey ?? '').catch(() => null) : null;
+    if (!stored) throw new SendRefused('The file could not be read from storage.');
+    return Buffer.from(await stored.arrayBuffer());
   }
 
   private async quoted(row: MessageRow): Promise<QuotedRef | undefined> {
@@ -406,9 +419,13 @@ export class MessageEngine {
     ) {
       throw new SendRefused('This message type cannot be sent.');
     }
-    let data = row.mediaData;
+    let data = row.mediaKey ? await this.storedFile(row) : pendingUpload(row.id);
+    // Rows queued by an earlier version still hold their file in the database.
+    data ??= row.mediaData;
     let mimetype = row.mediaMimetype ?? '';
     if (!data) {
+      if (row.mediaRef?.startsWith('upload:'))
+        throw new SendRefused('The uploaded file is no longer available. Attach it again.');
       if (!row.mediaRef || !isMediaType(row.type))
         throw new SendRefused('The file for this message is missing.');
       if (row.mediaRef.startsWith('message:')) {
@@ -422,7 +439,7 @@ export class MessageEngine {
           throw new SendRefused('The picture to turn into a sticker is no longer available.');
         data = await readStream(
           await openInboundMedia(source.sessionId, info),
-          this.ctx.config.maxMediaBytes,
+          await largestFileBytes(this.ctx, row.workspaceId),
         ).catch(() => {
           throw new SendRefused('The picture could not be fetched from WhatsApp.');
         });
@@ -430,7 +447,10 @@ export class MessageEngine {
         if (info.kind === 'image' && !mimetype.startsWith('image/')) mimetype = 'image/jpeg';
         if (info.kind === 'sticker') mimetype = 'image/webp';
       } else {
-        const downloaded = await downloadMedia(row.mediaRef, this.ctx.config.maxMediaBytes);
+        const downloaded = await downloadMedia(
+          row.mediaRef,
+          await largestFileBytes(this.ctx, row.workspaceId),
+        );
         data = downloaded.data;
         mimetype = downloaded.mimetype;
       }
@@ -449,10 +469,16 @@ export class MessageEngine {
     switch (sendType) {
       case 'sticker': {
         const meta = (row.meta?.['sticker'] ?? {}) as { pack?: string; author?: string };
-        const webp = await makeSticker(data, mimetype, {
-          pack: meta.pack ?? DEFAULT_STICKER_META.pack,
-          author: meta.author ?? DEFAULT_STICKER_META.author,
-        });
+        const { tools } = await getSettings(this.ctx).forWorkspace(row.workspaceId);
+        const webp = await makeSticker(
+          data,
+          mimetype,
+          {
+            pack: meta.pack ?? DEFAULT_STICKER_META.pack,
+            author: meta.author ?? DEFAULT_STICKER_META.author,
+          },
+          tools,
+        );
         return { ...base, type: 'sticker', data: webp };
       }
       case 'image':
