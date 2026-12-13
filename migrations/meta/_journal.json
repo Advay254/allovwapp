@@ -57,6 +57,20 @@
       "when": 1768200000000,
       "tag": "0007_chat_media",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1768800000000,
+      "tag": "0008_status_failure",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1769400000000,
+      "tag": "0009_run_links",
+      "breakpoints": true
     }
   ]
 }
