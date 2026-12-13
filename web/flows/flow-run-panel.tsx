@@ -1,4 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import { runtimeConfig } from '../lib/config';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { FlowExecutionDetail, FlowExecutionSummary, GatewaySessionList } from '@allov/shared';
@@ -149,6 +151,8 @@ export function TestPanel({ flowId, triggerType, needsSession, onResult, disable
         errorMessage: result.message,
         light: false,
         failedStep: null,
+        sourceRun: null,
+        errorRun: null,
         detail: { steps: done },
       });
     },
@@ -268,7 +272,9 @@ export function ExecutionsPanel({
   flowId: string;
   onOpen: (detail: FlowExecutionDetail | null) => void;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(params.get('run'));
+  const { prefix } = runtimeConfig();
   const list = useQuery({
     queryKey: ['flow-executions', flowId],
     queryFn: () => api.get<{ items: FlowExecutionSummary[] }>(`/flows/${flowId}/executions`),
@@ -330,6 +336,23 @@ export function ExecutionsPanel({
               kind of run in the flow's Settings to keep it next time.
             </p>
           ) : null}
+          <div className="flex flex-wrap gap-4">
+            {[
+              { link: detail.data.sourceRun, label: 'Open the run that failed' },
+              { link: detail.data.errorRun, label: 'Open the error flow run' },
+            ].map(({ link, label }) =>
+              link ? (
+                <Link
+                  key={label}
+                  to={`${prefix}/flows/${link.flowId}?panel=runs&run=${link.executionId}`}
+                  reloadDocument
+                  className="inline-flex min-h-11 items-center text-sm text-link"
+                >
+                  {label}
+                </Link>
+              ) : null,
+            )}
+          </div>
           <StepList steps={stepsOf(detail.data)} />
         </div>
       ) : null}
