@@ -21,6 +21,8 @@ export interface ExecutionInput {
   returns: unknown;
   /** A light record: steps and outcomes only, no trigger data and no step outputs. */
   light?: boolean;
+  runId?: string;
+  sourceRunId?: string | null;
 }
 
 /** Runs kept for each flow, whichever kind. Fixed on purpose, so storage stays small. */
@@ -70,6 +72,8 @@ export async function saveExecution(db: Executor, input: ExecutionInput): Promis
         durationMs: finishedAt.getTime() - input.startedAt.getTime(),
         errorMessage: input.message ? input.message.slice(0, 500) : null,
         detail: JSON.parse(detail) as Record<string, unknown>,
+        runId: input.runId ?? null,
+        sourceRunId: input.sourceRunId ?? null,
       })
       .returning({ id: flowExecutions.id });
     const newest = await tx

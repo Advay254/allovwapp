@@ -1,4 +1,6 @@
 import { FLOW_UTILITY_IDS } from '@allov/shared';
+import { getSettings } from '../settings/settings-store.js';
+import { downloadServer } from '../tools/tool-download-server.js';
 import { GuardError, guardedRequest } from '../lib/net-guard.js';
 import { render } from './flow-resolve.js';
 import {
@@ -62,6 +64,9 @@ export const toolNode: NodeExecutor = async (_node, config, run) => {
         option: render(str(config['option']), run).trim(),
       },
       http,
+      name === 'download'
+        ? await downloadServer(getSettings(run.services.ctx), run.workspaceId)
+        : null,
     );
     return { output };
   } catch (err) {

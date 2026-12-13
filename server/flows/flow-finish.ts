@@ -78,6 +78,8 @@ export async function finishRun(
         message,
         returns: result?.returns ?? null,
         light,
+        runId: state.runId,
+        sourceRunId: sourceRunOf(state.trigger),
       });
     }
     publish(ctx, {
@@ -93,6 +95,13 @@ export async function finishRun(
     host.warn(err, 'Could not record a flow run');
     return null;
   }
+}
+
+/** The id of the failed run that started an error flow run. */
+function sourceRunOf(trigger: TriggerData): string | null {
+  if (trigger.type !== 'trigger.error') return null;
+  const run = (trigger.data as { run?: { id?: unknown } } | null)?.run;
+  return typeof run?.id === 'string' ? run.id : null;
 }
 
 /** Hands a failed run to the error flow chosen in the failing flow's settings. */

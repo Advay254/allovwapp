@@ -1,4 +1,5 @@
 import type { SendableType } from '@allov/shared';
+import { largestFileBytes } from '../media/media-limit.js';
 import { parseRecipient } from '../lib/phone.js';
 import { AppError } from '../lib/app-error.js';
 import { limiter } from '../http/rate-limit.js';
@@ -133,7 +134,7 @@ export const sendNode: NodeExecutor = async (_node, config, run) => {
             }
           : undefined,
       simulate: true,
-      maxMediaBytes: run.services.ctx.config.maxMediaBytes,
+      maxMediaBytes: await largestFileBytes(run.services.ctx, run.workspaceId),
       rules: settings.messaging,
     });
     return { output: { ...preview, sent: true, messageId: message.id } };

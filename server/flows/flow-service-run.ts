@@ -153,3 +153,24 @@ export async function getExecution(db: Executor, workspaceId: string, flowId: st
   if (!rows[0]) throw new AppError('not_found');
   return rows[0];
 }
+
+/** The runs on the other end of an error report, when they are still kept. */
+export async function linkedRuns(
+  db: Executor,
+  workspaceId: string,
+  run: { runId: string | null; sourceRunId: string | null },
+) {
+  const find = async (column: 'runId' | 'sourceRunId', value: string | null) => {
+    if (!value) return null;
+    const rows = await db
+      .select({ flowId: flowExecutions.flowId, executionId: flowExecutions.id })
+      .from(flowExecutions)
+      .where(and(eq(flowExecutions.workspaceId, workspaceId), eq(flowExecutions[column], value)))
+      .limit(1);
+    return rows[0] ?? null;
+  };
+  return {
+    sourceRun: await find('runId', run.sourceRunId),
+    errorRun: await find('sourceRunId', run.runId),
+  };
+}

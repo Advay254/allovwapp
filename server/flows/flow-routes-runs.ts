@@ -9,7 +9,7 @@ import {
 } from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
 import { getFlow } from './flow-service.js';
-import { getExecution, listExecutions } from './flow-service-run.js';
+import { getExecution, linkedRuns, listExecutions } from './flow-service-run.js';
 import { flowsOverview } from './flow-overview.js';
 import { readProgress } from './flow-progress.js';
 import { flowRouteKit } from './flow-routes-kit.js';
@@ -89,6 +89,7 @@ export function registerFlowRunRoutes(app: FastifyInstance, ctx: AppContext): vo
         light: x.detail['light'] === true,
         failedStep: typeof x.detail['failedStep'] === 'string' ? x.detail['failedStep'] : null,
         detail: x.detail,
+        ...(await linkedRuns(ctx.database.db, p.workspaceId, x)),
       };
     },
   );

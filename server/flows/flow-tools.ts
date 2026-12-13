@@ -1,4 +1,4 @@
-/**
+import type { DownloadServer } from '../tools/tool-download-server.js'; /**
  * The ready made utilities of the Tool flow step. Each one calls a fixed public service with a
  * short request, and answers with the same fields:
  *
@@ -6,8 +6,7 @@
  *   text   a message that is ready to send
  *   url    a file address, for pictures and downloads (empty when there is none)
  *
- * The services need no account. Downloads need a Cobalt server, set with COBALT_API_URL (and
- * COBALT_API_KEY when it asks for one).
+ * The services need no account. Downloads need a Cobalt server, set in Settings, Tools.
  */
 
 export type ToolName =
@@ -199,16 +198,19 @@ function screenshot(input: ToolInput): ToolOutput {
   return { found: true, text: target, url, page: target };
 }
 
-async function download(input: ToolInput, http: ToolHttp): Promise<ToolOutput> {
-  const base = (process.env['COBALT_API_URL'] ?? '').trim();
-  if (!base) {
+async function download(
+  input: ToolInput,
+  http: ToolHttp,
+  server: DownloadServer | null,
+): Promise<ToolOutput> {
+  if (!server) {
     throw new ToolError(
       'not_configured',
-      'Downloads need a Cobalt server. Set COBALT_API_URL (and COBALT_API_KEY if it needs one).',
+      'Downloads need a download server. An owner or admin can add one in Settings, Tools.',
     );
   }
   const target = httpAddress(need(input, 'the address of a video or post'));
-  const key = (process.env['COBALT_API_KEY'] ?? '').trim();
+  const { url: base, key } = server;
   const res = await http(base, {
     method: 'POST',
     headers: {
@@ -251,6 +253,7 @@ export async function runTool(
   name: ToolName,
   input: ToolInput,
   http: ToolHttp,
+  server: DownloadServer | null = null,
 ): Promise<ToolOutput> {
   switch (name) {
     case 'shorten':
@@ -266,7 +269,7 @@ export async function runTool(
     case 'screenshot':
       return screenshot(input);
     case 'download':
-      return download(input, http);
+      return download(input, http, server);
   }
 }
 
