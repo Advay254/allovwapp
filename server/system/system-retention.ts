@@ -6,6 +6,7 @@ import { pruneChatData } from '../chats/chat-store.js';
 import type { AppContext } from '../lib/context.js';
 import type { Job } from '../lib/job-runner.js';
 import { removeChatMediaBefore } from '../messages/message-media-store.js';
+import { moveDatabaseFiles } from '../messages/message-uploads.js';
 import { pruneMessageData } from '../messages/message-prune.js';
 import { pruneMetrics } from '../metrics/metrics-collector.js';
 import { pruneSessionEvents } from '../sessions/session-service.js';
@@ -45,6 +46,7 @@ async function prune(ctx: AppContext): Promise<void> {
       let events = 0;
       let webhookEvents = 0;
       let flowRows = 0;
+      await moveDatabaseFiles(ctx);
       for (const workspaceId of await listAllWorkspaceIds(db)) {
         const hours = (await settings.forWorkspace(workspaceId)).retention.temporaryHours;
         const cutoff = new Date(Date.now() - hours * 3_600_000);
