@@ -492,6 +492,7 @@ export const statuses = allov.table(
     text: text('text'),
     mimetype: text('mimetype'),
     storageKey: text('storage_key'),
+    failure: text('failure'),
     size: integer('size'),
     postedAt: timestamptz('posted_at').notNull(),
     expiresAt: timestamptz('expires_at').notNull(),
@@ -586,6 +587,9 @@ export const flowExecutions = allov.table(
     durationMs: integer('duration_ms'),
     errorMessage: text('error_message'),
     detail: jsonb('detail').$type<Record<string, unknown>>().notNull(),
+    runId: text('run_id'),
+    /** For an error flow run: the run that failed and started it. */
+    sourceRunId: text('source_run_id'),
   },
   (t) => [index('flow_executions_flow_idx').on(t.flowId, t.kind, t.startedAt.desc())],
 );
