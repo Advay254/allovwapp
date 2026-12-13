@@ -45,5 +45,3 @@ services:
       - key: MAX_SESSIONS
         value: '3'
       # Largest sendable file in megabytes.
-      - key: MAX_MEDIA_MB
-        value: '16'

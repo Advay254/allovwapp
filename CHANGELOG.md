@@ -2,6 +2,25 @@
 
 ## 1.4.1
 
+### Fixed
+
+- **Pairing**: the linked device identity is `Ubuntu / Chrome / 20.0.04` again, listed on the phone as "Google Chrome (Ubuntu)". The desktop identity was rejected for new pairings. Sessions linked with it must be linked again.
+- QR codes use the library timing, so an expired code is no longer shown. A pairing code is requested only after the handshake. A refused WhatsApp Web version (405) is replaced by the one shipped with Baileys.
+- **Video and audio playback**: the security policy had no `media-src`, so the browser blocked every video and audio player. Status and view once files now support Range requests. A large file is no longer cut off after 30 seconds. Round video notes and album items are no longer dropped.
+- The View once page no longer answers 404 when opened or reloaded directly.
+
+### Changed
+
+- **No file bytes in the database**: uploads go to the bucket. Files left in `messages.media_data` are copied, checked and cleared by the hourly job. The column is dropped in a later release. Preview pictures are no longer stored with resend copies.
+- **Largest file** is a setting under Settings, Tools (default 30 MB, at most 50). `MAX_MEDIA_MB` is removed.
+- **Tools**: ffmpeg comes with the app (`FFMPEG_PATH` overrides it), the download server address and key are set in Settings with a Test button, and sticker conversions have a limit on number and time.
+- At most three file transfers run at once. A status whose file was not kept says why (migration `0008_status_failure`).
+- An error flow run and the run that started it link to each other (migration `0009_run_links`).
+
+### New route
+
+- `POST /api/v1/settings/tools/download-test` (owner and admin).
+
 ### Added
 
 - **Contacts**: a `contacts` table (migration `0006_contacts`) keeps the saved name, the WhatsApp name, the phone number and the private address of each person. A phone address and a private address of one person become one row. Existing contacts are copied over. The old `session_contacts` table stays in place and is no longer read.
@@ -11,7 +30,7 @@
 - **Retention in plain words** on Chats and in Settings, Data, built from the real hours.
 - Flow Test tab: a Session dropdown (shown only when a step needs a session), a confirmation before Send for real, and a plain reason on steps that did not run.
 
-- **Chat files in storage** (migration `0007_chat_media`): received files and files you send are saved in the bucket and linked to their message (`messages.media_key`). They are read from the bucket first, with a fallback to WhatsApp, and they expire with their messages, on Delete data now and when a session is deleted. Files over 30 MB are not kept. A bubble shows "File expired" or the reason a file was not saved (`mediaKept` and `mediaNote` on the message). Without a bucket, Chats says so.
+- **Chat files in storage** (migration `0007_chat_media`): received files and files you send are saved in the bucket and linked to their message (`messages.media_key`). They are read from the bucket first, with a fallback to WhatsApp, and they expire with their messages, on Delete data now and when a session is deleted. Files over the size limit are not kept. A bubble shows "File expired" or the reason a file was not saved (`mediaKept` and `mediaNote` on the message). Without a bucket, Chats says so.
 - **Video playback in chats**: the media route answers Range requests and sends Content-Length for stored files, which video players need.
 - **Run history**: every live run leaves a light record (step outcomes, plain error messages, no inputs or outputs) even when the save toggles are off. Each flow keeps its newest 20 runs and its newest 5 failures. The Runs panel shows an outcome badge, the failed step and a note when inputs and outputs were not saved. A failed step on the canvas gets a red outline and "Failed here: reason. Tried N times." Test runs are still saved only when "save test runs" is on.
 - **Flows list**: the failure count links to the Runs panel, a "Last failure" line shows when, which step and why, and flows made or changed with an API key show the key name and source (`flows.created_via`, for example "key: Claude via MCP").
@@ -20,7 +39,6 @@
 
 ### Changed
 
-- **Linked device identity** is `Mac OS / Desktop / 10.15.7`, so the phone lists AllovWapp as a desktop app instead of `Google Chrome (Ubuntu)`. Sessions linked earlier keep their old name until they are linked again.
 - **Attachments**: the kind of a file is decided from its bytes, then its extension, then the type the browser sent. A file with no type (for example `.md`) is sent as a document with the right type. A picture, video or audio file WhatsApp cannot show inline is sent as a document with a note instead of being refused. Only programs and scripts (`.exe`, `.bat`, `.cmd`, `.com`, `.scr`, `.msi`, `.vbs`, `.ps1`, `.jar`, `.dll`) are refused, with the reason. Stickers keep their own rules.
 - A dry flow test keeps its own temporary memory, so templates that use chat or session memory pass without a session and without touching real data.
 - A queued message is announced to open dashboards at once. The live stream now reconnects by itself after a refusal and reads again what was missed.
