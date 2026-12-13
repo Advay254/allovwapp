@@ -32,5 +32,8 @@
     "@types/pg": "8.11.10",
     "vitest": "3.2.7"
   },
-  "license": "SEE LICENSE IN LICENSE"
+  "license": "SEE LICENSE IN LICENSE",
+  "optionalDependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0"
+  }
 }
