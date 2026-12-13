@@ -118,6 +118,17 @@ export function formatPairingCode(raw: string): string {
  * every socket: it holds a lease for each session it runs, connects and reconnects, links new
  * phones, and records every status change.
  */
+function pairingFailureText(detail: string): string {
+  const text = detail.toLowerCase();
+  if (text.includes('rate') || text.includes('429')) {
+    return 'WhatsApp is limiting code requests. Wait a few minutes and try again.';
+  }
+  if (text.includes('closed') || text.includes('timed out')) {
+    return 'The connection to WhatsApp dropped before a code was given. Try again.';
+  }
+  return 'WhatsApp did not give a pairing code. Check the number and country code, then try again.';
+}
+
 export class SessionSupervisor {
   readonly instanceId = `${hostname()}:${process.pid}:${randomBytes(4).toString('hex')}`;
   private readonly runtimes = new Map<string, Runtime>();
@@ -441,6 +452,7 @@ export class SessionSupervisor {
       runtime.creds = creds;
       const conn = await this.provider.open({
         sessionId: row.id,
+        pairingCode: runtime.attempt?.method === 'pairing_code',
         credentials: creds,
         onEvent: (event) => this.enqueueEvent(runtime, generation, event),
         onCredentialError: (message) => this.ctx.logger.error({ sessionId: row.id }, message),
@@ -550,6 +562,7 @@ export class SessionSupervisor {
     if (!conn || attempt.method !== 'pairing_code' || attempt.codeRequested || conn.registered)
       return;
     // Asking for a code before the handshake settles looks fine but the phone is never notified.
+    if (!conn.handshakeDone) return;
     if (Date.now() - runtime.socketCreatedAt < LINK_LIMITS.settleMilliseconds) return;
     const phone = readPayload(this.box, challenge).phone;
     if (!phone) {
@@ -561,15 +574,9 @@ export class SessionSupervisor {
       const code = formatPairingCode(await conn.requestPairingCode(phone));
       await markChallengeReady(this.db, this.box, challenge, { code }, true);
     } catch (err) {
-      const message = describeError(err).message.toLowerCase();
-      await this.failAttempt(
-        row,
-        runtime,
-        'failed',
-        message.includes('rate') || message.includes('429')
-          ? 'WhatsApp is limiting code requests. Wait a few minutes and try again.'
-          : 'WhatsApp did not give a pairing code. Check the number and try again.',
-      );
+      const detail = describeError(err).message;
+      this.ctx.logger.warn({ sessionId: row.id, reason: detail }, 'Pairing code request failed');
+      await this.failAttempt(row, runtime, 'failed', pairingFailureText(detail));
     }
   }
 
@@ -791,6 +798,13 @@ export class SessionSupervisor {
       setImmediate(() => void this.tick());
       return;
     }
+    if (code === 408 && runtime.attempt?.method === 'qr') {
+      // The QR codes of this socket ran out. A new socket brings fresh ones.
+      runtime.nextAttemptAt = 0;
+      this.again = true;
+      setImmediate(() => void this.tick());
+      return;
+    }
     if (runtime.attempt) {
       // Never reconnect before linking is complete, so a failed attempt starts over from the dashboard.
       const row = (
@@ -801,7 +815,9 @@ export class SessionSupervisor {
           row,
           runtime,
           'failed',
-          'The connection closed before linking finished.',
+          code === 405
+            ? 'WhatsApp refused the app version. Start linking again to use another one.'
+            : 'The connection closed before linking finished. Try again.',
         );
       return;
     }

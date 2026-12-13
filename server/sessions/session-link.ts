@@ -93,7 +93,10 @@ export async function startLink(
   }
   let payload: string | null = null;
   if (input.method === 'pairing_code') {
-    const phone = input.phone !== undefined ? parsePhoneDigits(input.phone) : null;
+    const phone =
+      input.phone !== undefined
+        ? parsePhoneDigits(input.phone.replace(/[\s+()-]/g, '').replace(/^00/, ''))
+        : null;
     if (!phone) throw new AppError('invalid_phone_number');
     payload = box.seal(JSON.stringify({ phone } satisfies Payload), aadChallenge(session.id));
   }
