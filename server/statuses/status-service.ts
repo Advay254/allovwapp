@@ -11,11 +11,11 @@ import { getSettings } from '../settings/settings-store.js';
 import { publish } from '../events/event-bus.js';
 import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
 import type { SessionRef } from '../sessions/session-supervisor.js';
-import { readStream } from '../messages/message-inbound-media.js';
+import { extensionOf } from '../messages/message-media-store.js';
+import { largestFileBytes, tooLargeText } from '../media/media-limit.js';
+import { spool, TooLarge, transfer } from '../media/media-spool.js';
 
 type Row = typeof statuses.$inferSelect;
-
-const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
 export function toStatusItem(row: Row): StatusItem {
   return {
@@ -28,6 +28,7 @@ export function toStatusItem(row: Row): StatusItem {
     mimetype: row.mimetype,
     size: row.size,
     hasFile: row.storageKey !== null,
+    failure: row.failure,
     postedAt: row.postedAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
   };
@@ -69,6 +70,7 @@ export async function storeStatus(
   if (status.media && conn && (status.type === 'image' || status.type === 'video')) {
     const bucket = await bucketFor(ctx, session.workspaceId);
     if (bucket) await saveFile(ctx, db, bucket, conn, row, status);
+    else await noteFailure(db, row.id, 'No storage bucket is set up.');
   }
   const final =
     (await db.select().from(statuses).where(eq(statuses.id, row.id)).limit(1))[0] ?? row;
@@ -89,6 +91,10 @@ export async function storeStatus(
   return final;
 }
 
+async function noteFailure(db: Executor, id: string, failure: string): Promise<void> {
+  await db.update(statuses).set({ failure }).where(eq(statuses.id, id));
+}
+
 async function saveFile(
   ctx: AppContext,
   db: Executor,
@@ -97,18 +103,32 @@ async function saveFile(
   row: Row,
   status: InboundStatus,
 ): Promise<void> {
-  if (!status.media) return;
+  const media = status.media;
+  if (!media) return;
+  let limit = 0;
   try {
-    const data = await readStream(await conn.downloadMedia(status.media), MAX_FILE_BYTES);
-    const extension = (status.media.mimetype ?? '').split('/')[1]?.split(';')[0] ?? 'bin';
-    const key = `${row.workspaceId}/statuses/${row.id}.${extension.replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'bin'}`;
-    await bucket.put(key, data, status.media.mimetype ?? 'application/octet-stream');
-    await db
-      .update(statuses)
-      .set({ storageKey: key, size: data.length })
-      .where(eq(statuses.id, row.id));
+    limit = await largestFileBytes(ctx, row.workspaceId);
+    await transfer(async () => {
+      const file = await spool(await conn.downloadMedia(media), limit);
+      try {
+        const mimetype = media.mimetype ?? 'application/octet-stream';
+        const key = `${row.workspaceId}/statuses/${row.id}.${extensionOf(mimetype, null)}`;
+        await bucket.put(key, await file.blob(mimetype), mimetype);
+        await db
+          .update(statuses)
+          .set({ storageKey: key, size: file.size })
+          .where(eq(statuses.id, row.id));
+      } finally {
+        await file.remove();
+      }
+    });
   } catch (err) {
     ctx.logger.warn({ err: describeError(err), statusId: row.id }, 'Could not store a status file');
+    await noteFailure(
+      db,
+      row.id,
+      err instanceof TooLarge ? tooLargeText(limit) : 'The file could not be fetched or stored.',
+    );
   }
 }
 
