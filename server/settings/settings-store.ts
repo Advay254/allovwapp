@@ -13,6 +13,7 @@ import { workspaceSettings, workspaces } from '../db/schema.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { createCryptoBox, type CryptoBox } from '../lib/crypto-box.js';
+import { DOWNLOAD_KEY } from '../tools/tool-download-server.js';
 
 const TTL_MS = 30_000;
 const SECRET_KEY = 'storageSecretAccessKey';
@@ -167,6 +168,7 @@ export class SettingsStore {
       storageSecretSet: Boolean(entry.secrets[SECRET_KEY]),
       storageReady: Boolean(s.endpoint && s.bucket && s.accessKeyId && entry.secrets[SECRET_KEY]),
       aiKeySet: Boolean(entry.secrets[AI_KEY]),
+      downloadKeySet: Boolean(entry.secrets[DOWNLOAD_KEY]),
       flowSecretNames: Object.keys(entry.secrets)
         .filter((key) => key.startsWith(FLOW_PREFIX))
         .map((key) => key.slice(FLOW_PREFIX.length))
@@ -184,6 +186,7 @@ export class SettingsStore {
       flows: patch.flows,
       ai: patch.ai,
       mcp: patch.mcp,
+      tools: patch.tools,
     });
     if (!Value.Check(SettingsSchema, next)) {
       throw new AppError('validation_failed', {
@@ -200,6 +203,15 @@ export class SettingsStore {
     if (patch.aiApiKey !== undefined) {
       if (patch.aiApiKey === '') delete secrets[AI_KEY];
       else secrets[AI_KEY] = this.box.seal(patch.aiApiKey, aadFor(workspaceId, AI_KEY));
+    }
+    if (patch.cobaltApiKey !== undefined) {
+      if (patch.cobaltApiKey === '') delete secrets[DOWNLOAD_KEY];
+      else {
+        secrets[DOWNLOAD_KEY] = this.box.seal(
+          patch.cobaltApiKey,
+          aadFor(workspaceId, DOWNLOAD_KEY),
+        );
+      }
     }
     for (const [name, value] of Object.entries(patch.flowSecrets ?? {})) {
       const key = `${FLOW_PREFIX}${name}`;

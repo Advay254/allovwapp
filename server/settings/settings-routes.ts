@@ -15,6 +15,7 @@ import { authenticatePrincipal, requirePrincipal, requireUserWriter } from '../h
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { testStorage } from '../storage/storage-s3.js';
+import { testDownloadServer } from '../tools/tool-download-test.js';
 import { purgeData } from '../system/system-purge.js';
 import { listAiModels, testAi } from './settings-ai.js';
 import { getSettings } from './settings-store.js';
@@ -43,6 +44,13 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
     async (request) => {
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
+      if (
+        (request.body.tools || request.body.cobaltApiKey !== undefined) &&
+        principal.role !== 'owner' &&
+        principal.role !== 'admin'
+      ) {
+        throw new AppError('forbidden');
+      }
       if (request.body.ai?.allowPrivateNetwork === true) {
         const now = await store.forWorkspace(principal.workspaceId);
         if (!now.ai.allowPrivateNetwork) {
@@ -66,7 +74,10 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
           metadata: {
             actor: principal.actor,
             sections: Object.keys(request.body).filter(
-              (key) => !['storageSecretAccessKey', 'aiApiKey', 'flowSecrets'].includes(key),
+              (key) =>
+                !['storageSecretAccessKey', 'aiApiKey', 'cobaltApiKey', 'flowSecrets'].includes(
+                  key,
+                ),
             ),
             secretChanged: request.body.storageSecretAccessKey !== undefined,
             aiKeyChanged: request.body.aiApiKey !== undefined,
@@ -89,6 +100,17 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
       return testStorage(ctx, principal.workspaceId);
+    },
+  );
+
+  r.post(
+    '/settings/tools/download-test',
+    { onRequest: guard, schema: { response: { 200: StorageTestSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      requireUserWriter(principal);
+      if (principal.role !== 'owner' && principal.role !== 'admin') throw new AppError('forbidden');
+      return testDownloadServer(ctx, principal.workspaceId);
     },
   );
 
