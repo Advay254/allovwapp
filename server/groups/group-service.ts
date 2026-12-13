@@ -1,4 +1,5 @@
 import type { GroupAction, GroupDto, GroupSummaryDto } from '@allov/shared';
+import { largestFileBytes } from '../media/media-limit.js';
 import type { Executor } from '../db/connection.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
@@ -182,7 +183,7 @@ export async function tagMembers(
     text: body,
     mentions: chosen.map((p) => p.id),
     simulate: true,
-    maxMediaBytes: ctx.config.maxMediaBytes,
+    maxMediaBytes: await largestFileBytes(ctx, workspaceId),
     rules: settings.messaging,
   });
   return { messageId: message.id, mentioned: chosen.length };
