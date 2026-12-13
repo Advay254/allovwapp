@@ -67,11 +67,11 @@ POST /sessions/:id/messages/upload?to=254712345678&type=image&caption=Hi
 Content-Type: image/jpeg
 ```
 
-Files: images `image/jpeg`, `image/png`, `image/webp`. Audio `audio/ogg`, `audio/mpeg`, `audio/mp4`, `audio/aac`, `audio/amr`. Documents: PDF, plain text, CSV, zip and Office files. Largest size is `MAX_MEDIA_MB`. URLs must be public: private, loopback and internal addresses are refused.
+Files: images `image/jpeg`, `image/png`, `image/webp`. Audio `audio/ogg`, `audio/mpeg`, `audio/mp4`, `audio/aac`, `audio/amr`. Documents: PDF, plain text, CSV, zip and Office files. The largest size is the "Largest file" setting under Settings, Tools (30 MB by default, never above 50 MB). URLs must be public: private, loopback and internal addresses are refused.
 
 More types: `video`, `voice` (a voice note, recorded indicator), `location` (`latitude`, `longitude`, `placeName`, `address`) and `contact` (`contact: { name, phone }`). Add `replyTo` (the id of a stored message in the same chat) to quote it, and `simulate: false` to skip typing for one send. Video files are `video/mp4`, `video/3gpp` or `video/quicktime`.
 
-`sticker` makes a WhatsApp sticker from a picture or a short video (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, `video/mp4`, `video/3gpp`, `video/quicktime`). Give a public `url`, an upload, or `sourceMessageId` (the id of a picture, video or sticker this session received) instead of a file. `stickerPack` and `stickerAuthor` set the names shown on it. Pictures are resized to 512 by 512; videos become animated stickers of up to 8 seconds and need ffmpeg (see `FFMPEG_PATH`).
+`sticker` makes a WhatsApp sticker from a picture or a short video (`image/jpeg`, `image/png`, `image/webp`, `image/gif`, `video/mp4`, `video/3gpp`, `video/quicktime`). Give a public `url`, an upload, or `sourceMessageId` (the id of a picture, video or sticker this session received) instead of a file. `stickerPack` and `stickerAuthor` set the names shown on it. Pictures are resized to 512 by 512; videos become animated stickers of up to 8 seconds and use the bundled ffmpeg (`FFMPEG_PATH` overrides it).
 
 Refusals: `duplicate_message` and `bulk_message_blocked` (409, with `Retry-After`), `rate_limited` (429). See `docs/GATEWAY.md`.
 

@@ -100,7 +100,7 @@ By default one process runs everything (`ALLOV_ROLE=all`). You can run two servi
 
 ## Storage for statuses and view once files (optional)
 
-Status pictures and videos are kept in an S3 compatible bucket you own (Cloudflare R2, Backblaze B2, MinIO, AWS S3). Create a bucket and an access key that can read, write and delete in it, then enter the endpoint, bucket, region, key id and secret in Settings, Storage, and press Test the bucket. The same bucket keeps view once pictures, videos and voice notes until they expire. Without a bucket statuses are still listed, but their files are not kept, and view once messages are not saved at all. Files are served through this service, so the bucket can stay private.
+Status pictures and videos are kept in an S3 compatible bucket you own (Cloudflare R2, Backblaze B2, MinIO, AWS S3). Create a bucket and an access key that can read, write and delete in it, then enter the endpoint, bucket, region, key id and secret in Settings, Storage, and press Test the bucket. The same bucket keeps view once files, chat files and your uploads until they expire; no file is written to the database. Without a bucket statuses are still listed but their files are not kept, view once messages are not saved, and a failed send of an uploaded file cannot be retried. Files are served through this service, so the bucket can stay private.
 
 ## Two processes (optional)
 
