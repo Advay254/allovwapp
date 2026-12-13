@@ -176,6 +176,8 @@ export interface SendResult {
 export interface ProviderConnection {
   /** True once the credentials belong to a linked account. */
   readonly registered: boolean;
+  /** True once WhatsApp answered the handshake and a pairing code may be requested. */
+  readonly handshakeDone: boolean;
   requestPairingCode(phone: string): Promise<string>;
   send(input: SendInput): Promise<SendResult>;
   react(ref: MessageRef, emoji: string): Promise<void>;
@@ -213,6 +215,8 @@ export interface ResendSource {
 }
 
 export interface OpenOptions {
+  /** True while linking with a pairing code. */
+  pairingCode?: boolean;
   sessionId: string;
   credentials: CredentialStore;
   onEvent: (event: ProviderEvent) => void;

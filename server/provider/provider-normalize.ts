@@ -48,6 +48,11 @@ export function unwrapContent(message: Loose): {
       current = edited;
       continue;
     }
+    const child = obj(obj(current['associatedChildMessage'])?.['message']);
+    if (child) {
+      current = child;
+      continue;
+    }
     const doc = obj(obj(current['documentWithCaptionMessage'])?.['message']);
     if (doc) {
       current = doc;
@@ -150,7 +155,8 @@ function parseContent(content: Record<string, unknown>): Parsed | null {
       media: mediaOf('image', image),
       meta: null,
     };
-  const video = obj(content['videoMessage']);
+  // A round video note is stored like any other video.
+  const video = obj(content['videoMessage']) ?? obj(content['ptvMessage']);
   if (video)
     return {
       type: 'video',

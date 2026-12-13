@@ -9,7 +9,7 @@ import {
   type WaSocket,
 } from './provider-library.js';
 import { normalizeStatusUpdate, normalizeUpsert } from './provider-normalize.js';
-import { getWhatsAppWebVersion } from './provider-version.js';
+import { getWhatsAppWebVersion, rejectWhatsAppWebVersion } from './provider-version.js';
 import type {
   GroupDetails,
   MediaInfo,
@@ -162,7 +162,9 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
     name: 'baileys',
     async open(options: OpenOptions): Promise<ProviderConnection> {
       const library = await loadLibrary();
-      const version = await getWhatsAppWebVersion(log);
+      const version = await getWhatsAppWebVersion(log, library.DEFAULT_CONNECTION_CONFIG.version);
+      log.info(`Using WhatsApp Web version ${version.join('.')}`);
+      let handshakeDone = false;
       const auth = await loadAuthState(library, options.credentials, options.onCredentialError);
       const silent = pino({ level: 'silent' });
       const watched = new Set<string>();
@@ -185,8 +187,9 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         connectTimeoutMs: 60_000,
         defaultQueryTimeoutMs: 60_000,
         // The library runs a QR cycle even for pairing code logins and closes when it runs out.
-        // This keeps the socket alive long enough to type the code on the phone.
-        qrTimeout: 10 * 60_000,
+        // A long timeout keeps the socket alive while the code is typed. QR pairing must keep the
+        // library timing, because WhatsApp expires each QR after about 20 to 60 seconds.
+        ...(options.pairingCode ? { qrTimeout: 10 * 60_000 } : {}),
         keepAliveIntervalMs: 25_000,
         generateHighQualityLinkPreview: true,
         emitOwnEvents: true,
@@ -210,11 +213,16 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
       });
       sock.ev.on('connection.update', (arg) => {
         const update = arg as ConnectionUpdate;
-        if (update.qr) emit({ kind: 'connection.qr', qr: update.qr });
+        if (update.qr) {
+          // The first QR arrives only after the handshake, so a pairing code can be asked now.
+          handshakeDone = true;
+          emit({ kind: 'connection.qr', qr: update.qr });
+        }
         if (update.connection === 'open') {
           emit({ kind: 'connection.open', phone: phoneOf(sock.user?.id) });
         } else if (update.connection === 'close') {
           const error = update.lastDisconnect?.error;
+          if (error?.output?.statusCode === 405) rejectWhatsAppWebVersion(version);
           emit({
             kind: 'connection.close',
             code: error?.output?.statusCode ?? null,
@@ -322,6 +330,9 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         get registered() {
           return sock.authState.creds.registered === true;
         },
+        get handshakeDone() {
+          return handshakeDone;
+        },
         requestPairingCode: (phone) => sock.requestPairingCode(phone),
         async send(input) {
           const content = contentFor(input);
@@ -331,7 +342,10 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
           const id = result?.key?.id;
           if (!id) throw new Error('WhatsApp did not return a message id.');
           const stored = result.message
-            ? JSON.stringify(result.message, library.BufferJSON.replacer)
+            ? JSON.stringify(result.message, (key, value: unknown) =>
+                // Preview pictures are file bytes and are not needed to send a message again.
+                key === 'jpegThumbnail' ? undefined : library.BufferJSON.replacer(key, value),
+              )
             : null;
           return { providerMessageId: id, stored };
         },

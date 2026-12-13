@@ -58,6 +58,7 @@ export interface WaKeyStore {
 }
 
 export interface WaLibrary {
+  DEFAULT_CONNECTION_CONFIG: { version: [number, number, number] };
   makeWASocket(config: Record<string, unknown>): WaSocket;
   initAuthCreds(): Record<string, unknown>;
   BufferJSON: {
@@ -91,6 +92,7 @@ export function loadLibrary(): Promise<WaLibrary> {
           : (merged['makeWASocket'] ?? merged['default']);
     const needed = [
       ['makeWASocket', makeWASocket],
+      ['DEFAULT_CONNECTION_CONFIG', merged['DEFAULT_CONNECTION_CONFIG']],
       ['initAuthCreds', merged['initAuthCreds']],
       ['BufferJSON', merged['BufferJSON']],
       ['proto', merged['proto']],
