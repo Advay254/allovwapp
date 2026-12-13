@@ -117,8 +117,7 @@ describe('flow tools', () => {
     ).rejects.toMatchObject({
       code: 'not_configured',
     });
-    process.env['COBALT_API_URL'] = 'https://cobalt.example.com/';
-    process.env['COBALT_API_KEY'] = 'secret';
+    const server = { url: 'https://cobalt.example.com/', key: 'secret' };
     let seen: { url: string; init?: Parameters<ToolHttp>[1] } | null = null;
     const out = await runTool(
       'download',
@@ -130,6 +129,7 @@ describe('flow tools', () => {
           body: { status: 'tunnel', url: 'https://cobalt.example.com/t/1', filename: 'a.mp3' },
         };
       },
+      server,
     );
     expect(out).toMatchObject({ found: true, url: 'https://cobalt.example.com/t/1' });
     const call = seen as unknown as { init: { headers: Record<string, string>; body: string } };
@@ -139,6 +139,7 @@ describe('flow tools', () => {
       'download',
       { query: 'https://v.test/1', option: '' },
       reply(200, { status: 'error', error: { code: 'error.api.fetch.fail' } }),
+      server,
     );
     expect(failed.found).toBe(false);
   });

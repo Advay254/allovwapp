@@ -16,7 +16,8 @@ const files = new Map<string, Buffer>();
 vi.mock('../storage/storage-s3.js', async (original) => ({
   ...(await original<typeof import('../storage/storage-s3.js')>()),
   bucketFor: async () => ({
-    async put(key: string, data: Buffer) {
+    async put(key: string, body: Buffer | Blob) {
+      const data = body instanceof Blob ? Buffer.from(await body.arrayBuffer()) : body;
       files.set(key, data);
     },
     async get(key: string) {

@@ -13,8 +13,8 @@ const files = new Map<string, Buffer>();
 vi.mock('../storage/storage-s3.js', async (original) => ({
   ...(await original<typeof import('../storage/storage-s3.js')>()),
   bucketFor: async () => ({
-    async put(key: string, data: Buffer) {
-      files.set(key, data);
+    async put(key: string, data: Buffer | Blob) {
+      files.set(key, data instanceof Blob ? Buffer.from(await data.arrayBuffer()) : data);
     },
     async get(key: string) {
       return new Response(files.get(key));
@@ -96,12 +96,12 @@ suite('chat files kept in storage (real database)', () => {
     const id = await addRow();
     await saveInboundMedia(ctx, session(), connection('PIXEL'), incoming(), id);
     const [row] = await ctx.database.db.select().from(messages).where(eq(messages.id, id));
-    expect(row?.mediaKey).toBe(`${workspaceId}/chat-media/${id}.jpeg`);
+    expect(row?.mediaKey).toBe(`${workspaceId}/chat-media/${sessionId}/${id}.jpeg`);
     expect(row?.mediaSize).toBe(5);
     expect(files.get(row?.mediaKey ?? '')?.toString()).toBe('PIXEL');
   });
 
-  it('skips files from the owner, view once files and files over 30 MB', async () => {
+  it('skips files from the owner, view once files and files over the size limit', async () => {
     const before = files.size;
     const id = await addRow();
     await saveInboundMedia(ctx, session(), connection('x'), incoming({ fromMe: true }), id);
