@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { CEILING_BYTES } from '../media/media-limit.js';
 import { join } from 'node:path';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
@@ -107,7 +108,7 @@ export async function buildApp(
     }
     // Refuse an oversized body from its declared length, before anything else runs.
     const declared = Number(request.headers['content-length'] ?? 0);
-    const limit = UPLOAD_PATH.test(request.url) ? ctx.config.maxMediaBytes : BODY_LIMIT_BYTES;
+    const limit = UPLOAD_PATH.test(request.url) ? CEILING_BYTES : BODY_LIMIT_BYTES;
     if (Number.isFinite(declared) && declared > limit) {
       throw new AppError('payload_too_large');
     }
