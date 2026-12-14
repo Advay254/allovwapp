@@ -17,11 +17,17 @@ export interface Recipient {
   kind: 'person' | 'group';
 }
 
-/** Accepts a phone number in digits, or a group address. Anything else is refused. */
+const ADDRESS_PATTERN = /^[0-9]{5,20}@(s\.whatsapp\.net|lid)$/;
+
+/**
+ * Accepts a phone number in digits, a group address, or a person's full WhatsApp address as a
+ * received message carries it (flows and the chat screen answer with that). Anything else is refused.
+ */
 export function parseRecipient(raw: string): Recipient | null {
   const value = raw.trim();
   const digits = parsePhoneDigits(value);
   if (digits) return { chatId: `${digits}${PERSON_SUFFIX}`, kind: 'person' };
+  if (ADDRESS_PATTERN.test(value)) return { chatId: value, kind: 'person' };
   if (GROUP_PATTERN.test(value)) return { chatId: value, kind: 'group' };
   return null;
 }
