@@ -1,4 +1,5 @@
 import { withAdvisoryLock } from '../db/db-lock.js';
+import { mergeKnownDuplicates } from '../chats/chat-merge.js';
 import { pruneMemory } from '../flows/flow-memory.js';
 import { pruneJobs } from '../flows/flow-queue.js';
 import { pruneExecutions, pruneFlowMetrics, sweepDeadRuns } from '../flows/flow-record.js';
@@ -47,6 +48,7 @@ async function prune(ctx: AppContext): Promise<void> {
       let webhookEvents = 0;
       let flowRows = 0;
       await moveDatabaseFiles(ctx);
+      await mergeKnownDuplicates(ctx);
       for (const workspaceId of await listAllWorkspaceIds(db)) {
         const hours = (await settings.forWorkspace(workspaceId)).retention.temporaryHours;
         const cutoff = new Date(Date.now() - hours * 3_600_000);
