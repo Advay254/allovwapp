@@ -109,7 +109,7 @@ async function capture(
   try {
     const settings = await getSettings(ctx).forWorkspace(session.workspaceId);
     const known = await db
-      .select({ id: viewOnceCaptures.id })
+      .select({ id: viewOnceCaptures.id, storageKey: viewOnceCaptures.storageKey })
       .from(viewOnceCaptures)
       .where(
         and(
@@ -119,7 +119,10 @@ async function capture(
       )
       .limit(1);
     // The same message delivered twice is saved once.
-    if (known.length > 0) return;
+    const [earlier] = known;
+    if (earlier?.storageKey) return;
+    // A failed try has no file. A later delivery or reply replaces it.
+    if (earlier) await db.delete(viewOnceCaptures).where(eq(viewOnceCaptures.id, earlier.id));
     // A message that cannot be saved still leaves a row, so the chat can say why.
     const noteFailure = async (reason: string): Promise<void> => {
       trace(reason.replace(/^Not saved/, 'not saved'));
@@ -183,7 +186,7 @@ async function capture(
         err instanceof TooLarge
           ? `Not saved: ${tooLargeText(limit)}`
           : !isGone(err)
-            ? 'Not saved: the file could not be read.'
+            ? `Not saved: the file could not be read (${describeError(err).message.slice(0, 120)}).`
             : message.fromMe
               ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
               : 'Not saved: WhatsApp no longer had the file.',
