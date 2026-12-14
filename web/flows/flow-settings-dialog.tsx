@@ -76,6 +76,7 @@ export function FlowSettingsDialog({
       <div className="space-y-4">
         <PlainSelect
           label="Runs on"
+          info="Whether the flow listens to every session or only one."
           value={scope}
           onChange={(v) => setScope(v as 'all' | 'session')}
           options={[
@@ -86,6 +87,7 @@ export function FlowSettingsDialog({
         {scope === 'session' ? (
           <PlainSelect
             label="Session"
+            info="The linked number this uses. Left empty, it uses the one the flow started from."
             value={sessionId}
             onChange={setSessionId}
             options={[
@@ -107,13 +109,29 @@ export function FlowSettingsDialog({
           <p className="text-sm text-muted">
             Each kind keeps the latest 6. Nothing is stored for a kind that is off.
           </p>
-          <Toggle label="Save successful runs" checked={saveSuccess} onChange={setSaveSuccess} />
-          <Toggle label="Save failed runs" checked={saveFailed} onChange={setSaveFailed} />
-          <Toggle label="Save test runs" checked={saveTest} onChange={setSaveTest} />
+          <Toggle
+            label="Save successful runs"
+            info="On, runs that worked are kept in the history and take up database space."
+            checked={saveSuccess}
+            onChange={setSaveSuccess}
+          />
+          <Toggle
+            label="Save failed runs"
+            info="On, runs that failed are kept so you can see what went wrong."
+            checked={saveFailed}
+            onChange={setSaveFailed}
+          />
+          <Toggle
+            label="Save test runs"
+            info="On, your tests are kept in the run history."
+            checked={saveTest}
+            onChange={setSaveTest}
+          />
         </fieldset>
         <div className="space-y-2">
           <Toggle
             label="Error report"
+            info="On, a failed run starts the error flow you choose."
             checked={report}
             disabled={none || isErrorFlow}
             onChange={setReport}
@@ -135,6 +153,7 @@ export function FlowSettingsDialog({
           {report && !none ? (
             <PlainSelect
               label="Error flow"
+              info="The flow that runs when this one fails."
               value={errorFlowId}
               onChange={setErrorFlowId}
               options={[
@@ -147,6 +166,7 @@ export function FlowSettingsDialog({
         <TemplateField
           multiline
           label="Notes"
+          info="Only people in this workspace see them."
           value={notes}
           onChange={setNotes}
           rows={2}
@@ -163,7 +183,7 @@ export function FlowSettingsDialog({
           </div>
         ) : null}
         {save.error instanceof ApiError ? (
-          <Banner tone="danger" title={save.error.message} />
+          <Banner tone="warning" title={save.error.message} />
         ) : null}
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={onClose}>

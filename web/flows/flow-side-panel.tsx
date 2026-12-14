@@ -1,10 +1,4 @@
-import {
-  FLOW_SPECS,
-  isTrigger,
-  type FlowExecutionDetail,
-  type FlowGraph,
-  type FlowNode,
-} from '@allov/shared';
+import { isTrigger, type FlowExecutionDetail, type FlowGraph, type FlowNode } from '@allov/shared';
 import { Button } from '../components/button';
 import { DataContext } from './flow-fields';
 import type { DataItem } from './flow-data';
@@ -14,7 +8,6 @@ import { renameNode } from './flow-state';
 
 interface Props {
   tab: 'edit' | 'test' | 'runs';
-  onTab: (tab: 'edit' | 'test' | 'runs') => void;
   graph: FlowGraph;
   selectedNode: FlowNode | null;
   data: DataItem[];
@@ -31,11 +24,10 @@ interface Props {
   onDeleteNode: (id: string) => void;
 }
 
-/** The right-hand panel: the selected step, the test run and past runs. */
+/** What the open panel shows: the selected step, the test run or past runs. */
 export function FlowSidePanel(props: Props) {
   const {
     tab,
-    onTab,
     graph,
     selectedNode,
     data,
@@ -53,19 +45,6 @@ export function FlowSidePanel(props: Props) {
   } = props;
   return (
     <>
-      <div className="flex border-b border-line" role="tablist" aria-label="Panel">
-        {(['edit', 'test', 'runs'] as const).map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => onTab(t)}
-            className={`min-h-11 flex-1 border-b-2 px-2 text-sm font-medium ${tab === t ? 'border-ink text-ink' : 'border-transparent text-muted'}`}
-          >
-            {t === 'edit' ? 'Step' : t === 'test' ? 'Test' : 'Runs'}
-          </button>
-        ))}
-      </div>
       <div className="p-4">
         {tab === 'edit' ? (
           selectedNode ? (
@@ -103,12 +82,7 @@ export function FlowSidePanel(props: Props) {
               </fieldset>
             </DataContext.Provider>
           ) : (
-            <p className="text-sm text-muted">
-              Select a step on the canvas to edit it.{' '}
-              {FLOW_SPECS[graph.nodes[0]?.type ?? 'trigger.message']
-                ? 'Triggers have a rounded start and a bolt. Add steps by drag, tap, or + on any line.'
-                : ''}
-            </p>
+            <p className="text-sm text-muted">Select a step on the canvas to edit it.</p>
           )
         ) : null}
         {tab === 'test' ? (

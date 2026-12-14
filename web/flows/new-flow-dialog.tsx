@@ -69,7 +69,7 @@ export function NewFlowDialog({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         </fieldset>
         {create.error instanceof ApiError ? (
-          <Banner tone="danger" title={create.error.message} />
+          <Banner tone="warning" title={create.error.message} />
         ) : null}
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={onClose}>

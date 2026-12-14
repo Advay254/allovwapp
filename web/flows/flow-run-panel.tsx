@@ -245,8 +245,8 @@ export function TestPanel({ flowId, triggerType, needsSession, onResult, disable
           </div>
         </Dialog>
       ) : null}
-      {parseError ? <Banner tone="danger" title={parseError} /> : null}
-      {message ? <Banner tone="danger" title={message} /> : null}
+      {parseError ? <Banner tone="warning" title={parseError} /> : null}
+      {message ? <Banner tone="warning" title={message} /> : null}
       {run.data ? (
         <Banner
           tone={run.data.result.status.startsWith('succeeded') ? 'success' : 'danger'}

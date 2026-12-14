@@ -19,6 +19,7 @@ export function TriggerBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="Chats"
+            info="Whether private chats, groups or both can start this flow."
             value={s(c['chatType']) || 'direct'}
             onChange={(v) => onConfig({ chatType: v })}
             options={[
@@ -30,6 +31,7 @@ export function TriggerBody({ node, ctx, onConfig }: BodyProps) {
           />
           <TemplateField
             label="Only these senders"
+            info="Left empty, anyone can start the flow."
             value={list<string>(c['senders']).join(', ')}
             onChange={(v) =>
               onConfig({
@@ -43,6 +45,7 @@ export function TriggerBody({ node, ctx, onConfig }: BodyProps) {
           />
           <PlainSelect
             label="Message text"
+            info="What the message must say to start the flow."
             value={s(c['mode']) || 'any'}
             onChange={(v) => onConfig({ mode: v })}
             options={[
@@ -56,6 +59,7 @@ export function TriggerBody({ node, ctx, onConfig }: BodyProps) {
           {s(c['mode']) && s(c['mode']) !== 'any' ? (
             <TemplateField
               label="Text"
+              info="The words to look for."
               value={s(c['value'])}
               onChange={(v) => onConfig({ value: v })}
               helper={
@@ -108,18 +112,21 @@ export function TriggerBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="How often"
+            info="When the flow starts by itself."
             value={preset}
             onChange={(v) => v !== 'custom' && onConfig({ cron: v })}
             options={CRON_PRESETS}
           />
           <TemplateField
             label="Schedule (minute hour day month weekday)"
+            info="Five values, for example 0 9 * * 1 for Mondays at nine."
             value={cron}
             onChange={(v) => onConfig({ cron: v })}
             helper="For example 30 7 * * 1-5 is 07:30 on weekdays."
           />
           <TemplateField
             label="Time zone"
+            info="The clock the schedule follows."
             value={zone}
             onChange={(v) => onConfig({ timezone: v })}
             helper="For example Africa/Nairobi or UTC."
@@ -174,6 +181,7 @@ export function TriggerBody({ node, ctx, onConfig }: BodyProps) {
       return (
         <TemplateField
           label="Only these contacts"
+          info="Left empty, every contact counts."
           value={list<string>(c['senders']).join(', ')}
           onChange={(v) =>
             onConfig({

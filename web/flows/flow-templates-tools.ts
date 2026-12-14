@@ -102,6 +102,44 @@ const pictureTool = (
   } satisfies FlowGraph,
 });
 
+/** The tool sends its own result. Its text is sent only when it could not make one. */
+const chatTool = (
+  id: string,
+  name: string,
+  description: string,
+  command: string,
+  toolId: string,
+  option = '',
+): FlowTemplate => ({
+  id,
+  name,
+  description,
+  graph: {
+    nodes: [
+      trigger('starts_with', command),
+      tool('tool', 'Make it', toolId, '{{trigger.args}}', option),
+      {
+        id: 'check',
+        type: 'logic.if',
+        name: 'Was made',
+        position: { x: 0, y: 320 },
+        config: {
+          root: {
+            op: 'and',
+            items: [{ left: '{{nodes["Make it"].output.found}}', operator: 'is_true' }],
+          },
+        },
+      },
+      sendText('why', 'Explain', '{{nodes["Make it"].output.text}}', 480),
+    ],
+    edges: [
+      edge('e1', 'trigger', 'tool'),
+      edge('e2', 'tool', 'check'),
+      edge('e3', 'check', 'why', 'false'),
+    ],
+  } satisfies FlowGraph,
+});
+
 export const TOOL_TEMPLATES: FlowTemplate[] = [
   {
     id: 'sticker-maker',
@@ -232,8 +270,7 @@ export const TOOL_TEMPLATES: FlowTemplate[] = [
   {
     id: 'media-download',
     name: 'Video downloader',
-    description:
-      'Write .dl and a link to a social media video and get the video back. Needs COBALT_API_URL.',
+    description: 'Write .dl and a TikTok, Instagram or YouTube link and get the video back.',
     graph: {
       nodes: [
         trigger('starts_with', '.dl'),
@@ -242,10 +279,22 @@ export const TOOL_TEMPLATES: FlowTemplate[] = [
           errorBranch: true,
         },
         {
+          id: 'check',
+          type: 'logic.if',
+          name: 'Found one',
+          position: { x: -120, y: 320 },
+          config: {
+            root: {
+              op: 'and',
+              items: [{ left: '{{nodes["Look up"].output.found}}', operator: 'is_true' }],
+            },
+          },
+        },
+        {
           id: 'video',
           type: 'action.send',
           name: 'Send video',
-          position: { x: -160, y: 320 },
+          position: { x: -280, y: 480 },
           config: {
             to: 'chat',
             recipient: '',
@@ -254,13 +303,45 @@ export const TOOL_TEMPLATES: FlowTemplate[] = [
             url: '{{nodes["Look up"].output.url}}',
           },
         },
+        sendText('none', 'Send not found', '{{nodes["Look up"].output.text}}', 480, 40),
         sendText('failed', 'Explain', 'That could not be downloaded. {{error.message}}', 320, 180),
       ],
       edges: [
         edge('e1', 'trigger', 'tool'),
-        edge('e2', 'tool', 'video'),
-        edge('e3', 'tool', 'failed', 'error'),
+        edge('e2', 'tool', 'check'),
+        edge('e3', 'check', 'video', 'true'),
+        edge('e4', 'check', 'none', 'false'),
+        edge('e5', 'tool', 'failed', 'error'),
       ],
     },
   },
+  chatTool(
+    'text-to-sticker',
+    'Text to sticker',
+    'Write .ttp and some words, or reply to a message with .ttp, and get a sticker.',
+    '.ttp',
+    'text_sticker',
+  ),
+  chatTool(
+    'quote-sticker',
+    'Quote sticker',
+    'Reply to a message with .q to turn it into a sticker with the name of who wrote it.',
+    '.q',
+    'text_sticker',
+    'quote',
+  ),
+  chatTool(
+    'smooth-video',
+    'Smooth a video',
+    'Reply to a short video with .smooth. Turn on video effects in Settings, Tools first.',
+    '.smooth',
+    'smooth_video',
+  ),
+  chatTool(
+    'slow-motion',
+    'Slow motion',
+    'Reply to a short video with .slowmo. Turn on video effects in Settings, Tools first.',
+    '.slowmo',
+    'slow_motion',
+  ),
 ];

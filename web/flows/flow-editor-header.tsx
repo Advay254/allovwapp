@@ -1,5 +1,5 @@
 import { BreadcrumbTrail } from '../components/breadcrumbs';
-import { Archive, Play, Redo2, Rocket, Settings as Cog, Undo2 } from 'lucide-react';
+import { Archive, History, Play, Redo2, Rocket, Settings as Cog, Undo2 } from 'lucide-react';
 import type { FlowDetail } from '@allov/shared';
 import { Button } from '../components/button';
 import { runtimeConfig } from '../lib/config';
@@ -16,6 +16,7 @@ interface Props {
   onUndo: () => void;
   onRedo: () => void;
   onTest: () => void;
+  onRuns: () => void;
   publishing: boolean;
   publishBlocked: boolean;
   onPublish: () => void;
@@ -70,6 +71,9 @@ export function FlowEditorHeader(p: Props) {
         />
         <Button variant="secondary" icon={Play} onClick={p.onTest}>
           Test
+        </Button>
+        <Button variant="secondary" icon={History} onClick={p.onRuns}>
+          Runs
         </Button>
         {canWrite ? (
           <Button

@@ -1,11 +1,14 @@
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, NodeToolbar, Position, type NodeProps } from '@xyflow/react';
 import {
   Ban,
   CircleAlert,
   CircleCheck,
   CircleDashed,
   Clock,
+  Copy,
   LoaderCircle,
+  Pencil,
+  Trash2,
   TriangleAlert,
   Zap,
 } from 'lucide-react';
@@ -33,6 +36,8 @@ export interface NodeData extends Record<string, unknown> {
   mark: MarkInfo | null;
   problems: number;
   note: string | null;
+  /** The small bar beside the selected step. */
+  actions: { edit: () => void; duplicate: () => void; remove: () => void } | null;
 }
 
 const MARKS: Record<
@@ -50,7 +55,7 @@ const MARKS: Record<
 
 /** Left stripe: purple for logic, blue for actions. Triggers have a rounded start and a bolt. */
 export function FlowNodeView({ data, selected }: NodeProps) {
-  const { node, mark, problems, note } = data as NodeData;
+  const { node, mark, problems, note, actions } = data as NodeData;
   const spec = FLOW_SPECS[node.type];
   const trigger = isTrigger(node.type);
   const handles = handlesOf(node);
@@ -65,6 +70,29 @@ export function FlowNodeView({ data, selected }: NodeProps) {
     <div
       className={`w-60 border border-line-strong border-l-4 bg-surface shadow-card ${stripe} ${trigger ? 'rounded-l-[28px] rounded-r-md' : 'rounded-md'} ${selected ? 'outline outline-2 outline-offset-2 outline-ink' : ''} ${mark?.mark === 'skipped' ? 'opacity-60' : ''} ${live ? 'bg-soft-info outline outline-2 outline-accent motion-safe:animate-pulse' : ''} ${mark?.mark === 'failed' ? 'border-danger outline outline-2 outline-danger' : ''}${mark?.mark === 'skipped' ? ' border-dashed' : ''}`}
     >
+      {actions ? (
+        <NodeToolbar isVisible={selected} position={Position.Top} offset={12}>
+          <div className="flex gap-1 rounded-md border border-line-strong bg-surface p-1 shadow-pop">
+            {[
+              { label: 'Edit', Icon: Pencil, run: actions.edit, show: true },
+              { label: 'Duplicate', Icon: Copy, run: actions.duplicate, show: !trigger },
+              { label: 'Delete', Icon: Trash2, run: actions.remove, show: !trigger },
+            ]
+              .filter((item) => item.show)
+              .map(({ label, Icon, run }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={run}
+                  className="nodrag nopan inline-flex min-h-11 items-center gap-1 rounded-sm px-2 text-sm text-ink hover:bg-canvas"
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
+          </div>
+        </NodeToolbar>
+      ) : null}
       {trigger ? null : (
         <Handle
           type="target"

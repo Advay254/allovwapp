@@ -24,7 +24,7 @@ export function FlowEditorBanners({
       {liveRun ? <LiveRunBanner liveRun={liveRun} nodes={nodes} onHide={onHideRun} /> : null}
       {publishError ? (
         <div className="px-4 pt-2">
-          <Banner tone="danger" title={publishError} />
+          <Banner tone="warning" title={publishError} />
         </div>
       ) : null}
       {revealed ? (

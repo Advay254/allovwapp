@@ -16,6 +16,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="Send to"
+            info="The chat the flow started from, or another number or group."
             value={s(c['to']) || 'chat'}
             onChange={(v) => onConfig({ to: v })}
             options={[
@@ -26,6 +27,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           {c['to'] === 'custom' ? (
             <TemplateField
               label="Recipient"
+              info="A number with country code, or a group address."
               value={s(c['recipient'])}
               onChange={(v) => onConfig({ recipient: v })}
               helper="Digits with the country code, or a group address."
@@ -33,6 +35,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           ) : null}
           <PlainSelect
             label="Session"
+            info="The linked number this uses. Left empty, it uses the one the flow started from."
             value={s(c['sessionId'])}
             onChange={(v) => onConfig({ sessionId: v })}
             options={sessionOptions}
@@ -40,6 +43,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           />
           <PlainSelect
             label="Type"
+            info="What kind of message is sent."
             value={type}
             onChange={(v) => onConfig({ type: v })}
             options={SENDABLE_TYPES.map((t): [string, string] => [t, t])}
@@ -48,6 +52,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
             <TemplateField
               multiline
               label={media ? 'Caption' : 'Message'}
+              info="The text that is sent. It can use data from earlier steps."
               value={s(c['text'])}
               onChange={(v) => onConfig({ text: v })}
             />
@@ -56,6 +61,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
             <>
               <PlainSelect
                 label="Make the sticker from"
+                info="Where the picture or video comes from."
                 value={s(c['source']) || 'url'}
                 onChange={(v) => onConfig({ source: v })}
                 options={[
@@ -67,6 +73,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
               {(s(c['source']) || 'url') === 'url' ? (
                 <TemplateField
                   label="Picture or video address"
+                  info="A public web address of the file."
                   value={s(c['url'])}
                   onChange={(v) => onConfig({ url: v })}
                   helper="A public https address. JPEG, PNG, WebP, GIF, or MP4 for an animated sticker."
@@ -74,11 +81,13 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
               ) : null}
               <TemplateField
                 label="Pack name (optional)"
+                info="Shown when someone views the sticker details."
                 value={s(c['stickerPack'])}
                 onChange={(v) => onConfig({ stickerPack: v })}
               />
               <TemplateField
                 label="Author name (optional)"
+                info="Shown under the sticker pack name."
                 value={s(c['stickerAuthor'])}
                 onChange={(v) => onConfig({ stickerAuthor: v })}
               />
@@ -87,6 +96,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           {media ? (
             <TemplateField
               label="File address"
+              info="A public web address. The file is downloaded and sent."
               value={s(c['url'])}
               onChange={(v) => onConfig({ url: v })}
               helper="A public https address."
@@ -95,6 +105,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           {type === 'document' ? (
             <TemplateField
               label="File name"
+              info="The name the receiver sees."
               value={s(c['fileName'])}
               onChange={(v) => onConfig({ fileName: v })}
             />
@@ -103,16 +114,19 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
             <>
               <TemplateField
                 label="Latitude"
+                info="The north to south position, as a number."
                 value={s(c['latitude'])}
                 onChange={(v) => onConfig({ latitude: v })}
               />
               <TemplateField
                 label="Longitude"
+                info="The east to west position, as a number."
                 value={s(c['longitude'])}
                 onChange={(v) => onConfig({ longitude: v })}
               />
               <TemplateField
                 label="Place name"
+                info="Shown on the location card."
                 value={s(c['placeName'])}
                 onChange={(v) => onConfig({ placeName: v })}
               />
@@ -122,11 +136,13 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
             <>
               <TemplateField
                 label="Contact name"
+                info="The name on the contact card."
                 value={s(c['contactName'])}
                 onChange={(v) => onConfig({ contactName: v })}
               />
               <TemplateField
                 label="Contact phone"
+                info="The number on the contact card, with country code."
                 value={s(c['contactPhone'])}
                 onChange={(v) => onConfig({ contactPhone: v })}
               />
@@ -144,12 +160,14 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <TemplateField
             label="Reaction"
+            info="One emoji added to a message."
             value={s(c['emoji'])}
             onChange={(v) => onConfig({ emoji: v })}
             helper="One emoji."
           />
           <PlainSelect
             label="React to"
+            info="Which message gets the reaction."
             value={s(c['target']) || 'trigger'}
             onChange={(v) => onConfig({ target: v })}
             options={[
@@ -160,6 +178,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           {c['target'] === 'custom' ? (
             <TemplateField
               label="Message id"
+              info="The id of the message, usually from an earlier step."
               value={s(c['messageId'])}
               onChange={(v) => onConfig({ messageId: v })}
             />
@@ -173,6 +192,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <TemplateField
             label="Variable name"
+            info="Later steps read the value by this name."
             value={s(c['name'])}
             onChange={(v) => onConfig({ name: v })}
             helper="Letters, digits and underscores. Read it later as vars.name."
@@ -180,6 +200,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
           <TemplateField
             multiline
             label="Value"
+            info="The content to keep. It can use data from earlier steps."
             value={s(c['value'])}
             onChange={(v) => onConfig({ value: v })}
           />
@@ -216,12 +237,14 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="Method"
+            info="GET reads data. The others change something on the other service."
             value={s(c['method']) || 'GET'}
             onChange={(v) => onConfig({ method: v })}
             options={['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m): [string, string] => [m, m])}
           />
           <TemplateField
             label="Web address"
+            info="The public address that is called."
             value={s(c['url'])}
             onChange={(v) => onConfig({ url: v })}
             helper="Private and internal addresses are refused."
@@ -236,6 +259,7 @@ export function ActionBody({ node, ctx, onConfig }: BodyProps) {
             <TemplateField
               multiline
               label="Body"
+              info="The data sent with the request."
               value={s(c['body'])}
               onChange={(v) => onConfig({ body: v })}
               rows={5}

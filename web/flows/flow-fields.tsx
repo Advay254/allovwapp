@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { InfoTip } from '../components/info-tip';
 import { createContext, useContext, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DataItem } from './flow-data';
 
@@ -11,6 +12,7 @@ interface TemplateFieldProps {
   onChange: (value: string) => void;
   multiline?: boolean;
   helper?: string;
+  info?: string;
   placeholder?: string;
   rows?: number;
 }
@@ -22,6 +24,7 @@ export function TemplateField({
   onChange,
   multiline,
   helper,
+  info,
   placeholder,
   rows = 3,
 }: TemplateFieldProps) {
@@ -75,9 +78,12 @@ export function TemplateField({
   };
   return (
     <div className="relative">
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
-        {label}
-      </label>
+      <div className="flex items-center gap-1">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
+          {label}
+        </label>
+        {info ? <InfoTip text={info} label={label} /> : null}
+      </div>
       {multiline ? (
         <textarea
           ref={(el) => void (ref.current = el)}
@@ -129,20 +135,25 @@ export function NumberField({
   min,
   max,
   helper,
+  info,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   min?: number;
   max?: number;
+  info?: string;
   helper?: string;
 }) {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
-        {label}
-      </label>
+      <div className="flex items-center gap-1">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
+          {label}
+        </label>
+        {info ? <InfoTip text={info} label={label} /> : null}
+      </div>
       <input
         id={id}
         type="number"
@@ -164,19 +175,24 @@ export function PlainSelect({
   onChange,
   options,
   helper,
+  info,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: Array<[string, string]>;
+  info?: string;
   helper?: string;
 }) {
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
-        {label}
-      </label>
+      <div className="flex items-center gap-1">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
+          {label}
+        </label>
+        {info ? <InfoTip text={info} label={label} /> : null}
+      </div>
       <select
         id={id}
         value={value}
@@ -237,11 +253,13 @@ export function KeyValueList({
         <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
           <TemplateField
             label={keyLabel}
+            info="The name sent with this entry."
             value={item.key}
             onChange={(key) => onChange(items.map((x, j) => (j === i ? { ...x, key } : x)))}
           />
           <TemplateField
             label={valueLabel}
+            info="The content of this entry. It can use data from earlier steps."
             value={item.value}
             onChange={(value) => onChange(items.map((x, j) => (j === i ? { ...x, value } : x)))}
           />

@@ -14,7 +14,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Plus } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   handlesOf,
   type FlowEdge,
@@ -89,6 +89,10 @@ interface Props {
   followed: Set<string> | null;
   onInsertOnEdge: (edgeId: string) => void;
   onDeleteNode: (id: string) => void;
+  onEdit: (id: string) => void;
+  onDuplicate: () => void;
+  /** Changes when a panel opens or closes, so the steps are fitted into the new space. */
+  fitKey: string;
   readOnly: boolean;
 }
 
@@ -102,9 +106,17 @@ function Inner({
   followed,
   onInsertOnEdge,
   onDeleteNode,
+  onEdit,
+  onDuplicate,
+  fitKey,
   readOnly,
 }: Props) {
   const rf = useReactFlow();
+  const lastTap = useRef({ id: '', at: 0 });
+  useEffect(() => {
+    const timer = setTimeout(() => void rf.fitView({ padding: 0.3, maxZoom: 1 }), 80);
+    return () => clearTimeout(timer);
+  }, [fitKey, rf]);
   const problems = useMemo(() => {
     const map = new Map<string, number>();
     for (const i of issues)
@@ -121,6 +133,13 @@ function Inner({
         selected: node.id === selectedId,
         draggable: !readOnly,
         data: {
+          actions: readOnly
+            ? null
+            : {
+                edit: () => onEdit(node.id),
+                duplicate: onDuplicate,
+                remove: () => onDeleteNode(node.id),
+              },
           node,
           mark: marks?.get(node.id) ?? null,
           problems: problems.get(node.id) ?? 0,
@@ -130,7 +149,7 @@ function Inner({
               : null,
         } satisfies NodeData,
       })),
-    [graph.nodes, selectedId, marks, problems, readOnly],
+    [graph.nodes, selectedId, marks, problems, readOnly, onEdit, onDuplicate, onDeleteNode],
   );
 
   const edges = useMemo(
@@ -219,7 +238,15 @@ function Inner({
           onGraph({ ...graph, edges: graph.edges.filter((e) => !removed.has(e.id)) }, true);
       }}
       onConnect={onConnect}
-      onNodeClick={(_, n) => onSelect(n.id)}
+      // One tap selects. A second tap soon after, or a double click, opens the settings.
+      onNodeClick={(_, n) => {
+        const now = Date.now();
+        const twice = lastTap.current.id === n.id && now - lastTap.current.at < 400;
+        lastTap.current = { id: n.id, at: twice ? 0 : now };
+        onSelect(n.id);
+        if (twice) onEdit(n.id);
+      }}
+      zoomOnDoubleClick={false}
       onPaneClick={() => onSelect(null)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onDrop}

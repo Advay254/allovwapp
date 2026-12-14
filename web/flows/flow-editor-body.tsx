@@ -1,7 +1,9 @@
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Plus, X } from 'lucide-react';
+import { Button } from '../components/button';
+import { Dialog } from '../components/dialog';
 import {
   isTrigger,
   validateGraph,
@@ -22,7 +24,6 @@ import { FlowProblems } from './flow-problems';
 import { FlowSidePanel } from './flow-side-panel';
 import { FlowEditorDialogs } from './flow-editor-dialogs';
 import { FlowEditorHeader } from './flow-editor-header';
-import { EditorTabs, type EditorPanel } from './editor-tabs';
 import { FlowEditorBanners } from './flow-editor-banners';
 import { useFlowMutations } from './use-flow-mutations';
 import { useAutosave } from './use-autosave';
@@ -33,7 +34,8 @@ import { useEditorKeys } from './use-editor-keys';
 import { flowTargets, saveLabelOf, useInspectorContext } from './use-inspector-context';
 import { useFlowEdits } from './use-flow-edits';
 
-type Panel = EditorPanel;
+type Panel = 'step' | 'test' | 'runs' | null;
+const PANEL_TITLE = { step: 'Step', test: 'Test', runs: 'Runs' } as const;
 
 export function EditorBody({
   initial,
@@ -47,15 +49,14 @@ export function EditorBody({
   const [flow, setFlow] = useState(initial);
   const [name, setName] = useState(initial.name);
   const [selected, setSelected] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Panel>('canvas');
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<'edit' | 'test' | 'runs'>(
-    params.get('panel') === 'runs' ? 'runs' : 'edit',
-  );
+  // One panel at a time, all closed until asked for.
+  const [panel, setPanel] = useState<Panel>(params.get('panel') === 'runs' ? 'runs' : null);
+  const [adding, setAdding] = useState(false);
+  const [hintSeen, setHintSeen] = useSavedFlag('allov.flow.hint-seen', false);
   const [overlay, setOverlay] = useState<FlowExecutionDetail | null>(null);
   const [insertEdge, setInsertEdge] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sideOpen, setSideOpen] = useState(false);
   const [paletteCollapsed, setPaletteCollapsed] = useSavedFlag('allov.flow.steps-collapsed', false);
   const toast = useToast();
   const setNotice = useCallback(
@@ -101,10 +102,8 @@ export function EditorBody({
       selected,
       setSelected,
       readOnly,
-      onAdded: () => {
-        setPanel('edit');
-        setTab('edit');
-      },
+      // A new step is selected, not opened, so the canvas stays in view.
+      onAdded: () => setAdding(false),
       insertEdge,
       setInsertEdge,
     });
@@ -114,15 +113,11 @@ export function EditorBody({
     save: () => void autosave.flush(),
     duplicate: duplicateSelected,
     focusSteps: () => {
-      setPanel('steps');
+      if (window.matchMedia?.('(max-width: 1023px)').matches) setAdding(true);
       setPaletteCollapsed(false);
       setTimeout(() => searchRef.current?.focus(), 0);
     },
-    openTest: () => {
-      setPanel('edit');
-      setTab('test');
-      setSideOpen(true);
-    },
+    openTest: () => setPanel('test'),
   });
 
   const { publish, unpublish, dependents, archive, regenerate } = useFlowMutations({
@@ -147,13 +142,11 @@ export function EditorBody({
 
   const saveLabel = saveLabelOf(autosave.state, flow.hasChanges);
   const publishError = publish.error instanceof ApiError ? publish.error.message : null;
-  const showSide = selectedNode !== null || sideOpen;
-  const panelClass = (p: Panel) =>
-    p === 'edit'
-      ? `${panel === 'edit' ? 'flex' : 'hidden'} ${showSide ? 'lg:flex' : 'lg:hidden'}`
-      : panel === p
-        ? 'flex'
-        : 'hidden lg:flex';
+  const openStep = useCallback((id: string) => {
+    setSelected(id);
+    setPanel('step');
+  }, []);
+  const closePanel = () => setPanel(null);
 
   return (
     <div className="-m-4 flex h-[calc(100dvh-8rem)] min-h-[30rem] md:h-[calc(100dvh-4rem)] md:min-h-[34rem] flex-col bg-canvas sm:-m-6">
@@ -168,11 +161,8 @@ export function EditorBody({
         canRedo={canRedo}
         onUndo={undo}
         onRedo={redo}
-        onTest={() => {
-          setPanel('edit');
-          setTab('test');
-          setSideOpen(true);
-        }}
+        onTest={() => setPanel('test')}
+        onRuns={() => setPanel('runs')}
         publishing={publish.isPending}
         publishBlocked={errors.length > 0}
         onPublish={() => publish.mutate()}
@@ -191,18 +181,32 @@ export function EditorBody({
         archived={flow.archived}
       />
 
-      <EditorTabs panel={panel} onPanel={setPanel} />
+      {hintSeen ? null : (
+        <div className="flex items-center gap-2 border-b border-line bg-soft-info px-3 text-sm text-ink">
+          <p className="flex-1 py-2">
+            Tap a step to select it. Double tap to edit it. Use the plus on a line to add a step.
+          </p>
+          <button
+            type="button"
+            aria-label="Dismiss the hint"
+            onClick={() => setHintSeen(true)}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <aside
-          className={`${panelClass('steps')} w-full shrink-0 flex-col border-r border-line bg-surface ${paletteCollapsed ? 'lg:w-12' : 'lg:w-56'}`}
+          className={`hidden shrink-0 flex-col border-r border-line bg-surface lg:flex ${paletteCollapsed ? 'w-12' : 'w-56'}`}
         >
           <button
             type="button"
             onClick={() => setPaletteCollapsed(!paletteCollapsed)}
             aria-expanded={!paletteCollapsed}
             aria-label={paletteCollapsed ? 'Show the steps list' : 'Hide the steps list'}
-            className="hidden min-h-11 min-w-11 items-center justify-center self-end text-muted hover:text-ink lg:flex"
+            className="flex min-h-11 min-w-11 items-center justify-center self-end text-muted hover:text-ink"
           >
             {paletteCollapsed ? (
               <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
@@ -210,25 +214,22 @@ export function EditorBody({
               <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
             )}
           </button>
-          <div
-            className={`min-h-0 flex-1 flex-col ${paletteCollapsed ? 'flex lg:hidden' : 'flex'}`}
-          >
-            <FlowPalette onAdd={addNode} hasTrigger={hasTrigger} searchRef={searchRef} />
-          </div>
+          {paletteCollapsed ? null : (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <FlowPalette onAdd={addNode} hasTrigger={hasTrigger} searchRef={searchRef} />
+            </div>
+          )}
         </aside>
-        <main className={`${panelClass('canvas')} min-w-0 flex-1 flex-col`} aria-label="Canvas">
-          <div className="min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col" aria-label="Canvas">
+          <div className="relative min-h-0 flex-1">
             <FlowCanvas
               graph={graph}
               onGraph={(g, record) => commit(g, record)}
               selectedId={selected}
-              onSelect={(id) => {
-                setSelected(id);
-                if (id) {
-                  setPanel('edit');
-                  setTab('edit');
-                }
-              }}
+              onSelect={setSelected}
+              onEdit={openStep}
+              onDuplicate={duplicateSelected}
+              fitKey={panel ?? 'closed'}
               issues={issues}
               marks={marks}
               followed={followed}
@@ -236,43 +237,76 @@ export function EditorBody({
               onDeleteNode={deleteNode}
               readOnly={readOnly}
             />
+            <div className="absolute right-3 top-3 flex flex-wrap justify-end gap-2">
+              {overlay ? (
+                <Button variant="secondary" onClick={() => setOverlay(null)}>
+                  Hide run
+                </Button>
+              ) : null}
+              {readOnly ? null : (
+                <div className="lg:hidden">
+                  <Button variant="secondary" icon={Plus} onClick={() => setAdding(true)}>
+                    Add step
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
-          <FlowProblems issues={issues} errorCount={errors.length} onSelect={setSelected} />
+          <FlowProblems issues={issues} errorCount={errors.length} onSelect={openStep} />
         </main>
-        <aside
-          className={`${panelClass('edit')} w-full shrink-0 flex-col overflow-y-auto border-l border-line bg-surface lg:w-[22rem]`}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setSideOpen(false);
-              setSelected(null);
-            }}
-            aria-label="Close the side panel"
-            className="hidden min-h-11 min-w-11 items-center justify-center self-end text-muted hover:text-ink lg:flex"
+        {panel ? (
+          <aside
+            aria-label={PANEL_TITLE[panel]}
+            className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-surface lg:static lg:z-auto lg:w-[22rem] lg:shrink-0 lg:border-l lg:border-line"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <FlowSidePanel
-            tab={tab}
-            onTab={setTab}
-            graph={graph}
-            selectedNode={selectedNode}
-            data={data}
-            readOnly={readOnly}
-            inspectorCtx={inspectorCtx}
-            flowId={flow.id}
-            overlay={overlay}
-            onOverlay={setOverlay}
-            onShowCanvas={() => setPanel('canvas')}
-            testDisabled={readOnly || autosave.state !== 'saved' || errors.length > 0}
-            onPatchNode={patchNode}
-            onCommit={commit}
-            onNotice={setNotice}
-            onDeleteNode={deleteNode}
-          />
-        </aside>
+            <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-surface px-2">
+              <button
+                type="button"
+                onClick={closePanel}
+                aria-label="Back to the canvas"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-canvas lg:hidden"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <h2 className="flex-1 py-3 font-display text-base font-semibold lg:pl-2">
+                {PANEL_TITLE[panel]}
+              </h2>
+              <button
+                type="button"
+                onClick={closePanel}
+                aria-label="Close the panel"
+                className="hidden h-11 w-11 items-center justify-center rounded-md text-muted hover:text-ink lg:inline-flex"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <FlowSidePanel
+              tab={panel === 'step' ? 'edit' : panel}
+              graph={graph}
+              selectedNode={selectedNode}
+              data={data}
+              readOnly={readOnly}
+              inspectorCtx={inspectorCtx}
+              flowId={flow.id}
+              overlay={overlay}
+              onOverlay={setOverlay}
+              onShowCanvas={() => {
+                if (window.matchMedia?.('(max-width: 1023px)').matches) setPanel(null);
+              }}
+              testDisabled={readOnly || autosave.state !== 'saved' || errors.length > 0}
+              onPatchNode={patchNode}
+              onCommit={commit}
+              onNotice={setNotice}
+              onDeleteNode={deleteNode}
+            />
+          </aside>
+        ) : null}
       </div>
+      <Dialog open={adding} onClose={() => setAdding(false)} title="Add step">
+        <div className="flex max-h-[60dvh] flex-col">
+          <FlowPalette onAdd={addNode} hasTrigger={hasTrigger} searchRef={searchRef} />
+        </div>
+      </Dialog>
 
       <FlowEditorDialogs
         archiveOpen={archiveOpen}

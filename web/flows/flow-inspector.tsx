@@ -19,12 +19,15 @@ interface Props {
   onDelete: () => void;
 }
 
+/** A group of settings that starts closed. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 border-t border-line pt-4">
-      <h3 className="font-display text-sm font-semibold text-ink">{title}</h3>
-      {children}
-    </section>
+    <details className="border-t border-line">
+      <summary className="flex min-h-11 cursor-pointer items-center font-display text-sm font-semibold text-ink">
+        {title}
+      </summary>
+      <div className="space-y-3 pb-2">{children}</div>
+    </details>
   );
 }
 
@@ -52,6 +55,7 @@ export function FlowInspector({ node, ctx, onConfig, onNode, onRename, onDelete 
   };
   return (
     <div className="space-y-4">
+      <p className="text-sm text-muted">{spec.help}</p>
       <div>
         <label htmlFor="step-name" className="block text-sm font-medium text-ink">
           Step name
@@ -69,7 +73,7 @@ export function FlowInspector({ node, ctx, onConfig, onNode, onRename, onDelete 
           <p className="mt-1 text-sm font-medium text-danger">{nameError}</p>
         ) : (
           <p className="mt-1 text-sm text-muted">
-            {spec.help} Renaming updates every place that uses this step's data.
+            Renaming updates every place that uses this step's data.
           </p>
         )}
       </div>
@@ -78,6 +82,7 @@ export function FlowInspector({ node, ctx, onConfig, onNode, onRename, onDelete 
         <Section title="Error handling">
           <PlainSelect
             label="Retries"
+            info="How many times a failed step is tried again before it counts as failed."
             value={String(node.retries ?? 0)}
             onChange={(v) => onNode({ retries: Number(v) })}
             options={[0, 1, 2, 3, 4, 5].map((x): [string, string] => [
@@ -89,6 +94,7 @@ export function FlowInspector({ node, ctx, onConfig, onNode, onRename, onDelete 
           {(node.retries ?? 0) > 0 ? (
             <PlainSelect
               label="Wait between retries"
+              info="How long the flow pauses before trying the step again."
               value={String(node.retryWaitSeconds ?? 2)}
               onChange={(v) => onNode({ retryWaitSeconds: Number(v) })}
               options={[1, 2, 3, 4, 5].map((x): [string, string] => [String(x), `${x} seconds`])}
@@ -115,6 +121,7 @@ export function FlowInspector({ node, ctx, onConfig, onNode, onRename, onDelete 
         <TemplateField
           multiline
           label="Note for your team"
+          info="Only people in this workspace see it. It changes nothing in the flow."
           value={s(node.config['_note'])}
           onChange={(v) => onConfig({ _note: v })}
           rows={2}

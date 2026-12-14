@@ -24,6 +24,7 @@ export function LogicBody({ node, onConfig }: BodyProps) {
         <>
           <TemplateField
             label="Value to switch on"
+            info="The data that decides which path is taken."
             value={s(c['value'])}
             onChange={(v) => onConfig({ value: v })}
           />
@@ -31,6 +32,7 @@ export function LogicBody({ node, onConfig }: BodyProps) {
             <div key={x.id} className="space-y-2 rounded-md border border-line bg-canvas p-3">
               <TemplateField
                 label="Case name"
+                info="The label on this path."
                 value={x.label}
                 onChange={(label) =>
                   onConfig({ cases: cases.map((y, j) => (j === i ? { ...y, label } : y)) })
@@ -38,6 +40,7 @@ export function LogicBody({ node, onConfig }: BodyProps) {
               />
               <PlainSelect
                 label="When the value"
+                info="How the value is matched for this path."
                 value={x.operator}
                 onChange={(operator) =>
                   onConfig({ cases: cases.map((y, j) => (j === i ? { ...y, operator } : y)) })
@@ -52,6 +55,7 @@ export function LogicBody({ node, onConfig }: BodyProps) {
               />
               <TemplateField
                 label="Compare with"
+                info="What the value is matched against."
                 value={x.value}
                 onChange={(value) =>
                   onConfig({ cases: cases.map((y, j) => (j === i ? { ...y, value } : y)) })
@@ -99,6 +103,7 @@ export function LogicBody({ node, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="Ends with"
+            info="Whether the run counts as a success or a failure."
             value={s(c['outcome']) || 'success'}
             onChange={(v) => onConfig({ outcome: v })}
             options={[
@@ -108,6 +113,7 @@ export function LogicBody({ node, onConfig }: BodyProps) {
           />
           <TemplateField
             label={c['outcome'] === 'failure' ? 'Failure message' : 'Note (optional)'}
+            info="Kept in the run history."
             value={s(c['message'])}
             onChange={(v) => onConfig({ message: v })}
           />

@@ -48,6 +48,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
           <TemplateField
             multiline
             label="Instructions"
+            info="Tells the AI how to behave and what to answer with."
             value={s(c['systemPrompt'])}
             onChange={(v) => onConfig({ systemPrompt: v })}
             helper="Who the assistant is and how it should answer."
@@ -56,6 +57,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
           <TemplateField
             multiline
             label="Question"
+            info="What the AI is asked. It can use data from earlier steps."
             value={s(c['userPrompt'])}
             onChange={(v) => onConfig({ userPrompt: v })}
           />
@@ -91,6 +93,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
           />
           <PlainSelect
             label="If the AI fails"
+            info="What happens when the AI does not answer."
             value={s(c['onError']) || 'fail'}
             onChange={(v) => onConfig({ onError: v })}
             options={[
@@ -109,6 +112,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="Action"
+            info="Whether this step stores, reads or removes a remembered value."
             value={op}
             onChange={(v) => onConfig({ operation: v })}
             options={[
@@ -119,6 +123,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
           />
           <TemplateField
             label="Key"
+            info="The name a value is remembered under."
             value={s(c['key'])}
             onChange={(v) => onConfig({ key: v })}
             helper="Letters, digits, dots, hyphens, underscores and colons."
@@ -127,6 +132,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
             <TemplateField
               multiline
               label="Value"
+              info="The content to keep. It can use data from earlier steps."
               value={s(c['value'])}
               onChange={(v) => onConfig({ value: v })}
             />
@@ -134,12 +140,14 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
           {op === 'get' ? (
             <TemplateField
               label="If nothing is remembered"
+              info="The answer used when nothing was stored under this name."
               value={s(c['defaultValue'])}
               onChange={(v) => onConfig({ defaultValue: v })}
             />
           ) : null}
           <PlainSelect
             label="Remember for"
+            info="After this time the value is forgotten."
             value={s(c['scope']) || 'chat'}
             onChange={(v) => onConfig({ scope: v })}
             options={[
@@ -176,6 +184,7 @@ export function MoreActionBody({ node, ctx, onConfig }: BodyProps) {
         <>
           <PlainSelect
             label="Flow to run"
+            info="The other flow that is started from this step."
             value={s(c['flowId'])}
             onChange={(v) => onConfig({ flowId: v })}
             options={[

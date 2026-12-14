@@ -22,12 +22,14 @@ function ConditionRow({
     <div className="space-y-2 rounded-md border border-line bg-canvas p-3">
       <TemplateField
         label="Value to check"
+        info="The data this condition reads, usually picked from an earlier step."
         value={c.left}
         onChange={(left) => onChange({ ...c, left })}
         placeholder="{{trigger.text}}"
       />
       <PlainSelect
         label="Check"
+        info="How the value is compared."
         value={c.operator}
         onChange={(operator) => onChange({ ...c, operator })}
         options={OPERATORS.map(([v, l]) => [v, l])}
@@ -35,6 +37,7 @@ function ConditionRow({
       {noRight ? null : (
         <TemplateField
           label={c.operator === 'between' ? 'From' : 'Compare with'}
+          info="What the value is compared against."
           value={c.right ?? ''}
           onChange={(right) => onChange({ ...c, right })}
           helper={
@@ -49,6 +52,7 @@ function ConditionRow({
       {c.operator === 'between' ? (
         <TemplateField
           label="To"
+          info="The upper end of the range."
           value={c.right2 ?? ''}
           onChange={(right2) => onChange({ ...c, right2 })}
         />
