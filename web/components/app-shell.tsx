@@ -2,6 +2,7 @@ import {
   BookOpen,
   ChevronDown,
   CircleDot,
+  Wrench,
   Eye,
   Workflow,
   Ellipsis,
@@ -67,6 +68,7 @@ export function AppShell() {
       items: [
         { to: `${prefix}/sessions`, label: 'Sessions', icon: Smartphone },
         { to: `${prefix}/chats`, label: 'Chats', icon: MessageCircle },
+        { to: `${prefix}/tools`, label: 'Tools', icon: Wrench },
         { to: `${prefix}/statuses`, label: 'Statuses', icon: CircleDot },
         { to: `${prefix}/view-once`, label: 'View once', icon: Eye },
         { to: `${prefix}/messages`, label: 'Messages', icon: MessageSquare },
