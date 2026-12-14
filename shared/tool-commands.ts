@@ -49,4 +49,32 @@ export const TOOL_COMMANDS = [
     example: 'https://example.com',
     description: 'Sends a picture of a web page.',
   },
+  {
+    tool: 'sticker',
+    cmd: 'sticker',
+    label: 'Sticker maker',
+    example: '(reply to a picture)',
+    description: 'Turns a picture into a sticker.',
+  },
+  {
+    tool: 'text_sticker',
+    cmd: 'tsticker',
+    label: 'Text sticker',
+    example: 'Good morning',
+    description: 'Makes a sticker from your words.',
+  },
+  {
+    tool: 'smooth_video',
+    cmd: 'smooth',
+    label: 'Smooth video',
+    example: '(reply to a video)',
+    description: 'Makes a short video move smoothly.',
+  },
+  {
+    tool: 'slow_motion',
+    cmd: 'slow',
+    label: 'Slow motion',
+    example: '(reply to a video)',
+    description: 'Slows a short video down.',
+  },
 ] as const;
