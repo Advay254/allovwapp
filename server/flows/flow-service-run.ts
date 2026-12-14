@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { messageTrigger } from './flow-triggers.js';
 import { validateGraph, type FlowTestBody } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
 import { flowExecutions } from '../db/schema.js';
@@ -29,6 +30,9 @@ function sampleTrigger(
       messageRef: { messageId: 'TEST', sender: chatId },
       data: {
         text: str('text', 'Hello'),
+        // The same split a real message gets, so command flows can be tested.
+        command: messageTrigger({ text: str('text', 'Hello') }).data['command'],
+        args: messageTrigger({ text: str('text', 'Hello') }).data['args'],
         type: 'text',
         chatId,
         isGroup: chatId.endsWith('@g.us'),

@@ -1,7 +1,8 @@
 import { FLOW_UTILITY_IDS } from '@allov/shared';
 import { getSettings } from '../settings/settings-store.js';
-import { downloadServer } from '../tools/tool-download-server.js';
+import { downloadServers } from '../tools/tool-download-server.js';
 import { GuardError, guardedRequest } from '../lib/net-guard.js';
+import { mediaTool } from './flow-node-media.js';
 import { render } from './flow-resolve.js';
 import {
   TOOLS_WITH_EFFECTS,
@@ -18,6 +19,9 @@ export const toolNode: NodeExecutor = async (_node, config, run) => {
   const name = str(config['tool']) as ToolName;
   if (!FLOW_UTILITY_IDS.includes(name)) {
     throw new FlowStepError('unknown_tool', 'Choose a tool for this step.');
+  }
+  if (name === 'text_sticker' || name === 'smooth_video' || name === 'slow_motion') {
+    return mediaTool(name, config, run);
   }
   if (run.mode === 'test_dry' && TOOLS_WITH_EFFECTS.has(name)) {
     return {
@@ -65,8 +69,8 @@ export const toolNode: NodeExecutor = async (_node, config, run) => {
       },
       http,
       name === 'download'
-        ? await downloadServer(getSettings(run.services.ctx), run.workspaceId)
-        : null,
+        ? await downloadServers(getSettings(run.services.ctx), run.workspaceId)
+        : [],
     );
     return { output };
   } catch (err) {

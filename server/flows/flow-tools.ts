@@ -6,7 +6,7 @@ import type { DownloadServer } from '../tools/tool-download-server.js'; /**
  *   text   a message that is ready to send
  *   url    a file address, for pictures and downloads (empty when there is none)
  *
- * The services need no account. Downloads need a Cobalt server, set in Settings, Tools.
+ * The services need no account. Downloads use Cobalt servers, see Settings, Tools.
  */
 
 export type ToolName =
@@ -16,7 +16,10 @@ export type ToolName =
   | 'wallpaper'
   | 'avatar'
   | 'screenshot'
-  | 'download';
+  | 'download'
+  | 'text_sticker'
+  | 'smooth_video'
+  | 'slow_motion';
 
 export const AVATAR_STYLES = [
   'adventurer',
@@ -198,54 +201,65 @@ function screenshot(input: ToolInput): ToolOutput {
   return { found: true, text: target, url, page: target };
 }
 
+/** Asks one server. Null when it is down or could not fetch the link. */
+async function askDownload(
+  server: DownloadServer,
+  target: string,
+  audio: boolean,
+  http: ToolHttp,
+): Promise<ToolOutput | null> {
+  try {
+    const res = await http(server.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(server.key ? { Authorization: `Api-Key ${server.key}` } : {}),
+      },
+      body: JSON.stringify({
+        url: target,
+        downloadMode: audio ? 'audio' : 'auto',
+        videoQuality: '720',
+        // H264 is the codec WhatsApp and phone browsers play.
+        youtubeVideoCodec: 'h264',
+      }),
+    });
+    const body = obj(res.body);
+    const status = text(body['status']);
+    if (status === 'tunnel' || status === 'redirect') {
+      const url = text(body['url']);
+      if (!url) return null;
+      const filename = text(body['filename']);
+      return { found: true, text: filename || 'Download ready', url, filename };
+    }
+    if (status === 'picker') {
+      const first = list(body['picker']).map(obj)[0];
+      const url = text(first?.['url']) || text(body['audio']);
+      if (url) return { found: true, text: 'Download ready', url, filename: '' };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function download(
   input: ToolInput,
   http: ToolHttp,
-  server: DownloadServer | null,
+  servers: DownloadServer[],
 ): Promise<ToolOutput> {
-  if (!server) {
+  if (servers.length === 0) {
     throw new ToolError(
       'not_configured',
-      'Downloads need a download server. An owner or admin can add one in Settings, Tools.',
+      'No download server is set up. Add one in Settings, Tools, or allow community servers.',
     );
   }
   const target = httpAddress(need(input, 'the address of a video or post'));
-  const { url: base, key } = server;
-  const res = await http(base, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...(key ? { Authorization: `Api-Key ${key}` } : {}),
-    },
-    body: JSON.stringify({
-      url: target,
-      downloadMode: input.option === 'audio' ? 'audio' : 'auto',
-      videoQuality: '720',
-    }),
-  });
-  const body = obj(res.body);
-  const status = text(body['status']);
-  if (status === 'error') {
-    const code = text(obj(body['error'])['code']);
-    return none(`That could not be downloaded${code ? ` (${code})` : ''}.`);
+  for (const server of servers) {
+    const result = await askDownload(server, target, input.option === 'audio', http);
+    if (result) return result;
   }
-  if (res.status >= 500) serviceFailed('The download server', res.status);
-  if (status === 'tunnel' || status === 'redirect') {
-    const url = text(body['url']);
-    return {
-      found: true,
-      text: text(body['filename']) || 'Download ready',
-      url,
-      filename: text(body['filename']),
-    };
-  }
-  if (status === 'picker') {
-    const first = list(body['picker']).map(obj)[0];
-    const url = text(first?.['url']) || text(body['audio']);
-    if (url) return { found: true, text: 'Download ready', url, filename: '' };
-  }
-  return none('That could not be downloaded.');
+  return none('No download server could fetch that. Check the link or try again later.');
 }
 
 /** Runs one tool. Network calls go through `http`, so tests can replace them. */
@@ -253,7 +267,7 @@ export async function runTool(
   name: ToolName,
   input: ToolInput,
   http: ToolHttp,
-  server: DownloadServer | null = null,
+  servers: DownloadServer[] = [],
 ): Promise<ToolOutput> {
   switch (name) {
     case 'shorten':
@@ -269,9 +283,20 @@ export async function runTool(
     case 'screenshot':
       return screenshot(input);
     case 'download':
-      return download(input, http, server);
+      return download(input, http, servers);
+    case 'text_sticker':
+    case 'smooth_video':
+    case 'slow_motion':
+      // These send into a chat and are run by flow-node-media.ts.
+      throw new ToolError('needs_chat', 'This tool only runs inside a flow.');
   }
 }
 
 /** Tools that change something outside this service. A test run does not call them. */
-export const TOOLS_WITH_EFFECTS: ReadonlySet<ToolName> = new Set(['shorten', 'download']);
+export const TOOLS_WITH_EFFECTS: ReadonlySet<ToolName> = new Set([
+  'shorten',
+  'download',
+  'text_sticker',
+  'smooth_video',
+  'slow_motion',
+]);
