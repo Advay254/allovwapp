@@ -1,11 +1,11 @@
 import { useToast } from '../components/toast';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Settings, SettingsPatch, SettingsView } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { Card } from '../components/card';
-import { TextField } from '../components/field';
+import { NumberStepper } from '../components/number-stepper';
 import { ApiError, api } from '../lib/api';
 import { useCanWrite } from '../lib/use-write-access';
 
@@ -39,25 +39,25 @@ export function Num({
   onChange: (value: number) => void;
   disabled: boolean;
 }) {
-  return (
-    <TextField
-      label={label}
-      helper={helper}
-      info={info}
-      type="number"
-      inputMode="decimal"
-      min={min}
-      max={max}
-      step={step ?? 1}
-      value={value}
-      disabled={disabled}
-      onChange={(event) =>
-        onChange(
-          step && step < 1 ? Number(event.target.value) || value : whole(event.target.value, value),
-        )
-      }
-    />
-  );
+  return <NumberStepper {...{ label, helper, info, value, min, max, step, disabled, onChange }} />;
+}
+
+/** The changed switches as a patch, or null when anything other than a switch changed. */
+function switchPatch(before: unknown, after: unknown): Record<string, unknown> | null {
+  const a = before as Record<string, unknown>;
+  const b = after as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(b)) {
+    if (Object.is(a[key], b[key])) continue;
+    if (typeof b[key] === 'boolean') out[key] = b[key];
+    else if (b[key] && typeof b[key] === 'object' && !Array.isArray(b[key])) {
+      if (JSON.stringify(a[key]) === JSON.stringify(b[key])) continue;
+      const inner = switchPatch(a[key], b[key]);
+      if (!inner) return null;
+      out[key] = inner;
+    } else return null;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** One settings card: a draft, a save button and a way back to the defaults. */
@@ -77,7 +77,12 @@ export function SectionCard({
   const queryClient = useQueryClient();
   const canWrite = useCanWrite();
   const [draft, setDraft] = useState<Settings>(view.values);
-  useEffect(() => setDraft(view.values), [view.values]);
+  // After a switch saves itself, other unsaved fields in this card must stay as typed.
+  const keepDraft = useRef(false);
+  useEffect(() => {
+    if (keepDraft.current) keepDraft.current = false;
+    else setDraft(view.values);
+  }, [view.values]);
   const toast = useToast();
   const save = useMutation({
     mutationFn: (patch: SettingsPatch) => api.patch<SettingsView>('/settings', patch),
@@ -86,6 +91,22 @@ export function SectionCard({
       toast.show('Settings saved.');
     },
   });
+  const change = (next: Settings) => {
+    const patch = switchPatch(draft, next);
+    setDraft(next);
+    if (!patch) return;
+    api
+      .patch<SettingsView>('/settings', patch)
+      .then((saved) => {
+        keepDraft.current = true;
+        queryClient.setQueryData(['settings'], saved);
+        toast.show('Saved.');
+      })
+      .catch(() => {
+        setDraft(draft);
+        toast.show('That was not saved. The switch is back where it was.', 'danger');
+      });
+  };
   return (
     <Card title={title} description={description}>
       <form
@@ -96,7 +117,7 @@ export function SectionCard({
           save.mutate(build(draft));
         }}
       >
-        {children(draft, setDraft, !canWrite)}
+        {children(draft, change, !canWrite)}
         <div aria-live="polite">
           {save.error instanceof ApiError ? (
             <Banner tone="warning" title={save.error.message} />
