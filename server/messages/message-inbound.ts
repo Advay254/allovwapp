@@ -1,3 +1,4 @@
+import { handleToolCommand } from '../tools/tool-commands.js';
 import { saveInboundMedia } from './message-media-store.js';
 import { refreshGroupInfo, setGroupInfo } from '../chats/chat-groups.js';
 import { canonicalFor } from '../chats/chat-store.js';
@@ -126,13 +127,17 @@ export class InboundProcessor {
   ): Promise<void> {
     const db = this.ctx.database.db;
     const row = await this.store(session, message, 'delivered', message.sender);
+    // A resent view once keeps its id, so capture before the duplicate check.
+    if (message.viewOnceCapture) void captureViewOnce(this.ctx, session, conn, message);
     if (!row) return;
+    void getAutomation(db, session.id).then((a) =>
+      a.tools?.others ? handleToolCommand(this.ctx, session, conn, a, message) : undefined,
+    );
     const metrics = getMetrics(this.ctx);
     metrics.add(session.workspaceId, session.id, 'received');
     void captureQuotedViewOnce(this.ctx, session, conn, message);
-    // A view once file is downloaded at once, while WhatsApp still serves it.
-    if (message.viewOnceCapture) void captureViewOnce(this.ctx, session, conn, message);
-    else if (message.media) void saveInboundMedia(this.ctx, session, conn, message, row.id);
+    if (!message.viewOnceCapture && message.media)
+      void saveInboundMedia(this.ctx, session, conn, message, row.id);
     const direct = !isGroupJid(message.chatId);
     const { pausedUntil } = await touchChat(db, {
       workspaceId: session.workspaceId,
