@@ -41,6 +41,12 @@ export const AutomationSchema = Type.Object(
       },
       { additionalProperties: false },
     ),
+    tools: Type.Optional(
+      Type.Object(
+        { on: Type.Array(Type.String(), { maxItems: 30 }), others: Type.Boolean() },
+        { additionalProperties: false },
+      ),
+    ),
     presence: Type.Object(
       { alwaysOnline: Type.Boolean(), readReceipts: Type.Boolean() },
       { additionalProperties: false },
@@ -63,6 +69,7 @@ export const AUTOMATION_DEFAULTS: Automation = {
     marker: '!!',
     allowed: ['help', 'status', 'pause', 'resume', 'paused'],
   },
+  tools: { on: [], others: false },
   presence: { alwaysOnline: false, readReceipts: false },
   calls: { autoReject: false, replyText: '' },
 };
