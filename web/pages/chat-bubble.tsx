@@ -234,7 +234,7 @@ export function Bubble({
       ) : null}
       <div className="flex min-w-0 max-w-[85%] flex-col">
         <div
-          className={`relative max-w-full rounded-lg border px-3 py-1.5 ${mine ? 'self-end border-soft-ok bg-soft-ok' : 'self-start border-line bg-surface'} ${first ? (mine ? 'rounded-tr-none' : 'rounded-tl-none') : ''} ${highlighted ? 'ring-2 ring-accent' : ''}`}
+          className={`relative max-w-full rounded-lg border px-3 py-1.5 ${mine ? 'self-end border-[#c5e8ae] bg-[#dcf8c6]' : 'self-start border-line bg-surface'} ${first ? (mine ? 'rounded-tr-none' : 'rounded-tl-none') : ''} ${highlighted ? 'ring-2 ring-accent' : ''}`}
         >
           {first ? <Tail mine={mine} /> : null}
           {group && first ? (

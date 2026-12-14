@@ -143,7 +143,7 @@ export function ChatsPage() {
                         </span>
                       </span>
                       {chat.unread > 0 ? (
-                        <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-brand px-2 text-xs font-semibold text-ink">
+                        <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#25d366] px-2 text-xs font-semibold text-[#06281c]">
                           <span className="sr-only">Unread: </span>
                           {chat.unread}
                         </span>

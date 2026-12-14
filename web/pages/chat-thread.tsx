@@ -157,7 +157,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
       // Phones: the open chat fills the screen, so the composer is always in view.
       className="fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-lg md:border md:border-line md:pb-0 md:shadow-card"
     >
-      <header className="flex items-center gap-2 border-b border-line px-2 py-2">
+      <header className="flex items-center gap-2 rounded-t-lg bg-[#075e54] px-2 py-2 text-white [&_*]:!text-white [&_button:hover]:bg-[#0b7a6d]">
         <button
           type="button"
           onClick={onBack}
@@ -218,7 +218,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
           }}
           // Media that loads late must not leave the newest message out of view.
           onLoadCapture={() => stick.current && toBottom()}
-          className="h-full overflow-y-auto bg-canvas px-3 py-2"
+          className="h-full overflow-y-auto bg-[#ece5dd] px-3 py-2"
         >
           {thread.hasNextPage ? <div ref={topRef} aria-hidden="true" className="h-px" /> : null}
           {thread.hasNextPage ? (
