@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { delimiter, dirname, isAbsolute } from 'node:path';
 import { AppError } from '../lib/app-error.js';
 
 /**
@@ -67,4 +68,18 @@ export async function runFfmpeg(args: string[], seconds: number): Promise<void> 
       else reject(new AppError('sticker_failed', { message: 'The video could not be converted.' }));
     });
   });
+}
+
+/**
+ * The WhatsApp library runs "ffmpeg" from the PATH to make video preview pictures. This puts the
+ * bundled one there, so previews work on a host with no ffmpeg of its own.
+ */
+export async function exposeFfmpeg(): Promise<void> {
+  const binary = await ffmpegPath();
+  if (!isAbsolute(binary)) return;
+  const folder = dirname(binary);
+  const path = process.env['PATH'] ?? '';
+  if (!path.split(delimiter).includes(folder)) {
+    process.env['PATH'] = path ? `${path}${delimiter}${folder}` : folder;
+  }
 }
