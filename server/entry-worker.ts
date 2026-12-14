@@ -1,3 +1,4 @@
+import { startScheduleWorker } from './messages/scheduled.js';
 import { JobRunner } from './lib/job-runner.js';
 import type { AppContext } from './lib/context.js';
 import { createCryptoBox } from './lib/crypto-box.js';
@@ -37,6 +38,7 @@ export function startWorker(ctx: AppContext): { stop: () => Promise<void> } {
   // The loops wait for the database themselves, so they can start right away.
   supervisor.start();
   engine.start();
+  startScheduleWorker(ctx);
   deliverer.start();
   const flows = startFlows(ctx);
 
