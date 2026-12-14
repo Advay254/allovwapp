@@ -17,6 +17,7 @@ import { parseRecipient } from '../lib/phone.js';
 import { publish } from '../events/event-bus.js';
 import { normalizeMimetype } from './message-media.js';
 import { CEILING_BYTES, largestFileBytes, tooLargeError } from '../media/media-limit.js';
+import { registerScheduledRoutes } from './scheduled.js';
 import { uploadStore } from './message-uploads.js';
 import { getMessage, listMessages } from './message-store.js';
 import { parseIdempotencyKey, queueMessage } from './message-service.js';
@@ -53,6 +54,7 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
   const guard = authenticatePrincipal(ctx);
   // The database connects in the background, so it is read when a request arrives.
   const dbOf = () => ctx.database.db;
+  registerScheduledRoutes(app, ctx);
 
   r.post(
     '/sessions/:id/messages',
