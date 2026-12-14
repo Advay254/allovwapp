@@ -229,7 +229,7 @@ suite('saving view once files (real database)', () => {
   it('records why a file could not be downloaded and does not crash', async () => {
     const broken = {
       downloadMedia: async () => {
-        throw new Error('gone');
+        throw Object.assign(new Error('gone'), { output: { statusCode: 410 } });
       },
     } as unknown as ProviderConnection;
     await captureViewOnce(ctx, session(), broken, message('M7'));

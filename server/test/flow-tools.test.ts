@@ -111,13 +111,42 @@ describe('flow tools', () => {
     );
   });
 
+  it('falls back to the next download server and gives one plain message', async () => {
+    const asked: string[] = [];
+    const servers = [
+      { url: 'https://a.test', key: '' },
+      { url: 'https://b.test', key: '' },
+      { url: 'https://c.test', key: '' },
+    ];
+    const ok = await runTool(
+      'download',
+      { query: 'https://v.test/1', option: '' },
+      async (url) => {
+        asked.push(url);
+        if (url === 'https://a.test') throw new Error('down');
+        return { status: 200, body: { status: 'redirect', url: 'https://f.test/v.mp4' } };
+      },
+      servers,
+    );
+    expect(ok.url).toBe('https://f.test/v.mp4');
+    expect(asked).toEqual(['https://a.test', 'https://b.test']);
+    const none = await runTool(
+      'download',
+      { query: 'https://v.test/1', option: '' },
+      reply(500, {}),
+      servers,
+    );
+    expect(none).toMatchObject({ found: false });
+    expect(none.text).not.toContain('a.test');
+  });
+
   it('needs a Cobalt server for downloads and sends the key when set', async () => {
     await expect(
       runTool('download', { query: 'https://v.test/1', option: '' }, never),
     ).rejects.toMatchObject({
       code: 'not_configured',
     });
-    const server = { url: 'https://cobalt.example.com/', key: 'secret' };
+    const server = [{ url: 'https://cobalt.example.com/', key: 'secret' }];
     let seen: { url: string; init?: Parameters<ToolHttp>[1] } | null = null;
     const out = await runTool(
       'download',
@@ -155,6 +184,9 @@ describe('flow steps and trigger', () => {
       'avatar',
       'screenshot',
       'download',
+      'text_sticker',
+      'smooth_video',
+      'slow_motion',
     ]);
     const tool = FLOW_SPECS['action.tool'];
     expect(tool.check({ tool: 'lyrics', query: '' })).toEqual(['has no input']);
