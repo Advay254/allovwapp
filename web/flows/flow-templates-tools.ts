@@ -1,4 +1,4 @@
-import type { FlowGraph, FlowNode } from '@allov/shared';
+import type { FlowNode } from '@allov/shared';
 import { edge } from './flow-template-edge';
 import type { FlowTemplate } from './flow-templates';
 
@@ -19,81 +19,8 @@ const sendText = (id: string, name: string, text: string, y: number, x = 0): Flo
   config: { to: 'chat', recipient: '', type: 'text', text },
 });
 
-const tool = (id: string, name: string, toolId: string, query: string, option = ''): FlowNode => ({
-  id,
-  type: 'action.tool',
-  name,
-  position: { x: 0, y: 160 },
-  errorBranch: false,
-  retries: 1,
-  config: { tool: toolId, query, option },
-});
-
 /** Tool, then one text answer. The tool always has text, also when it found nothing. */
-const chatTool = (
-  id: string,
-  name: string,
-  description: string,
-  command: string,
-  toolId: string,
-  option = '',
-): FlowTemplate => ({
-  id,
-  name,
-  description,
-  graph: {
-    nodes: [
-      trigger('starts_with', command),
-      tool('tool', 'Make it', toolId, '{{trigger.args}}', option),
-      {
-        id: 'check',
-        type: 'logic.if',
-        name: 'Was made',
-        position: { x: 0, y: 320 },
-        config: {
-          root: {
-            op: 'and',
-            items: [{ left: '{{nodes["Make it"].output.found}}', operator: 'is_true' }],
-          },
-        },
-      },
-      sendText('why', 'Explain', '{{nodes["Make it"].output.text}}', 480),
-    ],
-    edges: [
-      edge('e1', 'trigger', 'tool'),
-      edge('e2', 'tool', 'check'),
-      edge('e3', 'check', 'why', 'false'),
-    ],
-  } satisfies FlowGraph,
-});
-
 export const TOOL_TEMPLATES: FlowTemplate[] = [
-  {
-    id: 'sticker-maker',
-    name: 'Sticker maker',
-    description:
-      'Reply to a picture, GIF or short video with .sticker and get it back as a sticker.',
-    graph: {
-      nodes: [
-        trigger('equals', '.sticker'),
-        {
-          id: 'sticker',
-          type: 'action.send',
-          name: 'Send sticker',
-          position: { x: 0, y: 160 },
-          config: {
-            to: 'chat',
-            recipient: '',
-            type: 'sticker',
-            source: 'quoted',
-            stickerPack: '',
-            stickerAuthor: '',
-          },
-        },
-      ],
-      edges: [edge('e1', 'trigger', 'sticker')],
-    },
-  },
   {
     id: 'tag-everyone',
     name: 'Tag everyone',
@@ -159,33 +86,4 @@ export const TOOL_TEMPLATES: FlowTemplate[] = [
       ],
     },
   },
-  chatTool(
-    'text-to-sticker',
-    'Text to sticker',
-    'Write .ttp and some words, or reply to a message with .ttp, and get a sticker.',
-    '.ttp',
-    'text_sticker',
-  ),
-  chatTool(
-    'quote-sticker',
-    'Quote sticker',
-    'Reply to a message with .q to turn it into a sticker with the name of who wrote it.',
-    '.q',
-    'text_sticker',
-    'quote',
-  ),
-  chatTool(
-    'smooth-video',
-    'Smooth a video',
-    'Reply to a short video with .smooth. Turn on video effects in Settings, Tools first.',
-    '.smooth',
-    'smooth_video',
-  ),
-  chatTool(
-    'slow-motion',
-    'Slow motion',
-    'Reply to a short video with .slowmo. Turn on video effects in Settings, Tools first.',
-    '.slowmo',
-    'slow_motion',
-  ),
 ];
