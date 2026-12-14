@@ -86,10 +86,12 @@ More message actions, each needing the live session:
 | `POST /sessions/:id/presence` `{ "to", "state" }`               | `composing`, `recording`, `paused`, `available` or `unavailable`. |
 | `GET /sessions/:id/messages/:messageId/media`                   | Stream a received file.                                           |
 | `GET /sessions/:id/contacts.csv`                                | Name, number and address of known contacts.                       |
+| `POST /sessions/:id/messages/:messageId/retry`                  | Queue a failed message again.                                     |
+| `POST /chats/pause` `{ "sessionId", "chatId", "paused" }`       | Pause automation in one chat for an hour, or resume it.           |
 
 ## View once
 
-A view once picture, video or voice note that someone sends is saved in the storage bucket the moment it arrives (when Settings, Data, Save view once messages is on and storage is set up) and removed when `retention.viewOnceHours` pass. The chat message itself stays metadata only, with type `view_once`. Voice notes and pictures sent by the owner from the phone are not saved.
+A view once picture, video or voice note that someone sends is saved in the storage bucket the moment it arrives (when Settings, Data, Save view once messages is on and storage is set up) and removed when `retention.viewOnceHours` pass. The chat message itself stays metadata only, with type `view_once`. A view once file sent from your own other device is saved too when WhatsApp shares it.
 
 | Call                      | What it does                                                                                                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -208,3 +210,20 @@ These routes are for signed in people. API keys get `403 dashboard_only`.
 - `GET /flows/overview` and `GET /flows/:id/progress` feed the dashboard. Flow summaries now include `lastRun` and `createdBy`, API keys include `createdBy`, and the session answer includes `mustChangePassword`.
 - Empty JSON bodies are accepted on `POST /flows/:id/publish`, `unpublish`, `archive`, `unarchive` and `test`.
 - `POST /mcp` is the MCP endpoint. See `docs/MCP.md`.
+
+## Chats
+
+A chat item has `title` (saved name, else push name, else number, else "Unknown contact"; the subject for a group), `numberLine` (only a really known number, or "Number hidden by WhatsApp"), `isGroup`, `memberCount` and `pausedUntil`. Items of `GET /chats/messages` carry `senderName`, `quoted` (`messageId` is null when the original is no longer kept) and `mediaSize`. Sends accept a phone number, a group address, or a person's full address as received messages carry it.
+
+## Other routes added in 1.4.1
+
+| Call                                                      | What it does                                              |
+| --------------------------------------------------------- | --------------------------------------------------------- |
+| `GET /statuses/diagnostics`, `GET /view-once/diagnostics` | Why captures may be missing.                              |
+| `POST /settings/ai/models`                                | Models the AI endpoint offers. Dashboard, owner or admin. |
+| `POST /settings/tools/download-test`                      | Tries the saved download server. Owner or admin.          |
+| `GET /flows/:id/executions/:executionId`                  | Run steps, `sourceRun` and `errorRun`.                    |
+
+Run summaries carry `light` (only outcomes kept) and `failedStep`. Flows carry `createdBy`, a member name or the API key source.
+
+Settings has a `tools` section: `largestFileMb`, `cobaltUrl`, `maxConversions`, `conversionSeconds`, `communityDownloads`, `videoEffects`. `cobaltApiKey` is write only; `downloadKeySet` says whether one is saved. Statuses carry `failure` when a file was not kept.

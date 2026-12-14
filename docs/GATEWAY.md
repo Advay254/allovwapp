@@ -87,3 +87,7 @@ Group messages are stored with the group as the chat and typing indicators are o
 - A pairing code is requested after the handshake, never before.
 - The published WhatsApp Web version is used until WhatsApp answers 405 to it, then the version shipped with Baileys.
 - Sessions linked with the desktop identity must be linked again.
+
+## One person, one chat
+
+A chat is kept under the phone address whenever the pair of phone and private (`@lid`) address is known. Pairs come from contact events, the library's mapping events and message keys. When a pair is learned, and once an hour, older duplicate chats are merged, including stored messages, statuses and view once captures. A group's subject and size are read at most every six hours and on group events.

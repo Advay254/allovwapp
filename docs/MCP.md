@@ -43,3 +43,7 @@ A failed tool call returns `isError` with `{ "error": { "code", "message" } }` u
 
 - Each tool call also counts against the key's rate limit once for the MCP request and once for the REST call it makes.
 - Output over 100 000 characters is cut.
+
+## Notes for 1.4.1
+
+`chats_list` and `chats_get` return the same fields as the REST chats (`title`, `numberLine`, `memberCount`). `flows_run_detail` also returns `sourceRun` and `errorRun`. Settings, retrying a failed message and pausing a chat have no MCP tool.

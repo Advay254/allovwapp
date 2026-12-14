@@ -20,7 +20,7 @@ Actions: Send message, React, Mark as read, Set variable, Wait, Wait for reply, 
 
 **Group** mentions everyone or the admins, adds, removes, promotes or demotes a member (the author of the message that was replied to, or numbers you list), and locks or unlocks a group. It works on the group the message came from, or on a group address you give. It starts with a check that the person who wrote the message is a group admin; switch that off only for flows members cannot start. The linked number must be an admin. A test run never changes a group.
 
-**Tool** gives ready made utilities that answer with `found`, `text` and `url`: shorten a link, song lyrics, movie info, wallpapers, random avatars, website screenshots, and downloading a video or audio from a social media link (needs a download server, set in Settings, Tools). Put `{{nodes["Tool"].output.text}}` in a Send message step, or the `url` as the address of a picture or file. Tools that create something outside AllovWapp (shorten, download) are not called in a test run.
+**Tool** gives ready made utilities that answer with `found`, `text` and `url`: shorten a link, song lyrics, movie info, wallpapers, random avatars, website screenshots, and downloading a video or audio from a social media link (needs a download server, set in Settings, Tools, or a community one). Put `{{nodes["Tool"].output.text}}` in a Send message step, or the `url` as the address of a picture or file. Tools that create something outside AllovWapp (shorten, download) are not called in a test run.
 
 **Stickers**: Send message can send a sticker made from a web address, from the picture or video in the message that started the flow, or from the one it replied to.
 
@@ -60,3 +60,7 @@ Test runs use the draft. A dry run sends and writes nothing and skips waits. A l
 ## Backup
 
 Export a flow as JSON from the API (`GET /flows/:id/export`) and import it with `POST /flows/import`. An export holds the graph and names, never secrets.
+
+## Sticker and video tools
+
+The Tool step can turn text into a sticker (large words or a quote bubble), and smooth or slow a replied video of at most 15 seconds. The video effects are off until Settings, Tools allows them. These tools send their result to the chat; a dry run makes and sends nothing. Downloads work for TikTok, Instagram and YouTube links as far as the Cobalt server supports them.
