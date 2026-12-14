@@ -23,7 +23,14 @@ import type { AppContext } from '../lib/context.js';
 import { phoneFromJid } from '../lib/phone.js';
 import type { MediaInfo } from '../provider/provider-index.js';
 import { getSessionRow } from '../sessions/session-service.js';
-import { deleteMessage, editMessage, reactTo, readChat, setPresence } from './message-actions.js';
+import {
+  deleteMessage,
+  editMessage,
+  reactTo,
+  readChat,
+  retryMessage,
+  setPresence,
+} from './message-actions.js';
 import { getMessageRow } from './message-store.js';
 
 function csvCell(value: string): string {
@@ -56,6 +63,16 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
         request.params.messageId,
         request.body.emoji,
       );
+    },
+  );
+
+  r.post(
+    '/sessions/:id/messages/:messageId/retry',
+    { onRequest: guard, schema: { params: MessageParamsSchema, response: { 200: MessageSchema } } },
+    async (request) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'messages:send', true);
+      return retryMessage(ctx, principal.workspaceId, request.params.id, request.params.messageId);
     },
   );
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { removeStoredMedia } from './message-media-store.js';
 import type { MessageDto, PresenceState } from '@allov/shared';
 import { messages } from '../db/schema.js';
@@ -7,6 +7,7 @@ import { publish } from '../events/event-bus.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { parseRecipient } from '../lib/phone.js';
+import { wake } from '../lib/wake.js';
 import type { MessageRef, ProviderConnection } from '../provider/provider-index.js';
 import { connectionOf } from '../sessions/session-connections.js';
 import { getSessionRow } from '../sessions/session-service.js';
@@ -172,7 +173,12 @@ export async function readChat(
       await db
         .update(messages)
         .set({ status: 'read', readAt: new Date() })
-        .where(sql`${messages.id} = any(${unread.map((row) => row.id)})`);
+        .where(
+          inArray(
+            messages.id,
+            unread.map((row) => row.id),
+          ),
+        );
       marked = unread.length;
     }
   }
@@ -192,4 +198,34 @@ export async function setPresence(
   if (!recipient) throw new AppError('invalid_phone_number');
   const conn = await liveConnection(ctx, workspaceId, sessionId);
   await conn.sendPresence(recipient.chatId, state);
+}
+
+/** Puts a failed outgoing message back in the queue. */
+export async function retryMessage(
+  ctx: AppContext,
+  workspaceId: string,
+  sessionId: string,
+  messageId: string,
+): Promise<MessageDto> {
+  const rows = await ctx.database.db
+    .update(messages)
+    .set({ status: 'queued', error: null, createdAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(messages.id, messageId),
+        eq(messages.workspaceId, workspaceId),
+        eq(messages.sessionId, sessionId),
+        eq(messages.direction, 'outbound'),
+        eq(messages.status, 'failed'),
+        sql`${messages.deletedAt} is null`,
+      ),
+    )
+    .returning();
+  if (!rows[0]) {
+    throw new AppError('validation_failed', {
+      message: 'Only a failed message can be sent again.',
+    });
+  }
+  wake('messages');
+  return toMessageDto(rows[0]);
 }

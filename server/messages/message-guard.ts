@@ -73,7 +73,7 @@ export class MessageGuard {
       if (last !== undefined && now - last < duplicateMs) {
         const wait = Math.max(1, Math.ceil((duplicateMs - (now - last)) / 1000));
         throw new AppError('duplicate_message', {
-          message: `Rule duplicate_message: the same message was already sent to this person in the last ${describe(rules.duplicateWindowSeconds)}. Try again in ${describe(wait)}, or change the content.`,
+          message: `This message was already sent to this chat. Wait ${describe(wait)} or change the text.`,
           headers: { 'Retry-After': String(wait) },
         });
       }
@@ -87,7 +87,7 @@ export class MessageGuard {
           const oldest = Math.min(...group.values());
           const wait = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
           throw new AppError('bulk_message_blocked', {
-            message: `Rule bulk_message: the same content already went to ${group.size} different people in the last ${describe(rules.bulkWindowMinutes * 60)}. Change the content or try again in ${describe(wait)}.`,
+            message: `This message has gone to many people just now. Wait ${describe(wait)} or change the text.`,
             headers: { 'Retry-After': String(wait) },
           });
         }

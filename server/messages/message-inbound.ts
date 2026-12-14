@@ -1,4 +1,6 @@
 import { saveInboundMedia } from './message-media-store.js';
+import { refreshGroupInfo, setGroupInfo } from '../chats/chat-groups.js';
+import { canonicalFor } from '../chats/chat-store.js';
 import { MAX_TEXT_LENGTH } from '@allov/shared';
 import { messages } from '../db/schema.js';
 import { Batcher } from '../automation/automation-batcher.js';
@@ -49,7 +51,10 @@ export class InboundProcessor {
   ): Promise<void> {
     try {
       switch (event.kind) {
+        case 'group.updated':
+          return await setGroupInfo(this.ctx, session, event);
         case 'message.received':
+          await this.resolveAddresses(session, event.message);
           if (event.message.fromMe) {
             await handleOwnerMessage(
               this.ctx,
@@ -100,6 +105,18 @@ export class InboundProcessor {
     }
   }
 
+  /** Learns address pairs and moves a private address to the phone address when it is known. */
+  private async resolveAddresses(session: SessionRef, message: InboundMessage): Promise<void> {
+    for (const pair of message.pairs ?? []) {
+      await contacts(this.ctx, session, [
+        { jid: pair.lid, lid: pair.lid, phoneJid: pair.phoneJid },
+      ]);
+    }
+    const db = this.ctx.database.db;
+    message.chatId = await canonicalFor(db, session.id, message.chatId);
+    if (message.sender) message.sender = await canonicalFor(db, session.id, message.sender);
+  }
+
   // Messages from other people ------------------------------------------------------------------
 
   private async received(
@@ -127,6 +144,7 @@ export class InboundProcessor {
       at: row.createdAt,
       unread: true,
     });
+    if (isGroupJid(message.chatId)) void refreshGroupInfo(this.ctx, session, conn, message.chatId);
     if (message.sender)
       await contact(this.ctx, session, message.sender, direct ? message.senderName : null);
     publish(this.ctx, {
@@ -232,6 +250,8 @@ export class InboundProcessor {
         text: message.viewOnce ? null : (message.text?.slice(0, MAX_TEXT_LENGTH) ?? null),
         providerMessageId: message.providerMessageId,
         quotedProviderId: message.quotedProviderId,
+        quoted: message.quoted ?? null,
+        senderName: message.fromMe ? null : message.senderName,
         sender,
         meta: message.meta,
         mediaInfo: message.media ? (message.media as unknown as Record<string, unknown>) : null,
