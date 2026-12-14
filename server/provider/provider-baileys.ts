@@ -1,4 +1,5 @@
 import { LINKED_DEVICE_IDENTITY } from './provider-identity.js';
+import { exposeFfmpeg } from '../tools/tool-ffmpeg.js';
 import { pino } from 'pino';
 import { loadAuthState } from './provider-auth-state.js';
 import { TtlCache } from './provider-cache.js';
@@ -116,8 +117,18 @@ function plain(library: WaLibrary, value: unknown): Record<string, unknown> {
   return JSON.parse(JSON.stringify(value, library.BufferJSON.replacer)) as Record<string, unknown>;
 }
 
+/**
+ * Turns a stored descriptor back into bytes. A plain { type: 'Buffer', data: [...] } is accepted
+ * too: the library's reviver only reads the base64 form, and an unpacked key cannot decrypt.
+ */
 function revive(library: WaLibrary, value: unknown): unknown {
-  return JSON.parse(JSON.stringify(value), library.BufferJSON.reviver);
+  return JSON.parse(JSON.stringify(value), (key, entry: unknown) => {
+    const held = entry as { type?: unknown; data?: unknown } | null;
+    if (held && typeof held === 'object' && held.type === 'Buffer') {
+      if (Array.isArray(held.data)) return Buffer.from(held.data as number[]);
+    }
+    return library.BufferJSON.reviver(key, entry) as unknown;
+  });
 }
 
 /** Makes the stored descriptor of a file JSON safe, once, before it leaves this folder. */
@@ -161,6 +172,7 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
   return {
     name: 'baileys',
     async open(options: OpenOptions): Promise<ProviderConnection> {
+      await exposeFfmpeg();
       const library = await loadLibrary();
       const version = await getWhatsAppWebVersion(log, library.DEFAULT_CONNECTION_CONFIG.version);
       log.info(`Using WhatsApp Web version ${version.join('.')}`);
@@ -238,7 +250,13 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
           if (!event) continue;
           if (event.kind === 'message.received') {
             // Messages found while catching up on history are not new. Only live ones count.
-            const message = { ...event.message, media: packMedia(library, event.message.media) };
+            const once = event.message.viewOnceCapture;
+            const onceMedia = once ? packMedia(library, once.media) : null;
+            const message = {
+              ...event.message,
+              media: packMedia(library, event.message.media),
+              viewOnceCapture: once && onceMedia ? { ...once, media: onceMedia } : null,
+            };
             emit({ kind: 'message.received', message });
           } else if (event.kind === 'status.posted') {
             emit({
@@ -305,6 +323,31 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
           });
         if (contacts.length > 0) emit({ kind: 'contacts.update', contacts });
       };
+      sock.ev.on('lid-mapping.update', (arg: unknown) => {
+        const map = arg as { lid?: string; pn?: string };
+        if (map.lid && map.pn) {
+          emit({
+            kind: 'contacts.update',
+            contacts: [
+              { jid: map.lid, lid: map.lid, phoneJid: map.pn, savedName: null, pushName: null },
+            ],
+          });
+        }
+      });
+      const onGroups = (arg: unknown): void => {
+        for (const raw of Array.isArray(arg) ? arg : []) {
+          const g = raw as { id?: string; subject?: string; participants?: unknown[] };
+          if (!g.id) continue;
+          emit({
+            kind: 'group.updated',
+            groupId: g.id,
+            subject: g.subject ?? null,
+            members: g.participants?.length ?? null,
+          });
+        }
+      };
+      sock.ev.on('groups.upsert', onGroups);
+      sock.ev.on('groups.update', onGroups);
       sock.ev.on('contacts.upsert', onContacts);
       sock.ev.on('contacts.update', onContacts);
       sock.ev.on('call', (arg) => {

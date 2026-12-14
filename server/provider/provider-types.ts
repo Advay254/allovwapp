@@ -41,6 +41,10 @@ export interface InboundMessage {
   /** True when the owner wrote it from the phone or another linked device. */
   fromMe: boolean;
   quotedProviderId: string | null;
+  /** What the reply quoted, as WhatsApp sent it. */
+  quoted?: { sender: string | null; type: MessageType; text: string | null } | null;
+  /** The private address and the phone address of one person, when the message gave both. */
+  pairs?: Array<{ lid: string; phoneJid: string }>;
   /** Location and contact details. */
   meta: Record<string, unknown> | null;
   media: MediaInfo | null;
@@ -109,6 +113,7 @@ export type ProviderEvent =
       }>;
     }
   | { kind: 'call.offer'; callId: string; from: string }
+  | { kind: 'group.updated'; groupId: string; subject: string | null; members: number | null }
   | { kind: 'retry.request'; answered: boolean };
 
 export interface QuotedRef {

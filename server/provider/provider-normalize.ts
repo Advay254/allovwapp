@@ -231,6 +231,15 @@ function parseContent(content: Record<string, unknown>): Parsed | null {
 
 const STATUS_JID = 'status@broadcast';
 
+/** The two addresses of one person, when a message names both. */
+function pairOf(id: string | null | undefined, alt: unknown) {
+  if (!id || typeof alt !== 'string' || !alt) return null;
+  const both = [bareJid(id), bareJid(alt)];
+  const lid = both.find((jid) => jid.endsWith('@lid'));
+  const phoneJid = both.find((jid) => jid.endsWith('@s.whatsapp.net'));
+  return lid && phoneJid ? { lid, phoneJid } : null;
+}
+
 function phoneFirstOf(id: string | null | undefined, alt: unknown): string | null | undefined {
   return id?.endsWith('@lid') && typeof alt === 'string' && alt !== '' ? alt : id;
 }
@@ -328,6 +337,21 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
   const parsed = parseContent(content);
   if (!parsed) return null;
   const context = contextOf(content);
+  const quotedContent = obj(context?.['quotedMessage']);
+  const quotedParts = quotedContent ? unwrapContent(quotedContent) : null;
+  const quotedParsed = quotedParts ? parseContent(quotedParts.content) : null;
+  const quoted = quotedParsed
+    ? {
+        sender: str(context?.['participant']) ?? null,
+        type: quotedParts?.viewOnce ? ('view_once' as const) : quotedParsed.type,
+        // A view once message is never repeated as text.
+        text: quotedParts?.viewOnce ? null : (quotedParsed.text?.slice(0, 500) ?? null),
+      }
+    : null;
+  const pairs = [
+    pairOf(remote, key['remoteJidAlt']),
+    pairOf(str(key['participant']), key['participantAlt']),
+  ].filter((pair) => pair !== null);
   const heldKind =
     parsed.type === 'image' || parsed.type === 'video'
       ? parsed.type
@@ -337,6 +361,8 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
   return {
     kind: 'message.received',
     message: {
+      quoted,
+      pairs,
       providerMessageId: id,
       chatId,
       sender,
