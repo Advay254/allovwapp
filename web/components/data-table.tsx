@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from './button';
@@ -52,10 +53,16 @@ export function DataTable<T>({
     );
   return (
     <div>
-      <div className="overflow-x-auto rounded-md border border-line bg-surface">
-        <table className="w-full text-left text-sm" style={{ minWidth }}>
+      <div className="rounded-md border border-line bg-surface md:overflow-x-auto">
+        {/* Below md each row is a card of labelled lines, so nothing runs off the screen. */}
+        <table
+          className="w-full text-left text-sm max-md:block max-md:[&_tbody]:block md:min-w-[var(--min)]"
+          style={
+            { '--min': typeof minWidth === 'number' ? `${minWidth}px` : minWidth } as CSSProperties
+          }
+        >
           <caption className="sr-only">{caption}</caption>
-          <thead className="border-b border-line text-muted">
+          <thead className="border-b border-line text-muted max-md:sr-only">
             <tr>
               {columns.map((c) => (
                 <th
@@ -70,17 +77,29 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={rowKey(row)} className="border-b border-line last:border-0">
+              <tr
+                key={rowKey(row)}
+                className="border-b border-line last:border-0 max-md:block max-md:py-2"
+              >
                 {columns.map((c) =>
                   c.rowHeader ? (
-                    <th key={c.key} scope="row" className="px-4 py-3 text-left font-medium">
+                    <th
+                      key={c.key}
+                      scope="row"
+                      className="px-4 py-3 text-left font-medium max-md:block max-md:py-1 max-md:text-base max-md:[overflow-wrap:anywhere]"
+                    >
                       {c.cell(row)}
                     </th>
                   ) : (
                     <td
                       key={c.key}
-                      className={`px-4 py-3 text-ink ${c.align === 'right' ? 'text-right' : ''}`}
+                      className={`px-4 py-3 text-ink max-md:block max-md:py-1 max-md:[overflow-wrap:anywhere] ${c.align === 'right' ? 'text-right' : ''}`}
                     >
+                      {c.header ? (
+                        <span aria-hidden="true" className="block text-xs text-muted md:hidden">
+                          {c.header}
+                        </span>
+                      ) : null}
                       {c.cell(row)}
                     </td>
                   ),
