@@ -2,7 +2,7 @@
 
 One gateway. Every integration.
 
-AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.4.1 adds a contacts table, a model list for AI steps, info buttons, safer attachments and a desktop style linked device. Version 1.4.0 adds team members, MCP for AI tools, an n8n node and a Docker setup. Version 1.3.0 added Flows, a visual automation builder with an AI reply step (see `docs/FLOWS.md`). Version 1.2.0 turned the gateway into a platform: a live dashboard with chats, statuses and an overview, per session automation, human like sending, step up confirmation for destructive actions, editable limits and generated API documentation at `/docs`. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
+AllovWapp, by Allovity, is becoming a WhatsApp developer platform that connects messaging sessions to applications through a REST API and a dashboard. Version 1.4.1 adds a contacts table, a model list for AI steps, info buttons, safer attachments, a chat screen with names and group senders, a one panel flow editor and file storage outside the database. Version 1.4.0 adds team members, MCP for AI tools, an n8n node and a Docker setup. Version 1.3.0 added Flows, a visual automation builder with an AI reply step (see `docs/FLOWS.md`). Version 1.2.0 turned the gateway into a platform: a live dashboard with chats, statuses and an overview, per session automation, human like sending, step up confirmation for destructive actions, editable limits and generated API documentation at `/docs`. See `docs/GATEWAY.md` for how it works and `docs/API.md` for the REST API.
 
 ## More
 

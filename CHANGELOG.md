@@ -2,6 +2,37 @@
 
 ## 1.4.1
 
+### Fixed (hotfix)
+
+- View once files were never saved: the stored media key was not packed. A view once message from your own other device is now captured too. The log shows each stage.
+- Marking two or more messages read failed with a database error.
+- Flows could not reply to a direct chat: the chat's own address was refused as a recipient.
+- Dry runs left `{{trigger.args}}` and `{{trigger.command}}` empty.
+- Video previews are made with the bundled ffmpeg on hosts without one.
+
+### Added
+
+- One person, one chat (migration `0010_chat_identity`), with names, numbers, group subjects and member counts.
+- A new chat screen: bubbles, quotes, ticks, date and unread dividers, media viewer, attach preview, retry, pause automation.
+- Flow editor with one panel at a time, step action bar, and Add step sheet on phones.
+- Text and quote stickers, smooth and slow motion tools, community download servers, templates for them.
+- Info buttons on settings, session automation and flow fields. Calmer error messages; error banners use the warning tone.
+
+### Not ported
+
+- afk: a flow with a condition covers it.
+- filters: flows with conditions cover them.
+- blacklist and gmute: flows with conditions cover them.
+- sudo: member roles cover it.
+- worktype: flow triggers choose who may start a flow.
+- update and repo: deployment is handled outside the gateway.
+- alive and ping: a template can answer them.
+- command menu: a template can answer it.
+- blackjack and gamefps: games belong to a chat bot.
+- ChatGPT session: the AI step covers it.
+- plugin store: flows replace plugins.
+- voice reply: belongs to a chat bot.
+
 ### Fixed
 
 - **Pairing**: the linked device identity is `Ubuntu / Chrome / 20.0.04` again, listed on the phone as "Google Chrome (Ubuntu)". The desktop identity was rejected for new pairings. Sessions linked with it must be linked again.
