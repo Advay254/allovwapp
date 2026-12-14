@@ -12,6 +12,7 @@ import { api } from '../lib/api';
 import { FlowsOverviewCard } from '../components/flows-overview-card';
 import { CountUp } from '../components/count-up';
 import { TrafficChart, fillHours } from '../components/traffic-chart';
+import { DashboardCards } from './dashboard-cards';
 import { runtimeConfig } from '../lib/config';
 import { absoluteTime, actionLabel, formatUptime, relativeTime } from '../lib/format';
 import { useLiveConnected } from '../lib/live';
@@ -237,6 +238,7 @@ export function OverviewPage() {
         helper="How your sessions, messages and webhooks are doing right now."
       />
       <div className="space-y-6">
+        <DashboardCards />
         <TrafficCards />
         <FlowsOverviewCard />
         <StatusCard />

@@ -1,5 +1,7 @@
+import { PendingBubbles } from './scheduled-list';
+import { ChatInfo } from './chat-info';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowLeft, MoreVertical } from 'lucide-react';
+import { ArrowDown, ArrowLeft, Info, MoreVertical } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChatDto, MessageDto, MessageList } from '@allov/shared';
 import { Banner } from '../components/banner';
@@ -45,6 +47,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
   const [dropped, setDropped] = useState<File | null>(null);
   const [away, setAway] = useState(false);
   /** How many were unread when the chat was opened, for the divider. */
+  const [info, setInfo] = useState(false);
   const [unreadAtOpen] = useState(chat.unread);
   const scrollRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -155,9 +158,9 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
         setDropped(file);
       }}
       // Phones: the open chat fills the screen, so the composer is always in view.
-      className="fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:static md:z-auto md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-lg md:border md:border-line md:pb-0 md:shadow-card"
+      className={`fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:relative md:z-auto ${info ? 'lg:pr-80' : ''} md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-lg md:border md:border-line md:pb-0 md:shadow-card`}
     >
-      <header className="flex items-center gap-2 rounded-t-lg bg-[#075e54] px-2 py-2 text-white [&_*]:!text-white [&_button:hover]:bg-[#0b7a6d]">
+      <header className="flex items-center gap-2 rounded-t-lg bg-[#075e54] px-2 py-2 text-white [&_p]:!text-white [&_button]:!text-white [&_button:hover]:bg-[#0b7a6d]">
         <button
           type="button"
           onClick={onBack}
@@ -174,6 +177,14 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
             {paused ? ' · Automation paused' : ''}
           </p>
         </div>
+        <button
+          type="button"
+          aria-label="Contact info and send later"
+          onClick={() => setInfo(true)}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md"
+        >
+          <Info className="h-5 w-5" aria-hidden="true" />
+        </button>
         {canWrite ? (
           <button
             type="button"
@@ -186,6 +197,22 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
           </button>
         ) : null}
       </header>
+      {info ? (
+        <ChatInfo
+          sessionId={chat.sessionId}
+          chatId={chat.chatId}
+          title={chat.title}
+          isGroup={chat.isGroup}
+          canWrite={canWrite}
+          onClose={() => setInfo(false)}
+          paused={chat.pausedUntil !== null}
+          onPause={(value) => pause.mutate(value)}
+          memberCount={chat.memberCount}
+          mediaCount={
+            messages.filter((m) => ['image', 'video', 'document', 'audio'].includes(m.type)).length
+          }
+        />
+      ) : null}
       {actions ? (
         <div className="flex flex-wrap gap-2 border-b border-line px-3 py-2">
           <Button
@@ -303,6 +330,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
           <Banner tone="warning" title={error.message} />
         </div>
       ) : null}
+      <PendingBubbles chatId={chat.chatId} />
       {canWrite ? (
         <Composer
           chat={chat}
