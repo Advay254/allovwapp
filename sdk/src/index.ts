@@ -200,7 +200,30 @@ export class AllovClient {
       ),
     executions: (id: string) =>
       this.call<{ items: FlowExecution[] }>('GET', `/flows/${id}/executions`),
+    /** One run with its steps and, for error reports, the linked run. */
+    execution: (id: string, executionId: string) =>
+      this.call<
+        FlowExecution & {
+          detail: Record<string, unknown>;
+          sourceRun: { flowId: string; executionId: string } | null;
+          errorRun: { flowId: string; executionId: string } | null;
+        }
+      >('GET', `/flows/${id}/executions/${executionId}`),
   };
+
+  /** Puts a failed message back in the queue. */
+  retryMessage(sessionId: string, messageId: string): Promise<Message> {
+    return this.call<Message>('POST', `/sessions/${sessionId}/messages/${messageId}/retry`, {
+      body: {},
+    });
+  }
+
+  /** Pauses automation in one chat for an hour, or resumes it. */
+  pauseChat(sessionId: string, chatId: string, paused: boolean): Promise<{ ok: boolean }> {
+    return this.call<{ ok: boolean }>('POST', '/chats/pause', {
+      body: { sessionId, chatId, paused },
+    });
+  }
 
   readonly webhooks = {
     list: () => this.call<{ items: Webhook[] }>('GET', '/webhooks'),

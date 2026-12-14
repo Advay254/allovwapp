@@ -33,6 +33,14 @@ export interface Message {
   error: string | null;
   providerMessageId: string | null;
   quotedProviderId: string | null;
+  senderName?: string | null;
+  quoted?: {
+    messageId: string | null;
+    senderName: string;
+    type: string;
+    text: string | null;
+  } | null;
+  mediaSize?: number | null;
   meta: Record<string, unknown> | null;
   createdAt: string;
   sentAt: string | null;
@@ -52,6 +60,10 @@ export interface Chat {
   chatId: string;
   name: string | null;
   isGroup: boolean;
+  title: string;
+  numberLine: string | null;
+  memberCount: number | null;
+  pausedUntil: string | null;
   lastText: string | null;
   lastAt: string;
   unread: number;
@@ -66,6 +78,7 @@ export interface StatusItem {
   type: string;
   text: string | null;
   hasFile: boolean;
+  failure: string | null;
   postedAt: string;
   expiresAt: string;
 }
