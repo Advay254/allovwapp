@@ -441,7 +441,16 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         },
         async downloadMedia(info) {
           const type = info.kind === 'sticker' ? 'sticker' : info.kind;
-          return library.downloadContentFromMessage(revive(library, info.descriptor), type);
+          const held = revive(library, info.descriptor) as Record<string, unknown>;
+          const get = (from: unknown) =>
+            library.downloadContentFromMessage(from as Parameters<typeof revive>[1] as never, type);
+          try {
+            return await get(held);
+          } catch (err) {
+            // A quoted file can carry a stale address. The path alone builds a fresh one.
+            if (!held['url'] || !held['directPath']) throw err;
+            return get({ ...held, url: undefined });
+          }
         },
         async viewStatus(ref) {
           await sock.readMessages([statusKey(ref)]);
