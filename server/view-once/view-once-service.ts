@@ -57,6 +57,25 @@ export async function captureViewOnce(
   );
 }
 
+/** Saves the view once file a reply quoted, under the id of the original message. */
+export async function captureQuotedViewOnce(
+  ctx: AppContext,
+  session: SessionRef,
+  conn: ProviderConnection | null,
+  message: InboundMessage,
+): Promise<void> {
+  const quote = message.quotedViewOnce;
+  if (!quote) return;
+  await captureViewOnce(ctx, session, conn, {
+    ...message,
+    providerMessageId: quote.providerMessageId,
+    sender: quote.sender ?? message.chatId,
+    senderName: null,
+    fromMe: false,
+    viewOnceCapture: { kind: quote.kind, caption: quote.caption, media: quote.media },
+  });
+}
+
 /** Only an answer of "gone" from WhatsApp's file server means the file no longer exists. */
 function isGone(err: unknown): boolean {
   const held = err as {
