@@ -71,6 +71,13 @@
       "when": 1769400000000,
       "tag": "0009_run_links",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1770000000000,
+      "tag": "0010_chat_identity",
+      "breakpoints": true
     }
   ]
 }
