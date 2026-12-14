@@ -57,6 +57,18 @@ export async function captureViewOnce(
   );
 }
 
+/** Only an answer of "gone" from WhatsApp's file server means the file no longer exists. */
+function isGone(err: unknown): boolean {
+  const held = err as {
+    output?: { statusCode?: number };
+    status?: number;
+    statusCode?: number;
+    data?: { status?: number };
+  };
+  const status = held.output?.statusCode ?? held.statusCode ?? held.status ?? held.data?.status;
+  return status === 404 || status === 410;
+}
+
 async function capture(
   ctx: AppContext,
   session: SessionRef,
@@ -66,6 +78,13 @@ async function capture(
   const held = message.viewOnceCapture;
   if (!held) return;
   const db = ctx.database.db;
+  const trace = (stage: string): void => {
+    ctx.logger.info(
+      { sessionId: session.id, messageId: message.providerMessageId },
+      `view once: ${stage}`,
+    );
+  };
+  trace('detected');
   let key: string | null = null;
   let bucket: Bucket | null = null;
   try {
@@ -84,6 +103,7 @@ async function capture(
     if (known.length > 0) return;
     // A message that cannot be saved still leaves a row, so the chat can say why.
     const noteFailure = async (reason: string): Promise<void> => {
+      trace(reason.replace(/^Not saved/, 'not saved'));
       const now = new Date();
       const rows = await db
         .insert(viewOnceCaptures)
@@ -118,7 +138,6 @@ async function capture(
     }
     bucket = await bucketFor(ctx, session.workspaceId);
     if (!bucket) {
-      ctx.logger.debug({ sessionId: session.id }, 'A view once message arrived but no bucket');
       await noteFailure('Not saved: no storage bucket is set up.');
       return;
     }
@@ -134,15 +153,21 @@ async function capture(
       file = await transfer(async () => spool(await conn.downloadMedia(held.media), limit));
     } catch (err) {
       ctx.logger.warn(
-        { err: describeError(err), sessionId: session.id },
+        {
+          err: describeError(err),
+          sessionId: session.id,
+          messageId: message.providerMessageId,
+        },
         'Could not download a view once file',
       );
       await noteFailure(
         err instanceof TooLarge
           ? `Not saved: ${tooLargeText(limit)}`
-          : message.fromMe
-            ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
-            : 'Not saved: WhatsApp no longer had the file.',
+          : !isGone(err)
+            ? 'Not saved: the file could not be read.'
+            : message.fromMe
+              ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
+              : 'Not saved: WhatsApp no longer had the file.',
       );
       return;
     }
@@ -150,6 +175,13 @@ async function capture(
     key = `${session.workspaceId}/view-once/${id}.${extensionOf(mimetype)}`;
     try {
       await bucket.put(key, await file.blob(mimetype), mimetype);
+    } catch (err) {
+      ctx.logger.warn(
+        { err: describeError(err), sessionId: session.id, messageId: message.providerMessageId },
+        'Could not store a view once file',
+      );
+      await noteFailure('Not saved: the file could not be stored.');
+      return;
     } finally {
       await file.remove();
     }
@@ -181,6 +213,7 @@ async function capture(
       await bucket.remove(key).catch(() => undefined);
       return;
     }
+    trace('saved');
     publish(ctx, {
       workspaceId: session.workspaceId,
       type: 'view_once',
@@ -200,8 +233,8 @@ async function capture(
     });
   } catch (err) {
     ctx.logger.warn(
-      { err: describeError(err), sessionId: session.id },
-      'Could not save a view once file',
+      { err: describeError(err), sessionId: session.id, messageId: message.providerMessageId },
+      'view once: not saved: an internal error',
     );
     if (key && bucket) await bucket.remove(key).catch(() => undefined);
   }
