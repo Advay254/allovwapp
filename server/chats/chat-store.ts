@@ -1,4 +1,5 @@
 import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
+import { mergeChat } from './chat-merge.js';
 import { and, asc, desc, eq, gt, ilike, lt, or, sql } from 'drizzle-orm';
 import type { ChatDto, ChatList } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
@@ -10,12 +11,42 @@ type Row = typeof chats.$inferSelect;
 
 const PREVIEW_CHARS = 120;
 
-export function toChatDto(row: Row): ChatDto {
+type ContactNames = Pick<typeof contacts.$inferSelect, 'savedName' | 'pushName' | 'phone'> | null;
+
+export function personTitle(
+  jid: string,
+  contact: ContactNames,
+  fallbackName: string | null = null,
+): { title: string; numberLine: string | null } {
+  const number = contact?.phone ?? phoneFromJid(jid);
+  const title =
+    contact?.savedName ??
+    contact?.pushName ??
+    fallbackName ??
+    (number ? `+${number}` : 'Unknown contact');
+  const numberLine = number
+    ? `+${number}`
+    : jid.endsWith('@lid')
+      ? 'Number hidden by WhatsApp'
+      : null;
+  return { title, numberLine };
+}
+
+export function toChatDto(row: Row, contact: ContactNames = null): ChatDto {
+  const shown = row.isGroup
+    ? { title: row.name ?? 'Unnamed group', numberLine: null }
+    : personTitle(row.chatId, contact, row.name);
   return {
     sessionId: row.sessionId,
     chatId: row.chatId,
     name: row.name,
     isGroup: row.isGroup,
+    ...shown,
+    memberCount: row.memberCount,
+    pausedUntil:
+      row.pausedUntil && row.pausedUntil.getTime() > Date.now()
+        ? row.pausedUntil.toISOString()
+        : null,
     lastText: row.lastText,
     lastType: row.lastType,
     lastDirection: row.lastDirection,
@@ -151,23 +182,36 @@ export async function setChatName(
 export async function listChats(
   db: Executor,
   workspaceId: string,
-  filter: { sessionId: string; q?: string | undefined; before?: string | undefined; limit: number },
+  filter: {
+    sessionId: string;
+    chatId?: string | undefined;
+    q?: string | undefined;
+    before?: string | undefined;
+    limit: number;
+  },
 ): Promise<ChatList> {
   const before = filter.before ? new Date(filter.before) : undefined;
   const term = filter.q?.replace(/[%_\\]/g, '').trim();
   const rows = await db
-    .select()
+    .select({ chat: chats, contact: contacts })
     .from(chats)
+    .leftJoin(
+      contacts,
+      and(eq(contacts.sessionId, chats.sessionId), eq(contacts.canonicalId, chats.chatId)),
+    )
     .where(
       and(
         eq(chats.workspaceId, workspaceId),
         eq(chats.sessionId, filter.sessionId),
+        filter.chatId ? eq(chats.chatId, filter.chatId) : undefined,
         before && !Number.isNaN(before.getTime()) ? lt(chats.lastAt, before) : undefined,
         term
           ? or(
               ilike(chats.name, `%${term}%`),
               ilike(chats.chatId, `%${term}%`),
               ilike(chats.lastText, `%${term}%`),
+              ilike(contacts.savedName, `%${term}%`),
+              ilike(contacts.pushName, `%${term}%`),
             )
           : undefined,
       ),
@@ -175,15 +219,17 @@ export async function listChats(
     .orderBy(desc(chats.lastAt))
     .limit(filter.limit);
   return {
-    items: rows.map(toChatDto),
+    items: rows.map((row) => toChatDto(row.chat, row.contact)),
     nextBefore:
-      rows.length === filter.limit ? (rows[rows.length - 1]?.lastAt.toISOString() ?? null) : null,
+      rows.length === filter.limit
+        ? (rows[rows.length - 1]?.chat.lastAt.toISOString() ?? null)
+        : null,
   };
 }
 
 /** A readable label: the saved name, otherwise the number. */
 export function chatLabel(chatId: string, name: string | null): string {
-  return name ?? phoneFromJid(chatId) ?? chatId;
+  return name ?? phoneFromJid(chatId) ?? 'Unknown contact';
 }
 
 /** Pauses automation for one chat until the given time. Creates the chat when it is new. */
@@ -297,6 +343,23 @@ export interface ContactInput {
   pushName?: string | null;
 }
 
+/** The address a chat is kept under: the phone address when a private one has a known pair. */
+export async function canonicalFor(db: Executor, sessionId: string, jid: string): Promise<string> {
+  if (!jid.endsWith('@lid')) return jid;
+  const rows = await db
+    .select({ canonicalId: contacts.canonicalId })
+    .from(contacts)
+    .where(
+      and(
+        eq(contacts.sessionId, sessionId),
+        eq(contacts.lid, jid),
+        sql`${contacts.canonicalId} like '%@s.whatsapp.net'`,
+      ),
+    )
+    .limit(1);
+  return rows[0]?.canonicalId ?? jid;
+}
+
 /**
  * Remembers who WhatsApp told the session about. A known value is never replaced by none. When a
  * LID address and a phone address turn out to be one person, the two rows become one.
@@ -310,7 +373,8 @@ export async function upsertContacts(
   for (const c of list) {
     const phoneJid = c.phoneJid ?? (c.jid.endsWith('@s.whatsapp.net') ? c.jid : null);
     const lid = c.lid ?? (c.jid.endsWith('@lid') ? c.jid : null);
-    const canonicalId = phoneJid ?? c.jid;
+    // A private address whose phone address is already known stays with the phone row.
+    const canonicalId = phoneJid ?? (lid ? await canonicalFor(db, sessionId, lid) : c.jid);
     const phone = phoneJid ? (phoneJid.split('@')[0] ?? null) : null;
     if (phoneJid && lid) {
       // The earlier row kept under the private address is folded into the phone row.
@@ -326,6 +390,7 @@ export async function upsertContacts(
         c.savedName = c.savedName ?? earlier[0].savedName;
         c.pushName = c.pushName ?? earlier[0].pushName;
       }
+      await mergeChat(db, sessionId, lid, phoneJid);
     }
     await db
       .insert(contacts)
