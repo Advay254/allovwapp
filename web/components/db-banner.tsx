@@ -22,7 +22,7 @@ export function DbBanner() {
   if (health.isError) {
     return (
       <div className="px-4 pt-4 md:px-6">
-        <Banner tone="danger" title="The server cannot be reached">
+        <Banner tone="warning" title="The server cannot be reached">
           Check your connection. This page will keep trying.
         </Banner>
       </div>
