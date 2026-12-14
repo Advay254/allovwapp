@@ -243,9 +243,31 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
         }
       });
       sock.ev.on('messages.upsert', (arg) => {
-        const upsert = arg as { type?: string; messages?: unknown[] };
+        const upsert = arg as { type?: string; messages?: unknown[]; requestId?: string };
         if (upsert.type !== 'notify' && upsert.type !== 'append') return;
         for (const raw of upsert.messages ?? []) {
+          // Test: ask the owner's phone to resend an empty view once, and log what comes back.
+          const held = raw as {
+            key?: { id?: string; isViewOnce?: boolean; fromMe?: boolean };
+            message?: unknown;
+          };
+          if (held.key?.isViewOnce && !held.message && !held.key.fromMe) {
+            const messageId = held.key.id;
+            const ask = (
+              sock as unknown as {
+                requestPlaceholderResend?: (key: unknown, data: unknown) => Promise<unknown>;
+              }
+            ).requestPlaceholderResend;
+            if (!ask) log.info(`view once resend test ${messageId}: not supported`);
+            else
+              void ask(held.key, raw)
+                .then((id) => log.info(`view once resend test ${messageId}: asked (${String(id)})`))
+                .catch(() => log.info(`view once resend test ${messageId}: request failed`));
+          } else if (upsert.requestId) {
+            log.info(
+              `view once resend test ${held.key?.id}: phone answered, ${held.message ? 'with content' : 'empty'}`,
+            );
+          }
           const event = normalizeUpsert(raw);
           if (!event) continue;
           if (event.kind === 'message.received') {
