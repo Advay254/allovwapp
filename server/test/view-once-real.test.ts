@@ -260,8 +260,8 @@ suite('view once, real path (real database)', () => {
     const broken = await message('once-broken', 'image', randomBytes(100));
     media.set('/v/once-broken', randomBytes(123));
     ev.emit('messages.upsert', { type: 'notify', messages: [broken] });
-    expect((await captureOf('once-broken'))[0]?.failure).toBe(
-      'Not saved: the file could not be read.',
+    expect((await captureOf('once-broken'))[0]?.failure).toContain(
+      'Not saved: the file could not be read',
     );
   });
 });

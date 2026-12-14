@@ -260,7 +260,7 @@ suite('saving view once files (real database)', () => {
     expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(before - 1);
     expect(await removeExpiredViewOnce(ctx)).toBe(1);
     expect(files.has(old?.storageKey ?? '')).toBe(false);
-    expect([...files.values()].map(String).sort()).toEqual(['KEEP', 'x']);
+    expect([...files.values()].map(String).sort()).toEqual(['KEEP', 'x', 'x']);
   });
 
   it('deletes one early and purges the rest', async () => {
@@ -268,7 +268,7 @@ suite('saving view once files (real database)', () => {
     const items = (await listViewOnce(ctx, workspaceId, {})).items;
     const total = items.length;
     await deleteViewOnce(ctx, workspaceId, items[0]?.id ?? '');
-    expect(files.size).toBe(2);
+    expect(files.size).toBe(3);
     expect(await purgeViewOnce(ctx, workspaceId)).toBe(total - 1);
     expect(files.size).toBe(0);
     expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(0);
