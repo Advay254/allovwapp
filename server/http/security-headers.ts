@@ -6,7 +6,8 @@ const CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' data:",
+  // blob: is the preview of a file chosen in the dashboard, before it is sent.
+  "img-src 'self' data: blob:",
   // Without this, default-src 'none' blocks every <video> and <audio> element.
   "media-src 'self'",
   "font-src 'self'",
