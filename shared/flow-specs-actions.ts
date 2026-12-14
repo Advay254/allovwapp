@@ -179,7 +179,8 @@ export const ACTION_SPECS: Partial<Record<FlowNodeType, Spec>> = {
     check: (c) => {
       const tool = FLOW_UTILITIES.find((t) => t.id === str(c['tool']));
       if (!tool) return ['has no tool chosen'];
-      return tool.id === 'avatar' || str(c['query']) ? [] : ['has no input'];
+      const optional = ['avatar', 'text_sticker', 'smooth_video', 'slow_motion'];
+      return optional.includes(tool.id) || str(c['query']) ? [] : ['has no input'];
     },
     summary: (c) => FLOW_UTILITIES.find((t) => t.id === str(c['tool']))?.label ?? 'no tool chosen',
   },

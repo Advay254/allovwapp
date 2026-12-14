@@ -70,11 +70,26 @@ export const MessageSchema = Type.Object({
   text: NullableString,
   mediaRef: NullableString,
   hasMedia: Type.Boolean(),
+  /** For received group messages: who wrote it, ready to show. */
+  senderName: Type.Optional(NullableString),
+  quoted: Type.Optional(
+    Type.Union([
+      Type.Object({
+        /** The stored original, when it is still kept. */
+        messageId: NullableString,
+        senderName: Type.String(),
+        type: Type.String(),
+        text: NullableString,
+      }),
+      Type.Null(),
+    ]),
+  ),
   /** True when the file is kept in storage and expires with the message. */
   mediaKept: Type.Boolean(),
   /** A plain reason when the file could not be kept, such as "Not saved: too large". */
   mediaNote: Type.Union([Type.String(), Type.Null()]),
   mediaMimetype: NullableString,
+  mediaSize: Type.Optional(Type.Union([Type.Integer(), Type.Null()])),
   mediaFilename: NullableString,
   quotedProviderId: NullableString,
   emoji: NullableString,

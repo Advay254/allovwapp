@@ -156,6 +156,10 @@ export const ToolSettingsSchema = Type.Object(
     cobaltUrl: Type.String({ maxLength: 300, description: 'Download server address (Cobalt).' }),
     maxConversions: int(1, 4, 'Sticker videos converted at the same time.'),
     conversionSeconds: int(10, 120, 'Longest time one conversion may take, in seconds.'),
+    communityDownloads: Type.Boolean({
+      description: 'Use community download servers when yours is empty or fails.',
+    }),
+    videoEffects: Type.Boolean({ description: 'Allow smooth motion and slow motion tools.' }),
   },
   { additionalProperties: false },
 );
@@ -281,6 +285,8 @@ export const SETTINGS_DEFAULTS: Settings = {
     cobaltUrl: '',
     maxConversions: 2,
     conversionSeconds: 60,
+    communityDownloads: true,
+    videoEffects: false,
   },
 };
 

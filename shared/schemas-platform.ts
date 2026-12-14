@@ -55,6 +55,13 @@ export const ChatSchema = Type.Object({
   chatId: Type.String(),
   name: NullableString,
   isGroup: Type.Boolean(),
+  /** Saved name, else push name, else number, else "Unknown contact". The subject for a group. */
+  title: Type.String(),
+  /** The number with a plus sign, only when really known. */
+  numberLine: NullableString,
+  memberCount: Type.Union([Type.Integer(), Type.Null()]),
+  /** Automation is paused for this chat until this time. */
+  pausedUntil: NullableString,
   lastText: NullableString,
   lastType: NullableString,
   lastDirection: NullableString,
@@ -68,6 +75,14 @@ export const ChatListQuerySchema = Type.Object(
     q: Type.Optional(Type.String({ maxLength: 64 })),
     before: Type.Optional(Type.String({ minLength: 10, maxLength: 40 })),
     limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+  },
+  { additionalProperties: false },
+);
+export const ChatPauseBodySchema = Type.Object(
+  {
+    sessionId: Uuid,
+    chatId: Type.String({ minLength: 5, maxLength: 80 }),
+    paused: Type.Boolean(),
   },
   { additionalProperties: false },
 );

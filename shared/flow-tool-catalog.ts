@@ -82,6 +82,32 @@ export const FLOW_UTILITIES: readonly FlowToolInfo[] = [
       ['audio', 'Audio only'],
     ],
   },
+  {
+    id: 'text_sticker',
+    label: 'Text to sticker',
+    help: 'Turns text into a sticker and sends it to the chat. With no text it uses the replied message.',
+    inputLabel: 'Text (optional)',
+    inputHelp: 'For example {{trigger.args}}.',
+    optionLabel: 'Look',
+    options: [
+      ['', 'Large words'],
+      ['quote', 'Quote bubble with the name'],
+    ],
+  },
+  {
+    id: 'smooth_video',
+    label: 'Smooth a video',
+    help: 'Makes a short video (15 seconds at most) smoother and sends it to the chat. Turn on video effects in Settings, Tools.',
+    inputLabel: 'Not used',
+    inputHelp: 'Reply to a video with the command.',
+  },
+  {
+    id: 'slow_motion',
+    label: 'Slow motion video',
+    help: 'Slows a short video (15 seconds at most) and sends it to the chat without sound. Turn on video effects in Settings, Tools.',
+    inputLabel: 'Not used',
+    inputHelp: 'Reply to a video with the command.',
+  },
 ];
 
 export const FLOW_UTILITY_IDS: readonly string[] = FLOW_UTILITIES.map((t) => t.id);

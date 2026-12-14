@@ -27,8 +27,8 @@ export const ERROR_CODES = {
     status: 409,
     message: 'Only archived flows can be deleted. Archive the flow first.',
   },
-  not_found: { status: 404, message: 'That item was not found.' },
-  payload_too_large: { status: 413, message: 'The request is too large.' },
+  not_found: { status: 404, message: 'That item was not found. Refresh the page and try again.' },
+  payload_too_large: { status: 413, message: 'The request is too large. Send less at once.' },
   too_many_attempts: {
     status: 429,
     message: 'Too many failed sign in attempts. Wait before trying again.',
@@ -48,7 +48,10 @@ export const ERROR_CODES = {
     status: 409,
     message: 'The maximum number of sessions for this service has been reached.',
   },
-  session_name_taken: { status: 409, message: 'A session with that name already exists.' },
+  session_name_taken: {
+    status: 409,
+    message: 'A session with that name already exists. Choose another name.',
+  },
   session_already_linked: {
     status: 409,
     message: 'This session is already linked. Log it out first to link a different number.',
@@ -77,11 +80,11 @@ export const ERROR_CODES = {
   },
   duplicate_message: {
     status: 409,
-    message: 'The same message was already sent to this recipient a moment ago.',
+    message: 'This message was already sent to this chat. Wait a moment or change the text.',
   },
   bulk_message_blocked: {
     status: 409,
-    message: 'The same message was sent to too many different people in a short time.',
+    message: 'This message has gone to many people just now. Wait or change the text.',
   },
   confirmation_required: {
     status: 403,
@@ -101,7 +104,7 @@ export const ERROR_CODES = {
   },
   media_unavailable: {
     status: 404,
-    message: 'The file for this message is no longer available.',
+    message: 'The file for this message is no longer available. Ask for it to be sent again.',
   },
   message_not_editable: {
     status: 409,
@@ -111,16 +114,22 @@ export const ERROR_CODES = {
     status: 409,
     message: 'That Idempotency-Key was already used for a different request.',
   },
-  media_too_large: { status: 413, message: 'The file is larger than the allowed size.' },
+  media_too_large: {
+    status: 413,
+    message: 'The file is larger than the allowed size. Send a smaller one.',
+  },
   transfers_busy: { status: 503, message: 'Too many files are moving at once. Try again shortly.' },
-  media_unsupported: { status: 400, message: 'That file type cannot be sent.' },
+  media_unsupported: {
+    status: 400,
+    message: 'That file type cannot be sent. Put it in a zip file.',
+  },
   media_fetch_failed: {
     status: 422,
-    message: 'The file could not be downloaded from that address.',
+    message: 'The file could not be downloaded from that address. Check the address.',
   },
   sticker_failed: {
     status: 422,
-    message: 'The picture or video could not be turned into a sticker.',
+    message: 'The sticker could not be made. Try another picture or a shorter video.',
   },
   group_action_failed: {
     status: 422,
@@ -134,7 +143,10 @@ export const ERROR_CODES = {
     status: 403,
     message: 'You must choose a new password before you can continue.',
   },
-  username_taken: { status: 409, message: 'A member with that username already exists.' },
+  username_taken: {
+    status: 409,
+    message: 'A member with that username already exists. Choose another one.',
+  },
   last_owner: {
     status: 409,
     message: 'The last owner cannot be removed, disabled or changed to another role.',
