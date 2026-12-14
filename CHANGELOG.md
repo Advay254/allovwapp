@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.0
+
+### Added
+
+- Tool switches with chat commands and a help list, including sticker and video tools.
+- Scheduled messages with files, a Scheduled page and a contact panel in Chats.
+- Dashboard quick actions, quick tools and upcoming sends.
+- Statuses grouped by person, and settings grouped by category.
+
+### Fixed
+
+- View once placeholders are detected and can be saved from a quoting reply.
+- Tables no longer overflow on phones.
+
+### Not in this release
+
+- Connection health, storage chart, AI images, audio stickers and custom tool addresses.
+- Auto-save and number buttons outside the shared settings cards.
+
 ## 1.4.1
 
 ### Fixed (hotfix)
