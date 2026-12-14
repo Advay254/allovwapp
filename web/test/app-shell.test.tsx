@@ -99,6 +99,7 @@ describe('dashboard shell', () => {
       'Overview',
       'Sessions',
       'Chats',
+      'Tools',
       'Statuses',
       'View once',
       'Messages',
