@@ -281,6 +281,10 @@ export const messages = allov.table(
     mediaKey: text('media_key'),
     /** Why a file was not kept, in plain words. Empty when nothing went wrong. */
     mediaNote: text('media_note'),
+    /** The push name of the person who wrote a received message. */
+    senderName: text('sender_name'),
+    /** What a reply quoted, kept so it still shows after the original is gone. */
+    quoted: jsonb('quoted').$type<{ sender: string | null; type: string; text: string | null }>(),
     simulate: boolean('simulate').notNull().default(true),
     idempotencyKey: text('idempotency_key'),
     idempotencyHash: text('idempotency_hash'),
@@ -406,6 +410,9 @@ export const chats = allov.table(
     lastDirection: text('last_direction'),
     lastAt: timestamptz('last_at').notNull(),
     unread: integer('unread').notNull().default(0),
+    /** For a group: how many members it has, and when its name and size were last read. */
+    memberCount: integer('member_count'),
+    infoCheckedAt: timestamptz('info_checked_at'),
     messageCount: integer('message_count').notNull().default(0),
     pausedUntil: timestamptz('paused_until'),
   },
