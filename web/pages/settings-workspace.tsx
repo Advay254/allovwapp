@@ -61,6 +61,7 @@ export function SettingsWorkspace({ workspaceId }: { workspaceId: string }) {
         <form onSubmit={onSubmit} className="max-w-md space-y-4" noValidate>
           <TextField
             label="Workspace name"
+            info="Shown in the sidebar and the activity list."
             name="workspaceName"
             value={name}
             maxLength={80}
@@ -76,7 +77,7 @@ export function SettingsWorkspace({ workspaceId }: { workspaceId: string }) {
           <div aria-live="polite">
             {saved ? <Banner tone="success" title="Workspace renamed" /> : null}
             {rename.error instanceof ApiError ? (
-              <Banner tone="danger" title={rename.error.message}>
+              <Banner tone="warning" title={rename.error.message}>
                 {rename.error.requestId ? `Request id ${rename.error.requestId}` : undefined}
               </Banner>
             ) : null}

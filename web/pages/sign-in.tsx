@@ -105,7 +105,7 @@ export function SignInPage() {
                   <span className="font-mono text-ink">{formatCountdown(remaining)}</span>.
                 </Banner>
               ) : error ? (
-                <Banner tone="danger" title={error.message}>
+                <Banner tone="warning" title={error.message}>
                   {error.code === 'invalid_credentials'
                     ? 'Check both fields and try again.'
                     : error.requestId

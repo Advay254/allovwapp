@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { MessageSquare, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ChatDto, ChatList, GatewaySessionList, SettingsView } from '@allov/shared';
 import { Button } from '../components/button';
+import { ChatAvatar } from '../components/chat-avatar';
 import { ErrorBlock } from '../components/error-block';
 import { TextField } from '../components/field';
 import { PageHeader } from '../components/page-header';
@@ -126,11 +127,11 @@ export function ChatsPage() {
                       aria-current={current?.chatId === chat.chatId}
                       className={`flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-canvas ${current?.chatId === chat.chatId ? 'bg-canvas' : ''}`}
                     >
-                      <MessageSquare className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+                      <ChatAvatar title={chat.title} group={chat.isGroup} />
                       <span className="min-w-0 flex-1">
                         <span className="flex justify-between gap-2">
                           <span className="truncate text-sm font-medium text-ink">
-                            {chat.name ?? chat.chatId.split('@')[0]}
+                            {chat.title}
                           </span>
                           <time dateTime={chat.lastAt} className="shrink-0 text-xs text-muted">
                             {relativeTime(chat.lastAt)}

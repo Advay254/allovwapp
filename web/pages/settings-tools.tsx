@@ -4,6 +4,7 @@ import { MEDIA_LIMITS, type Settings, type SettingsView } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { TextField } from '../components/field';
+import { Toggle } from '../components/toggle';
 import { api } from '../lib/api';
 import { SectionCard } from './settings-section';
 
@@ -75,6 +76,20 @@ export function ToolsCard({ view }: { view: SettingsView }) {
               'A conversion that takes longer is stopped.',
               'In seconds, from 10 to 120.',
             )}
+            <Toggle
+              label="Video effects (smooth and slow motion)"
+              info="Lets flows rework short videos. This uses a lot of processing power."
+              checked={tools.videoEffects}
+              disabled={off}
+              onChange={(value) => put({ videoEffects: value })}
+            />
+            <Toggle
+              label="Use community download servers if mine is empty or fails"
+              info="The link being downloaded is sent to servers run by other people."
+              checked={tools.communityDownloads}
+              disabled={off}
+              onChange={(value) => put({ communityDownloads: value })}
+            />
             <TextField
               label="Download server address"
               placeholder="https://cobalt.example.com/"

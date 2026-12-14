@@ -93,6 +93,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         <Section title="Human takeover">
           <Toggle
             label="Pause a chat when you reply from your phone"
+            info="On, automation stays quiet in a chat you are answering yourself."
             help="While you handle a chat yourself, its messages are stored but not sent to your webhooks."
             checked={draft.takeover.enabled}
             disabled={off}
@@ -100,6 +101,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
           />
           <TextField
             label="Pause for (minutes)"
+            info="How long automation waits after your own reply."
             type="number"
             min={5}
             max={1440}
@@ -112,6 +114,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         <Section title="Message batching">
           <Toggle
             label="Join quick messages from one person"
+            info="On, several short messages are handled as one."
             help="Several short texts in a row reach your webhook as one event, so a bot answers once."
             checked={draft.batching.enabled}
             disabled={off}
@@ -120,6 +123,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField
               label="Wait after the last message (seconds)"
+              info="The quiet time before the joined message is handled."
               type="number"
               min={2}
               max={15}
@@ -129,6 +133,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
             />
             <TextField
               label="Never hold longer than (seconds)"
+              info="The longest a message waits, even if more keep arriving."
               type="number"
               min={5}
               max={30}
@@ -143,6 +148,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         <Section title="Statuses">
           <Toggle
             label="View statuses automatically"
+            info="On, contacts see that you viewed their status."
             help="Contacts see that you watched their status."
             checked={draft.autoStatus.view}
             disabled={off}
@@ -150,12 +156,14 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
           />
           <Toggle
             label="React to statuses you view"
+            info="On, a reaction is sent to each status viewed."
             checked={draft.autoStatus.react}
             disabled={off || !draft.autoStatus.view}
             onChange={(value) => set('autoStatus', { react: value })}
           />
           <TextField
             label="Reaction"
+            info="The emoji sent as the reaction."
             value={draft.autoStatus.reaction}
             maxLength={8}
             disabled={off || !draft.autoStatus.react}
@@ -195,6 +203,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         <Section title="Commands from your own chat">
           <Toggle
             label="Accept commands you type in your own chat"
+            info="On, messages you send yourself can start flows."
             help="Write the marker and a command in the chat with yourself, for example the marker followed by pause."
             checked={draft.selfCommands.enabled}
             disabled={off}
@@ -202,6 +211,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
           />
           <TextField
             label="Marker"
+            info="A command must begin with this."
             value={draft.selfCommands.marker}
             minLength={2}
             maxLength={12}
@@ -233,12 +243,14 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         <Section title="Presence">
           <Toggle
             label="Always show as online"
+            info="On, others see this number as online. Your phone may stop notifying you."
             checked={draft.presence.alwaysOnline}
             disabled={off}
             onChange={(value) => set('presence', { alwaysOnline: value })}
           />
           <Toggle
             label="Mark incoming messages as read"
+            info="On, senders see that their message was read."
             help="Senders see blue ticks a few seconds after a message arrives."
             checked={draft.presence.readReceipts}
             disabled={off}
@@ -248,12 +260,14 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         <Section title="Calls">
           <Toggle
             label="Decline incoming calls"
+            info="On, calls to this number are rejected."
             checked={draft.calls.autoReject}
             disabled={off}
             onChange={(value) => set('calls', { autoReject: value })}
           />
           <TextField
             label="Message to send after declining (optional)"
+            info="Sent to the caller after the call is rejected."
             value={draft.calls.replyText}
             maxLength={500}
             disabled={off || !draft.calls.autoReject}
@@ -262,7 +276,7 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
         </Section>
         <div aria-live="polite">
           {save.error instanceof ApiError ? (
-            <Banner tone="danger" title={save.error.message} />
+            <Banner tone="warning" title={save.error.message} />
           ) : null}
         </div>
         {canWrite ? (

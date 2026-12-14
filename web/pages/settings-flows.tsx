@@ -186,7 +186,7 @@ export function AiCard({ view, workspaceId }: { view: SettingsView; workspaceId:
           help="Turn on only to reach a model that runs on your own network. Cloud metadata addresses stay blocked. Needs your password to switch on."
         />
         {save.error instanceof ApiError ? (
-          <Banner tone="danger" title={save.error.message} />
+          <Banner tone="warning" title={save.error.message} />
         ) : null}
         {save.isSuccess ? <Banner tone="success" title="Saved" /> : null}
         {test.data ? (
@@ -273,6 +273,7 @@ export function FlowSecretsCard({ view }: { view: SettingsView }) {
         >
           <TextField
             label="Name"
+            info="Flows use the secret by this name."
             value={name}
             onChange={(e) => setName(e.target.value)}
             helper="Letters, digits and underscores, for example SHOP_API_KEY."
@@ -284,13 +285,14 @@ export function FlowSecretsCard({ view }: { view: SettingsView }) {
           />
           <TextField
             label="Value"
+            info="Stored encrypted and never shown again."
             type="password"
             autoComplete="new-password"
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
           {save.error instanceof ApiError ? (
-            <Banner tone="danger" title={save.error.message} />
+            <Banner tone="warning" title={save.error.message} />
           ) : null}
           <Button type="submit" loading={save.isPending} disabled={!validName || !value}>
             Save secret

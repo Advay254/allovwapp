@@ -17,6 +17,7 @@ export function McpCard({ view }: { view: SettingsView }) {
         <>
           <Toggle
             label="Allow MCP connections"
+            info="On, AI assistants with a key can use this workspace."
             checked={draft.mcp.enabled}
             disabled={disabled}
             onChange={(enabled) => set({ ...draft, mcp: { enabled } })}

@@ -138,7 +138,7 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
             This attempt ends in <span className="font-mono">{formatCountdown(secondsLeft)}</span>.
           </p>
           {cancel.error instanceof ApiError ? (
-            <Banner tone="danger" title={cancel.error.message} />
+            <Banner tone="warning" title={cancel.error.message} />
           ) : null}
           <Button
             variant="secondary"
@@ -213,6 +213,7 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                 {method === 'pairing_code' ? (
                   <TextField
                     label="Phone number"
+                    info="The number you are linking, starting with the country code."
                     name="phone"
                     inputMode="numeric"
                     autoComplete="off"
@@ -239,7 +240,7 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
               </div>
               <div aria-live="polite" className="space-y-2">
                 {start.error instanceof ApiError ? (
-                  <Banner tone="danger" title={start.error.message}>
+                  <Banner tone="warning" title={start.error.message}>
                     {start.error.retryAfterSeconds
                       ? `Try again in about ${Math.ceil(start.error.retryAfterSeconds / 60)} min.`
                       : undefined}

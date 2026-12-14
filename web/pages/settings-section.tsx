@@ -99,7 +99,7 @@ export function SectionCard({
         {children(draft, setDraft, !canWrite)}
         <div aria-live="polite">
           {save.error instanceof ApiError ? (
-            <Banner tone="danger" title={save.error.message} />
+            <Banner tone="warning" title={save.error.message} />
           ) : null}
         </div>
         {canWrite ? (

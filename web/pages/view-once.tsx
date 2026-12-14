@@ -63,6 +63,7 @@ export function ViewOncePage() {
         {(sessions.data?.items.length ?? 0) > 1 ? (
           <SelectField
             label="Session"
+            info="Shows the captures of this linked number."
             value={sessionId}
             onChange={(e) => setSessionId(e.target.value)}
             className="max-w-xs"

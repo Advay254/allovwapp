@@ -73,6 +73,7 @@ function AddEndpointDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <TextField
             label="Endpoint address"
+            info="Events are sent to this web address."
             name="webhookUrl"
             type="url"
             value={url}
@@ -83,6 +84,7 @@ function AddEndpointDialog({ open, onClose }: { open: boolean; onClose: () => vo
           />
           <SelectField
             label="Session"
+            info="Only events from this number are sent, or all."
             value={sessionId}
             onChange={(event) => setSessionId(event.target.value)}
             options={[
@@ -115,7 +117,7 @@ function AddEndpointDialog({ open, onClose }: { open: boolean; onClose: () => vo
           </fieldset>
           <div aria-live="polite">
             {create.error instanceof ApiError ? (
-              <Banner tone="danger" title={create.error.message} />
+              <Banner tone="warning" title={create.error.message} />
             ) : null}
           </div>
           <div className="flex flex-wrap justify-end gap-3">
@@ -218,13 +220,13 @@ function EndpointsCard() {
       )}
       {toggle.error instanceof ApiError ? (
         <div className="mt-3">
-          <Banner tone="danger" title={toggle.error.message} />
+          <Banner tone="warning" title={toggle.error.message} />
         </div>
       ) : null}
       <AddEndpointDialog open={adding} onClose={() => setAdding(false)} />
       {test.error instanceof ApiError ? (
         <div className="mt-3">
-          <Banner tone="danger" title={test.error.message} />
+          <Banner tone="warning" title={test.error.message} />
         </div>
       ) : null}
       <ConfirmDialog

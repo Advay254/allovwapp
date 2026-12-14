@@ -65,6 +65,7 @@ export function AddMemberDialog({
         <form onSubmit={submit} className="space-y-4" noValidate>
           <TextField
             label="Username"
+            info="What this person types to sign in."
             name="memberUsername"
             value={username}
             maxLength={32}
@@ -81,6 +82,7 @@ export function AddMemberDialog({
           />
           <SelectField
             label="Role"
+            info="Decides what this person may see and change."
             value={role}
             helper={ROLE_HELP[role]}
             options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
@@ -88,7 +90,7 @@ export function AddMemberDialog({
           />
           <div aria-live="polite">
             {create.error instanceof ApiError ? (
-              <Banner tone="danger" title={create.error.message} />
+              <Banner tone="warning" title={create.error.message} />
             ) : null}
           </div>
           <div className="flex flex-wrap justify-end gap-3">
@@ -144,7 +146,7 @@ export function ChangeRoleDialog({
         />
         <div aria-live="polite">
           {save.error instanceof ApiError ? (
-            <Banner tone="danger" title={save.error.message} />
+            <Banner tone="warning" title={save.error.message} />
           ) : null}
         </div>
         <div className="flex flex-wrap justify-end gap-3">

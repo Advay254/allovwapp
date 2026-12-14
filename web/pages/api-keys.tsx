@@ -57,6 +57,7 @@ function CreateKeyDialog({ open, onClose }: { open: boolean; onClose: () => void
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <TextField
             label="Name"
+            info="A reminder of what uses this key."
             name="keyName"
             value={name}
             maxLength={60}
@@ -92,7 +93,7 @@ function CreateKeyDialog({ open, onClose }: { open: boolean; onClose: () => void
           </fieldset>
           <div aria-live="polite">
             {create.error instanceof ApiError ? (
-              <Banner tone="danger" title={create.error.message} />
+              <Banner tone="warning" title={create.error.message} />
             ) : null}
           </div>
           <div className="flex flex-wrap justify-end gap-3">

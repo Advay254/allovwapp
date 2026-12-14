@@ -181,7 +181,7 @@ export function SessionDetailPage() {
           ) : null}
           <div aria-live="polite" className="mt-3">
             {connect.error instanceof ApiError ? (
-              <Banner tone="danger" title={connect.error.message} />
+              <Banner tone="warning" title={connect.error.message} />
             ) : null}
           </div>
         </Card>

@@ -103,7 +103,7 @@ function SendDialog({
           </div>
           <div aria-live="polite">
             {send.error instanceof ApiError ? (
-              <Banner tone="danger" title={send.error.message} />
+              <Banner tone="warning" title={send.error.message} />
             ) : null}
           </div>
           <div className="flex flex-wrap justify-end gap-3">

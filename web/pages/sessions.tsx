@@ -40,6 +40,7 @@ function AddSessionDialog({ open, onClose }: { open: boolean; onClose: () => voi
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         <TextField
           label="Session name"
+          info="A label for this number. Only your team sees it."
           name="sessionName"
           value={name}
           maxLength={60}
@@ -52,7 +53,7 @@ function AddSessionDialog({ open, onClose }: { open: boolean; onClose: () => voi
         />
         <div aria-live="polite">
           {create.error instanceof ApiError ? (
-            <Banner tone="danger" title={create.error.message} />
+            <Banner tone="warning" title={create.error.message} />
           ) : null}
         </div>
         <div className="flex flex-wrap justify-end gap-3">

@@ -38,6 +38,7 @@ export function MessagingCard({ view }: { view: SettingsView }) {
             </div>
             <Toggle
               label="Show typing or recording before each send"
+              info="On, the receiver sees typing for a moment before a message."
               help="Text shows typing for as long as it would take to type. Voice notes show recording for their length."
               checked={m.humanLike.enabled}
               disabled={off}
@@ -82,6 +83,7 @@ export function MessagingCard({ view }: { view: SettingsView }) {
             />
             <Toggle
               label="Refuse identical content to many different people"
+              info="On, bulk copies are refused. This helps protect your number."
               checked={m.bulkEnabled}
               disabled={off}
               onChange={(v) => put({ bulkEnabled: v })}

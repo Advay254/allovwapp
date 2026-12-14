@@ -41,6 +41,7 @@ export function DeliveriesCard() {
     <Card title="Recent deliveries" description="Failed events can be sent again by hand.">
       <SelectField
         label="Show"
+        info="Filters the list by what happened to each delivery."
         value={status}
         className="mb-4 max-w-xs"
         onChange={(event) => setStatus(event.target.value)}
@@ -103,7 +104,7 @@ export function DeliveriesCard() {
       )}
       {replay.error instanceof ApiError ? (
         <div className="mt-3">
-          <Banner tone="danger" title={replay.error.message} />
+          <Banner tone="warning" title={replay.error.message} />
         </div>
       ) : null}
       <Dialog open={viewing !== null} onClose={() => setViewing(null)} title="Event payload">

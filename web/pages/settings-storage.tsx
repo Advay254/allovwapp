@@ -40,18 +40,21 @@ export function StorageCard({ view }: { view: SettingsView }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 label="Bucket"
+                info="The name of the storage bucket for files."
                 value={s.bucket}
                 disabled={off}
                 onChange={(e) => put({ bucket: e.target.value })}
               />
               <TextField
                 label="Region"
+                info="The region your storage provider gives. Some use auto."
                 value={s.region}
                 disabled={off}
                 onChange={(e) => put({ region: e.target.value })}
               />
               <TextField
                 label="Access key id"
+                info="From your storage provider. It names the key."
                 value={s.accessKeyId}
                 disabled={off}
                 autoComplete="off"
@@ -59,6 +62,7 @@ export function StorageCard({ view }: { view: SettingsView }) {
               />
               <TextField
                 label="Secret access key"
+                info="Stored encrypted and never shown again."
                 type="password"
                 autoComplete="new-password"
                 value={secret}
