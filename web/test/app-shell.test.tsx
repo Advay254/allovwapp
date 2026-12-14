@@ -113,8 +113,9 @@ describe('dashboard shell', () => {
     ]);
 
     fireEvent.click(within(nav).getByRole('link', { name: 'Settings' }));
+    expect(await screen.findByRole('heading', { name: 'Workspace' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Account' }));
     expect(await screen.findByRole('heading', { name: 'Security' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Workspace' })).toBeTruthy();
   });
 
   it('sends signed out visitors to the sign in page', async () => {
