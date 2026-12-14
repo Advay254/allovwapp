@@ -39,6 +39,9 @@ const ViewOncePage = lazy(() =>
   import('./pages/view-once').then((m) => ({ default: m.ViewOncePage })),
 );
 const ToolsPage = lazy(() => import('./pages/tools').then((m) => ({ default: m.ToolsPage })));
+const ScheduledPage = lazy(() =>
+  import('./pages/scheduled').then((m) => ({ default: m.ScheduledPage })),
+);
 const StatusesPage = lazy(() =>
   import('./pages/statuses').then((m) => ({ default: m.StatusesPage })),
 );
@@ -78,6 +81,7 @@ export function AppRoutes({ prefix }: { prefix: string }) {
         <Route index element={<OverviewPage />} />
         <Route path="chats" element={<ChatsPage />} />
         <Route path="tools" element={<ToolsPage />} />
+        <Route path="scheduled" element={<ScheduledPage />} />
         <Route path="statuses" element={<StatusesPage />} />
         <Route path="view-once" element={<ViewOncePage />} />
         <Route path="audit" element={<AuditPage />} />
