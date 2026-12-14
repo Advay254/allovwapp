@@ -22,7 +22,7 @@ import { notifyMessage } from '../flows/flow-index.js';
 import { applyDelete, applyEdit, applyReaction } from './message-inbound-edits.js';
 import { call, contact, contacts, statusPosted } from './message-inbound-extras.js';
 import { handleOwnerMessage } from '../automation/automation-owner.js';
-import { captureViewOnce } from '../view-once/view-once-service.js';
+import { captureQuotedViewOnce, captureViewOnce } from '../view-once/view-once-service.js';
 import { RetryCounter } from './message-retries.js';
 import { StatusTracker } from './message-status.js';
 
@@ -129,6 +129,7 @@ export class InboundProcessor {
     if (!row) return;
     const metrics = getMetrics(this.ctx);
     metrics.add(session.workspaceId, session.id, 'received');
+    void captureQuotedViewOnce(this.ctx, session, conn, message);
     // A view once file is downloaded at once, while WhatsApp still serves it.
     if (message.viewOnceCapture) void captureViewOnce(this.ctx, session, conn, message);
     else if (message.media) void saveInboundMedia(this.ctx, session, conn, message, row.id);
