@@ -252,9 +252,12 @@ export function createBaileysProvider(log: Logger): WhatsAppProvider {
             // Messages found while catching up on history are not new. Only live ones count.
             const once = event.message.viewOnceCapture;
             const onceMedia = once ? packMedia(library, once.media) : null;
+            const quote = event.message.quotedViewOnce;
+            const quoteMedia = quote ? packMedia(library, quote.media) : null;
             const message = {
               ...event.message,
               media: packMedia(library, event.message.media),
+              quotedViewOnce: quote && quoteMedia ? { ...quote, media: quoteMedia } : null,
               viewOnceCapture: once && onceMedia ? { ...once, media: onceMedia } : null,
             };
             emit({ kind: 'message.received', message });

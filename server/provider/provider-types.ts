@@ -52,6 +52,13 @@ export interface InboundMessage {
    * For a view once message: what it holds, so the service can save it. The message itself stays
    * metadata only. Null for every other message.
    */
+  /** Set when this message replies to a view once message: the quote carries its file keys. */
+  quotedViewOnce?:
+    | (NonNullable<InboundMessage['viewOnceCapture']> & {
+        providerMessageId: string;
+        sender: string | null;
+      })
+    | null;
   viewOnceCapture: {
     kind: 'image' | 'video' | 'audio';
     caption: string | null;

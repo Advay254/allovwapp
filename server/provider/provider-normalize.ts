@@ -282,7 +282,7 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
   const id = str(key['id']);
   if (!remote || !id) return null;
   const fromMe = key['fromMe'] === true;
-  const { content, viewOnce } = unwrapContent(obj(message['message']));
+  const { content, viewOnce: wrapped } = unwrapContent(obj(message['message']));
 
   if (remote === STATUS_JID) {
     const status = parseStatus(key, message, content);
@@ -334,7 +334,12 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
     return null;
   }
 
-  const parsed = parseContent(content);
+  // A linked device gets view once as an empty placeholder: no content, only this flag.
+  const readable = parseContent(content);
+  const viewOnce = wrapped || (!readable && key['isViewOnce'] === true);
+  const parsed =
+    readable ??
+    (viewOnce ? { type: 'view_once' as const, text: null, meta: null, media: null } : null);
   if (!parsed) return null;
   const context = contextOf(content);
   const quotedContent = obj(context?.['quotedMessage']);
@@ -348,6 +353,23 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
         text: quotedParts?.viewOnce ? null : (quotedParsed.text?.slice(0, 500) ?? null),
       }
     : null;
+  const quotedKind =
+    quotedParsed?.type === 'image' || quotedParsed?.type === 'video'
+      ? quotedParsed.type
+      : quotedParsed?.type === 'audio' || quotedParsed?.type === 'voice'
+        ? ('audio' as const)
+        : null;
+  const quotedId = str(context?.['stanzaId']);
+  const quotedViewOnce =
+    quotedParts?.viewOnce && quotedKind && quotedParsed?.media && quotedId
+      ? {
+          providerMessageId: quotedId,
+          sender: str(context?.['participant']) ?? null,
+          kind: quotedKind,
+          caption: quotedParsed.text,
+          media: quotedParsed.media,
+        }
+      : null;
   const pairs = [
     pairOf(remote, key['remoteJidAlt']),
     pairOf(str(key['participant']), key['participantAlt']),
@@ -362,6 +384,7 @@ export function normalizeUpsert(raw: unknown): ProviderEvent | null {
     kind: 'message.received',
     message: {
       quoted,
+      quotedViewOnce,
       pairs,
       providerMessageId: id,
       chatId,
