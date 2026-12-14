@@ -8,6 +8,7 @@ import { largestFileBytes } from '../media/media-limit.js';
 import type { InboundMessage, ProviderConnection } from '../provider/provider-index.js';
 import { getSettings } from '../settings/settings-store.js';
 import type { SessionRef } from '../sessions/session-supervisor.js';
+import { runChatMediaTool } from './tool-chat-media.js';
 import { downloadServers } from './tool-download-server.js';
 import { toolHttp } from './tool-http.js';
 
@@ -44,13 +45,28 @@ export async function handleToolCommand(
       return;
     }
     const query = command.args.join(' ');
-    if (!query) {
+    const media =
+      entry.tool === 'sticker' ||
+      entry.tool === 'text_sticker' ||
+      entry.tool === 'smooth_video' ||
+      entry.tool === 'slow_motion';
+    if (!query && !media) {
       await say(`Example: ${marker}${entry.cmd} ${entry.example}`);
       return;
     }
     const key = `${session.id}|${to}`;
     if (Date.now() - (lastRun.get(key) ?? 0) < COOLDOWN_MS) return;
     lastRun.set(key, Date.now());
+    if (
+      entry.tool === 'sticker' ||
+      entry.tool === 'text_sticker' ||
+      entry.tool === 'smooth_video' ||
+      entry.tool === 'slow_motion'
+    ) {
+      const problem = await runChatMediaTool(ctx, session, entry.tool, query, message);
+      if (problem) await say(problem);
+      return;
+    }
     const settings = await getSettings(ctx).forWorkspace(session.workspaceId);
     const timeoutMs = settings.flows.httpTimeoutSeconds * 1000;
     const output = await runTool(
