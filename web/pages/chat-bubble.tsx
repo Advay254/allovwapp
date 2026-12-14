@@ -68,7 +68,7 @@ function ViewOnce({ message, chat }: { message: MessageDto; chat: ChatDto }) {
       ? capture.hasFile
         ? 'Saved'
         : (capture.failure ?? 'Not saved')
-      : 'No longer stored. It expired.';
+      : 'WhatsApp did not send the file to this gateway. Reply to it on your phone to save it. If you already did, it may have expired.';
   return (
     <div className="text-sm">
       <p className="font-medium text-ink">

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { VideoPlayer } from '../components/video-player';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import type { GatewaySessionList, StatusList } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { Card } from '../components/card';
@@ -23,11 +24,16 @@ export function StatusesPage() {
     queryKey: ['gw-sessions'],
     queryFn: () => api.get<GatewaySessionList>('/sessions'),
   });
+  // The open person and status live in the address, so the phone's back button steps out.
+  const [params, setParams] = useSearchParams();
   const statuses = useQuery({
     queryKey: ['statuses', sessionId],
     queryFn: () => api.get<StatusList>(`/statuses${sessionId ? `?sessionId=${sessionId}` : ''}`),
     refetchInterval: live ? false : 30_000,
   });
+  const nameOf = (name: string | null, jid: string) => name ?? `+${jid.split('@')[0]}`;
+  const group = statuses.data?.groups.find((g) => g.senderJid === params.get('person'));
+  const item = group?.items.find((i) => i.id === params.get('status'));
   return (
     <>
       <PageHeader
@@ -65,64 +71,124 @@ export function StatusesPage() {
               When a contact posts a status, it appears here.
             </p>
           </div>
+        ) : !group ? (
+          <ul className="divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+            {statuses.data.groups.map((g) => (
+              <li key={g.senderJid}>
+                <button
+                  type="button"
+                  onClick={() => setParams({ person: g.senderJid })}
+                  className="flex min-h-16 w-full items-center gap-3 p-3 text-left"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-ok font-semibold"
+                  >
+                    {nameOf(g.senderName, g.senderJid).slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">
+                      {nameOf(g.senderName, g.senderJid)}
+                    </span>
+                    <span className="block text-sm text-muted">
+                      {g.items.length} {g.items.length === 1 ? 'status' : 'statuses'}, latest{' '}
+                      {relativeTime(g.latestAt)}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-muted" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : (
-          statuses.data.groups.map((group) => (
-            <Card
-              key={group.senderJid}
-              title={group.senderName ?? `+${group.senderJid.split('@')[0]}`}
-              description={`Latest ${relativeTime(group.latestAt)}`}
+          <Card
+            title={nameOf(group.senderName, group.senderJid)}
+            description={`Latest ${relativeTime(group.latestAt)}`}
+          >
+            <button
+              type="button"
+              onClick={() => setParams(item ? { person: group.senderJid } : {})}
+              className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm text-link"
             >
-              <ul className="grid gap-4 sm:grid-cols-2">
-                {group.items.map((item) => (
-                  <li key={item.id} className="rounded-md border border-line p-3">
-                    {item.hasFile && item.type === 'image' ? (
-                      <img
-                        src={`/api/v1/statuses/${item.id}/file`}
-                        alt="Status picture"
-                        loading="lazy"
-                        className="mb-2 max-h-64 w-full rounded-md object-contain"
-                      />
-                    ) : null}
-                    {item.hasFile && item.type === 'video' ? (
-                      <VideoPlayer
-                        src={`/api/v1/statuses/${item.id}/file`}
-                        className="mb-2 max-h-64 w-full rounded-md"
-                      />
-                    ) : null}
-                    {!item.hasFile && item.type !== 'text' ? (
-                      <p className="mb-2 text-sm text-muted">
-                        The {item.type} file was not kept. {item.failure}
-                      </p>
-                    ) : null}
-                    {item.text ? (
-                      <p className="whitespace-pre-wrap break-words text-sm text-ink">
-                        {item.text}
-                      </p>
-                    ) : null}
-                    {item.hasFile ? (
-                      <a
-                        href={`/api/v1/statuses/${item.id}/file`}
-                        download
-                        className="inline-flex min-h-11 items-center text-sm"
-                      >
-                        Download
-                      </a>
-                    ) : null}
-                    <p className="mt-2 text-xs text-muted">
-                      Posted{' '}
-                      <time dateTime={item.postedAt} title={absoluteTime(item.postedAt)}>
-                        {relativeTime(item.postedAt)}
-                      </time>
-                      {' · '}expires{' '}
-                      <time dateTime={item.expiresAt} title={absoluteTime(item.expiresAt)}>
-                        {relativeTime(item.expiresAt)}
-                      </time>
-                    </p>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              {item ? 'All their statuses' : 'All people'}
+            </button>
+            {item ? (
+              <div>
+                {item.hasFile && item.type === 'image' ? (
+                  <img
+                    src={`/api/v1/statuses/${item.id}/file`}
+                    alt="Status picture"
+                    loading="lazy"
+                    className="mb-2 max-h-[70vh] w-full rounded-md object-contain"
+                  />
+                ) : null}
+                {item.hasFile && item.type === 'video' ? (
+                  <VideoPlayer
+                    src={`/api/v1/statuses/${item.id}/file`}
+                    className="mb-2 max-h-[70vh] w-full rounded-md"
+                  />
+                ) : null}
+                {!item.hasFile && item.type !== 'text' ? (
+                  <p className="mb-2 text-sm text-muted">
+                    The {item.type} file was not kept. {item.failure}
+                  </p>
+                ) : null}
+                {item.text ? (
+                  <p className="whitespace-pre-wrap break-words text-sm text-ink">{item.text}</p>
+                ) : null}
+                {item.hasFile ? (
+                  <a
+                    href={`/api/v1/statuses/${item.id}/file`}
+                    download
+                    className="inline-flex min-h-11 items-center text-sm"
+                  >
+                    Download
+                  </a>
+                ) : null}
+                <p className="mt-2 text-xs text-muted">
+                  Posted{' '}
+                  <time dateTime={item.postedAt} title={absoluteTime(item.postedAt)}>
+                    {relativeTime(item.postedAt)}
+                  </time>
+                  {' · '}expires{' '}
+                  <time dateTime={item.expiresAt} title={absoluteTime(item.expiresAt)}>
+                    {relativeTime(item.expiresAt)}
+                  </time>
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-line">
+                {group.items.map((entry) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      onClick={() => setParams({ person: group.senderJid, status: entry.id })}
+                      className="flex min-h-16 w-full items-center gap-3 py-2 text-left"
+                    >
+                      {entry.hasFile && entry.type === 'image' ? (
+                        <img
+                          src={`/api/v1/statuses/${entry.id}/file`}
+                          alt=""
+                          loading="lazy"
+                          className="h-12 w-12 shrink-0 rounded-md object-cover"
+                        />
+                      ) : null}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-ink">
+                          {entry.text ?? `${entry.type} status`}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          Posted {relativeTime(entry.postedAt)}
+                        </span>
+                      </span>
+                      <ChevronRight className="h-5 w-5 text-muted" aria-hidden="true" />
+                    </button>
                   </li>
                 ))}
               </ul>
-            </Card>
-          ))
+            )}
+          </Card>
         )}
       </div>
     </>
