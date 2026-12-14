@@ -274,3 +274,29 @@ suite('saving view once files (real database)', () => {
     expect((await listViewOnce(ctx, workspaceId, {})).items).toHaveLength(0);
   });
 });
+
+describe('view once on a linked device', () => {
+  const key = { remoteJid: '254700000001@s.whatsapp.net', id: 'P1', fromMe: false };
+  it('detects the empty placeholder', () => {
+    const event = normalizeUpsert({ key: { ...key, isViewOnce: true }, messageTimestamp: 1 });
+    expect(event).toMatchObject({ message: { type: 'view_once', viewOnceCapture: null } });
+  });
+  it('takes the file and caption from a reply that quotes it', () => {
+    const event = normalizeUpsert({
+      key,
+      messageTimestamp: 1,
+      message: {
+        extendedTextMessage: {
+          text: 'ok',
+          contextInfo: {
+            stanzaId: 'P0',
+            quotedMessage: { imageMessage: { viewOnce: true, caption: 'secret' } },
+          },
+        },
+      },
+    });
+    expect(event).toMatchObject({
+      message: { quotedViewOnce: { providerMessageId: 'P0', caption: 'secret' } },
+    });
+  });
+});
