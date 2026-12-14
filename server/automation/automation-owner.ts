@@ -3,6 +3,8 @@ import { messages } from '../db/schema.js';
 import { pauseChat, touchChat } from '../chats/chat-store.js';
 import { publish } from '../events/event-bus.js';
 import type { AppContext } from '../lib/context.js';
+import { TOOL_COMMANDS } from '@allov/shared';
+import { handleToolCommand, toolHelp } from '../tools/tool-commands.js';
 import { captureQuotedViewOnce, captureViewOnce } from '../view-once/view-once-service.js';
 import { isGroupJid, phoneFromJid } from '../lib/phone.js';
 import { getMetrics } from '../metrics/metrics-collector.js';
@@ -57,14 +59,20 @@ export async function handleOwnerMessage(
 
   if (selfChat && automation.selfCommands.enabled && message.text) {
     const command = parseCommand(message.text, automation.selfCommands.marker);
-    if (command && conn) {
-      const reply = await runCommand(db, session, automation, command, true);
+    const on = automation.tools?.on ?? [];
+    const isTool = TOOL_COMMANDS.some((t) => t.cmd === command?.name && on.includes(t.tool));
+    if (command && conn && !isTool) {
+      let reply = await runCommand(db, session, automation, command, true);
+      if (command.name === 'help' && on.length > 0)
+        // A heading first, so the echo of this reply is never read as a command.
+        reply = `Commands\n${reply}\n\n${toolHelp(automation.selfCommands.marker, on)}`;
       await conn.send({ to: message.chatId, type: 'text', text: reply });
       return;
     }
   }
   const row = await deps.store(message, session.phone);
   if (!row) return;
+  void handleToolCommand(ctx, session, conn, automation, message);
   void captureQuotedViewOnce(ctx, session, conn, message);
   // A view once file sent from the owner's other device is saved like any other.
   if (message.viewOnceCapture) void captureViewOnce(ctx, session, conn, message);
