@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { TOOL_COMMANDS, type Automation, type GatewaySessionList } from '@allov/shared';
+import { Button } from '../components/button';
+import { TextField } from '../components/field';
 import { Card } from '../components/card';
 import { PageHeader } from '../components/page-header';
 import { SelectField } from '../components/select-field';
@@ -12,6 +14,15 @@ export function ToolsPage() {
   const toast = useToast();
   const client = useQueryClient();
   const [chosen, setChosen] = useState('');
+  const [thena, setThena] = useState('');
+  const saveKey = () =>
+    api
+      .patch('/settings', { thenaApiKey: thena })
+      .then(() => {
+        setThena('');
+        toast.show('Key saved', 'success');
+      })
+      .catch(() => toast.show('That was not saved', 'danger'));
   const sessions = useQuery({
     queryKey: ['gw-sessions'],
     queryFn: () => api.get<GatewaySessionList>('/sessions'),
@@ -59,6 +70,21 @@ export function ToolsPage() {
             disabled={!value || save.isPending}
             onChange={(others) => put({ others })}
           />
+        </Card>
+        <Card
+          title="AI images key"
+          description="Your Thena API key. It is stored encrypted and never shown again."
+        >
+          <TextField
+            label="Thena API key"
+            type="password"
+            autoComplete="off"
+            value={thena}
+            onChange={(e) => setThena(e.target.value)}
+          />
+          <Button disabled={!thena.trim()} onClick={() => void saveKey()}>
+            Save key
+          </Button>
         </Card>
         <Card title="Tools">
           {TOOL_COMMANDS.map((t) => (
