@@ -8,6 +8,7 @@ import { largestFileBytes } from '../media/media-limit.js';
 import type { InboundMessage, ProviderConnection } from '../provider/provider-index.js';
 import { getSettings } from '../settings/settings-store.js';
 import type { SessionRef } from '../sessions/session-supervisor.js';
+import { startDream } from './tool-dream.js';
 import { runChatMediaTool } from './tool-chat-media.js';
 import { downloadServers } from './tool-download-server.js';
 import { toolHttp } from './tool-http.js';
@@ -57,6 +58,10 @@ export async function handleToolCommand(
     const key = `${session.id}|${to}`;
     if (Date.now() - (lastRun.get(key) ?? 0) < COOLDOWN_MS) return;
     lastRun.set(key, Date.now());
+    if (entry.tool === 'dream') {
+      await say(await startDream(ctx, session, conn, to, query));
+      return;
+    }
     if (
       entry.tool === 'sticker' ||
       entry.tool === 'text_sticker' ||
