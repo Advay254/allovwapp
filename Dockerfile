@@ -23,7 +23,6 @@ COPY --from=build --chown=node:node /app/server ./server
 COPY --from=build --chown=node:node /app/web/dist ./web/dist
 COPY --from=build --chown=node:node /app/web/package.json ./web/package.json
 COPY --from=build --chown=node:node /app/sdk/package.json ./sdk/package.json
-COPY --from=build --chown=node:node /app/migrations ./migrations
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

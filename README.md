@@ -47,7 +47,7 @@ On a healthy start the logs contain these lines, in this order:
 
 1. `AllovWapp 1.4.1 listening on port <port>`
 2. `Database connected`
-3. `Migrations applied: <count>` (or `Migrations up to date` on later starts)
+3. `Database schema updated: ...` (or `Database schema is up to date` on later starts)
 4. `Owner account ready`
 
 Then `<your public address>/health` answers with `status: ok` and `database: ready`.
@@ -59,7 +59,6 @@ allovwapp/
   package.json  .node-version  .npmrc  .env.example  .gitignore
   README.md  CHANGELOG.md  eslint.config.js  .prettierrc.json
   docs/         DEPLOYMENT.md  ENVIRONMENT.md  ARCHITECTURE.md  BRAND.md
-  migrations/   SQL migrations (and meta/_journal.json)
   server/       Fastify API and worker (config, db, http, lib, auth, workspaces, audit, system, test)
   web/          React dashboard (pages, components, lib, styles, public, test)
   shared/       Types, schemas and constants used by both

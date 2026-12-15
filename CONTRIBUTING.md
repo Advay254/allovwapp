@@ -33,5 +33,5 @@ Signed-off-by: Your Name <you@example.com>
 - No circular imports and no dead code.
 - Copy and documentation avoid emojis and em dashes, and use plain language.
 - Secrets are encrypted and never returned. Every tunable value lives in the workspace settings and is edited in the dashboard.
-- Earlier migrations are never edited. A schema change is one new additive migration with its journal entry.
+- Schema changes go in `server/db/schema-sync.ts`. See [docs/DATABASE.md](docs/DATABASE.md). Applied one-time steps are never edited.
 - Run `npm run typecheck`, `npx eslint .`, `npx prettier --check` on the files you touched, `npm test` and `npm run build` before you open the pull request, and say what you ran in the description.
