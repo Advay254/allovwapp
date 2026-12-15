@@ -13,6 +13,7 @@ import { FlowsOverviewCard } from '../components/flows-overview-card';
 import { CountUp } from '../components/count-up';
 import { TrafficChart, fillHours } from '../components/traffic-chart';
 import { DashboardCards } from './dashboard-cards';
+import { InsightCards } from './insight-cards';
 import { runtimeConfig } from '../lib/config';
 import { absoluteTime, actionLabel, formatUptime, relativeTime } from '../lib/format';
 import { useLiveConnected } from '../lib/live';
@@ -240,6 +241,7 @@ export function OverviewPage() {
       <div className="space-y-6">
         <DashboardCards />
         <TrafficCards />
+        <InsightCards />
         <FlowsOverviewCard />
         <StatusCard />
       </div>

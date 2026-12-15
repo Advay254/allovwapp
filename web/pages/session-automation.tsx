@@ -1,5 +1,6 @@
+import { NumberStepper } from '../components/number-stepper';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AUTOMATION_COMMANDS, type Automation, type GatewaySession } from '@allov/shared';
 import { Banner } from '../components/banner';
 import { useToast } from '../components/toast';
@@ -30,11 +31,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function whole(value: string, fallback: number): number {
-  const n = Number.parseInt(value, 10);
-  return Number.isFinite(n) ? n : fallback;
-}
-
 export function AutomationPanel({ session }: { session: GatewaySession }) {
   const queryClient = useQueryClient();
   const canWrite = useCanWrite();
@@ -46,8 +42,10 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
   const [draft, setDraft] = useState<Automation | null>(null);
   const [allow, setAllow] = useState('');
   const [block, setBlock] = useState('');
+  const keepDraft = useRef(false);
   useEffect(() => {
-    if (saved.data) {
+    if (keepDraft.current) keepDraft.current = false;
+    else if (saved.data) {
       setDraft(saved.data);
       setAllow(saved.data.autoStatus.allow.join('\n'));
       setBlock(saved.data.autoStatus.block.join('\n'));
@@ -70,8 +68,26 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
     ) : (
       <CardSkeleton rows={4} />
     );
-  const set = <K extends keyof Automation>(section: K, patch: Partial<Automation[K]>) =>
+  const set = <K extends keyof Automation>(section: K, patch: Partial<Automation[K]>) => {
     setDraft({ ...draft, [section]: { ...draft[section], ...patch } });
+    // A switch saves itself. Other unsaved fields stay as typed until Save.
+    const stored = saved.data;
+    if (!stored || !Object.values(patch).every((v) => typeof v === 'boolean')) return;
+    api
+      .put<Automation>(`/sessions/${session.id}/automation`, {
+        ...stored,
+        [section]: { ...stored[section], ...patch },
+      })
+      .then((value) => {
+        keepDraft.current = true;
+        queryClient.setQueryData(key, value);
+        toast.show('Saved.', 'success');
+      })
+      .catch(() => {
+        setDraft(draft);
+        toast.show('That was not saved.', 'danger');
+      });
+  };
   const off = !canWrite;
 
   return (
@@ -99,16 +115,14 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
             disabled={off}
             onChange={(value) => set('takeover', { enabled: value })}
           />
-          <TextField
+          <NumberStepper
             label="Pause for (minutes)"
             info="How long automation waits after your own reply."
-            type="number"
             min={5}
             max={1440}
             value={draft.takeover.pauseMinutes}
             disabled={off || !draft.takeover.enabled}
-            onChange={(event) => set('takeover', { pauseMinutes: whole(event.target.value, 120) })}
-            className="max-w-xs"
+            onChange={(n) => set('takeover', { pauseMinutes: n })}
           />
         </Section>
         <Section title="Message batching">
@@ -121,27 +135,23 @@ export function AutomationPanel({ session }: { session: GatewaySession }) {
             onChange={(value) => set('batching', { enabled: value })}
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <TextField
+            <NumberStepper
               label="Wait after the last message (seconds)"
               info="The quiet time before the joined message is handled."
-              type="number"
               min={2}
               max={15}
               value={draft.batching.quietSeconds}
               disabled={off || !draft.batching.enabled}
-              onChange={(event) => set('batching', { quietSeconds: whole(event.target.value, 4) })}
+              onChange={(n) => set('batching', { quietSeconds: n })}
             />
-            <TextField
+            <NumberStepper
               label="Never hold longer than (seconds)"
               info="The longest a message waits, even if more keep arriving."
-              type="number"
               min={5}
               max={30}
               value={draft.batching.maxHoldSeconds}
               disabled={off || !draft.batching.enabled}
-              onChange={(event) =>
-                set('batching', { maxHoldSeconds: whole(event.target.value, 12) })
-              }
+              onChange={(n) => set('batching', { maxHoldSeconds: n })}
             />
           </div>
         </Section>

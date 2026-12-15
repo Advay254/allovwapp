@@ -1,3 +1,4 @@
+import { NumberStepper } from '../components/number-stepper';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MEDIA_LIMITS, type Settings, type SettingsView } from '@allov/shared';
@@ -37,17 +38,15 @@ export function ToolsCard({ view }: { view: SettingsView }) {
           info: string,
           helper: string,
         ) => (
-          <TextField
+          <NumberStepper
             label={label}
-            type="number"
-            inputMode="numeric"
             min={min}
             max={max}
-            value={String(tools[name] || '')}
+            value={Number(tools[name])}
             disabled={off}
             helper={helper}
             info={info}
-            onChange={(e) => put({ [name]: Number(e.target.value) })}
+            onChange={(n) => put({ [name]: n })}
           />
         );
         return (
