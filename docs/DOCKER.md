@@ -13,7 +13,7 @@ Open `http://localhost:3000/app` and sign in. Compose sets `DATABASE_URL` to the
 
 - Builds in one stage and runs in a second one with only production dependencies and compiled files.
 - Runs as the unprivileged `node` user and listens on `PORT` (3000).
-- Has a health check on `/health`. The container reports healthy once migrations ran and the database answers.
+- Has a health check on `/health`. The container reports healthy once the schema is up to date and the database answers.
 - Runs `ALLOV_ROLE=all` by default. Set `ALLOV_ROLE=api` on web containers and `ALLOV_ROLE=worker` on one worker container to split them.
 
 ## Keep in mind

@@ -56,7 +56,7 @@ Install Node 22, clone the repository, run `npm install`, export the environment
 - If you use a connection pooler, choose session mode (usually port 5432). Transaction mode is not supported.
 - `DATABASE_SSL` controls encryption. The default `require` encrypts without checking the certificate and works with most managed providers. Use `verify` with `DATABASE_CA_CERT` to check the certificate. Use `off` only on a private network.
 - Any `sslmode` or `ssl` text inside `DATABASE_URL` is ignored on purpose. Use `DATABASE_SSL` instead.
-- Migrations run automatically at start under a database lock. You do not run them yourself.
+- The database schema is updated automatically at start under a lock ([DATABASE.md](DATABASE.md)).
 
 ## First start and confirmation
 
@@ -65,11 +65,11 @@ A healthy start logs these lines in order:
 ```
 AllovWapp 1.4.1 listening on port 3000
 Database connected
-Migrations applied: 2
+Database schema updated: ...
 Owner account ready
 ```
 
-On later starts the third line reads `Migrations up to date`. If the database is slow, the service still goes live first and keeps connecting in the background. `GET /health` shows the state: `database` is `connecting`, `ready` or `error` with a short reason.
+On later starts the third line reads `Database schema is up to date`. If the database is slow, the service still goes live first and keeps connecting in the background. `GET /health` shows the state: `database` is `connecting`, `ready` or `error` with a short reason.
 
 ## First sign in
 
@@ -81,7 +81,7 @@ To reset the owner password or sign everyone out, change `ADMIN_PASSWORD` in the
 
 ## Roll back
 
-Redeploy the previous version with your platform's rollback or by checking out the earlier tag. Migrations only add tables and columns, so an older version keeps working with a newer schema. Do not change `ENCRYPTION_KEY` when rolling back.
+Redeploy the previous version with your platform's rollback or by checking out the earlier tag. This version only adds to the database or relaxes a constraint, so an older version keeps working with it. Do not change `ENCRYPTION_KEY` when rolling back.
 
 ## Running API and worker separately (optional)
 

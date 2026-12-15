@@ -19,7 +19,6 @@ Nothing sits deeper than two levels below the repository root.
 server/   config  db  http  lib  auth  workspaces  audit  system  provider  sessions  messages  chats  statuses  automation  metrics  settings  storage  events  webhooks  keys  test
 web/      pages  components  lib  styles  public  test
 shared/   constants, error codes and TypeBox schemas used by both sides
-migrations/
 ```
 
 ## Module rules
@@ -32,11 +31,9 @@ migrations/
 
 ## Database
 
-Every table is in the Postgres schema `allov`: `users`, `workspaces`, `workspace_members`, `auth_sessions`, `login_attempts`, `audit_logs`, `system_meta`, and from 1.1.0 `sessions`, `session_credentials`, `session_leases`, `session_challenges`, `session_events`, `api_keys`, `messages`, `webhook_endpoints`, `webhook_deliveries`, and from 1.2.0 `workspace_settings`, `metrics_hourly`, `chats`, `session_contacts`, `resend_store`, `statuses`. Every owned row carries `workspace_id`. Drizzle's bookkeeping table `__drizzle_migrations` is in the same schema.
+Every table is in the Postgres schema `allov`: `users`, `workspaces`, `workspace_members`, `auth_sessions`, `login_attempts`, `audit_logs`, `system_meta`, and from 1.1.0 `sessions`, `session_credentials`, `session_leases`, `session_challenges`, `session_events`, `api_keys`, `messages`, `webhook_endpoints`, `webhook_deliveries`, and from 1.2.0 `workspace_settings`, `metrics_hourly`, `chats`, `session_contacts`, `resend_store`, `statuses`. Every owned row carries `workspace_id`. One-time steps are recorded in `schema_steps`.
 
-Migrations are SQL files in `migrations/` plus `migrations/meta/_journal.json`. They run at start on one dedicated connection that holds an advisory lock, so two instances starting together cannot collide. All pending migrations run in one transaction, so a failure leaves nothing half applied and stops the start with a message.
-
-The initial migration was written by hand because the tooling could not be run when this version was prepared. To add a migration: add `NNNN_name.sql` to `migrations/` (statements separated by `--> statement-breakpoint`), add a matching entry with the next `idx`, a later `when` value and the same `tag` to `meta/_journal.json`, and update `server/db/schema.ts`. Keep migrations additive.
+The schema lives in one file, `server/db/schema-sync.ts`, applied at start. See [DATABASE.md](DATABASE.md).
 
 ## Naming conventions
 
@@ -103,7 +100,7 @@ The general API rate limit (300 requests per minute per address, 20 for sign in)
 3. Put HTTP routes in a `*-routes.ts` file that exports `registerXRoutes(app, ctx)`. Guard routes with `authenticate(ctx)` and check membership and role in the service.
 4. Describe request and response shapes with TypeBox in `shared/schemas.ts`.
 5. Register the routes in `server/http/app.ts` inside the `/api/v1` plugin.
-6. Add tables in `server/db/schema.ts` and a new migration with a `workspace_id` column.
+6. Add tables in `server/db/schema.ts` and `server/db/schema-sync.ts` with a `workspace_id` column.
 7. Record important actions with `recordAudit`.
 8. Add a page in `web/pages/` and a navigation item only when the page is real.
 9. Add tests in `server/test/` and `web/test/`, including a workspace isolation test.
