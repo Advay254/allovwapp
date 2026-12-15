@@ -6,6 +6,8 @@
 
 - Tool switches with chat commands and a help list, including sticker and video tools.
 - Scheduled messages with files, a Scheduled page and a contact panel in Chats.
+- AI images with the `dream` command and your own Thena key.
+- Storage chart and connection health on the Overview.
 - Dashboard quick actions, quick tools and upcoming sends.
 - Statuses grouped by person, and settings grouped by category.
 
@@ -16,8 +18,8 @@
 
 ### Not in this release
 
-- Connection health, storage chart, AI images, audio stickers and custom tool addresses.
-- Auto-save and number buttons outside the shared settings cards.
+- Audio stickers and your own tool addresses.
+- Storage limit, keep-alive timing and auto-save on every screen.
 
 ## 1.4.1
 
