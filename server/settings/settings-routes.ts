@@ -45,7 +45,9 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
       if (
-        (request.body.tools || request.body.cobaltApiKey !== undefined) &&
+        (request.body.tools ||
+          request.body.cobaltApiKey !== undefined ||
+          request.body.thenaApiKey !== undefined) &&
         principal.role !== 'owner' &&
         principal.role !== 'admin'
       ) {
@@ -75,9 +77,13 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
             actor: principal.actor,
             sections: Object.keys(request.body).filter(
               (key) =>
-                !['storageSecretAccessKey', 'aiApiKey', 'cobaltApiKey', 'flowSecrets'].includes(
-                  key,
-                ),
+                ![
+                  'storageSecretAccessKey',
+                  'aiApiKey',
+                  'cobaltApiKey',
+                  'thenaApiKey',
+                  'flowSecrets',
+                ].includes(key),
             ),
             secretChanged: request.body.storageSecretAccessKey !== undefined,
             aiKeyChanged: request.body.aiApiKey !== undefined,

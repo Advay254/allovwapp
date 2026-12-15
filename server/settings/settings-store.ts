@@ -60,6 +60,8 @@ interface Entry {
  * Operator settings kept in the database, cached in memory for 30 seconds and cleared on every
  * change made through this process. A second process picks a change up within the cache time.
  */
+export const THENA_KEY = 'thenaApiKey';
+
 export class SettingsStore {
   private readonly cache = new Map<string, Entry>();
   private primary: { id: string; at: number } | null = null;
@@ -169,6 +171,7 @@ export class SettingsStore {
       storageReady: Boolean(s.endpoint && s.bucket && s.accessKeyId && entry.secrets[SECRET_KEY]),
       aiKeySet: Boolean(entry.secrets[AI_KEY]),
       downloadKeySet: Boolean(entry.secrets[DOWNLOAD_KEY]),
+      thenaKeySet: Boolean(entry.secrets[THENA_KEY]),
       flowSecretNames: Object.keys(entry.secrets)
         .filter((key) => key.startsWith(FLOW_PREFIX))
         .map((key) => key.slice(FLOW_PREFIX.length))
@@ -203,6 +206,10 @@ export class SettingsStore {
     if (patch.aiApiKey !== undefined) {
       if (patch.aiApiKey === '') delete secrets[AI_KEY];
       else secrets[AI_KEY] = this.box.seal(patch.aiApiKey, aadFor(workspaceId, AI_KEY));
+    }
+    if (patch.thenaApiKey !== undefined) {
+      if (patch.thenaApiKey === '') delete secrets[THENA_KEY];
+      else secrets[THENA_KEY] = this.box.seal(patch.thenaApiKey, aadFor(workspaceId, THENA_KEY));
     }
     if (patch.cobaltApiKey !== undefined) {
       if (patch.cobaltApiKey === '') delete secrets[DOWNLOAD_KEY];
