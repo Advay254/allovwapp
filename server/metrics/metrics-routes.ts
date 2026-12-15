@@ -1,3 +1,4 @@
+import { registerInsightRoutes } from './insights-routes.js';
 import type { FastifyInstance } from 'fastify';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { OverviewQuerySchema, OverviewSchema } from '@allov/shared';
@@ -6,6 +7,7 @@ import type { AppContext } from '../lib/context.js';
 import { buildOverview } from './metrics-overview.js';
 
 export function registerMetricsRoutes(app: FastifyInstance, ctx: AppContext): void {
+  registerInsightRoutes(app, ctx);
   const r = app.withTypeProvider<TypeBoxTypeProvider>();
   r.get(
     '/overview',
