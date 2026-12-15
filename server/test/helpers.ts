@@ -36,7 +36,7 @@ export function makeContext(overrides: Partial<AppConfig> = {}): AppContext {
   return { config, configWarnings: [], logger, lifecycle: logger, database };
 }
 
-/** Drops the allov schema, connects, migrates and creates the owner. */
+/** Drops the allov schema, connects, syncs the schema and creates the owner. */
 export async function startFresh(): Promise<{ ctx: AppContext; app: FastifyInstance }> {
   const ctx = makeContext();
   await ctx.database.pool.query('drop schema if exists allov cascade');
