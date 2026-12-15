@@ -77,4 +77,11 @@ export const TOOL_COMMANDS = [
     example: '(reply to a video)',
     description: 'Slows a short video down.',
   },
+  {
+    tool: 'dream',
+    cmd: 'dream',
+    label: 'AI images',
+    example: 'a red bus -anime 16:9',
+    description: 'Makes a picture from your words.',
+  },
 ] as const;

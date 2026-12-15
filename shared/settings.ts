@@ -202,6 +202,7 @@ export const SettingsPatchSchema = Type.Object(
     mcp: Type.Optional(partial(McpSettingsSchema)),
     tools: Type.Optional(partial(ToolSettingsSchema)),
     /** Write only. Empty removes it. */
+    thenaApiKey: Type.Optional(Type.String({ maxLength: 500 })),
     cobaltApiKey: Type.Optional(Type.String({ maxLength: 500 })),
     /** Write only. Empty removes it. */
     aiApiKey: Type.Optional(Type.String({ maxLength: 500 })),
@@ -224,6 +225,7 @@ export type SettingsPatch = Static<typeof SettingsPatchSchema>;
 
 export const SettingsViewSchema = Type.Object({
   downloadKeySet: Type.Boolean(),
+  thenaKeySet: Type.Boolean(),
   values: SettingsSchema,
   defaults: SettingsSchema,
   /** The secret itself is never returned, only whether one is stored. */
