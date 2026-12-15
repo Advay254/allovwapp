@@ -122,7 +122,7 @@ export const systemMeta = allov.table('system_meta', {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Core gateway (v1.1.0). Migration 0001_core_gateway.sql creates these tables.
+// Core gateway (v1.1.0).
 // ---------------------------------------------------------------------------------------------
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -362,7 +362,7 @@ export const webhookDeliveries = allov.table(
 );
 
 // ---------------------------------------------------------------------------------------------
-// Platform (v1.2.0). Migration 0002_platform.sql creates these tables.
+// Platform (v1.2.0).
 // ---------------------------------------------------------------------------------------------
 
 export const workspaceSettings = allov.table('workspace_settings', {

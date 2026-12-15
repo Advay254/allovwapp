@@ -3,7 +3,7 @@ import type { PgDatabase } from 'drizzle-orm/pg-core';
 import pg, { type PoolConfig } from 'pg';
 import type { AppConfig } from '../config/index.js';
 import { describeError, type Logger } from '../lib/log.js';
-import { MigrationError, runMigrations } from './migrate.js';
+import { MigrationError, syncSchema } from './schema-sync.js';
 import * as schema from './schema.js';
 
 // pg is a CommonJS package: its Pool is only reachable through the default import under plain Node ESM.
@@ -98,14 +98,14 @@ export class Database {
     return this.status === 'ready';
   }
 
-  /** Runs once after the first successful connection and migration. */
+  /** Runs once after the first successful connection and schema sync. */
   onReady(listener: () => Promise<void>): void {
     this.readyListeners.push(listener);
   }
 
   /**
    * Connects in the background with growing delays. Connection problems are retried.
-   * A failed migration is fatal and rejects, so the caller can stop with a clear message.
+   * A failed schema sync is fatal and rejects, so the caller can stop with a clear message.
    */
   async start(): Promise<void> {
     let delay = 1_500;
@@ -113,10 +113,13 @@ export class Database {
       try {
         await this.pool.query('select 1');
         this.lifecycle.info('Database connected');
-        const result = await runMigrations(this.pool);
+        const result = await syncSchema(this.pool, (message) => this.lifecycle.info(message));
         this.lifecycle.info(
-          result.applied > 0 ? `Migrations applied: ${result.applied}` : 'Migrations up to date',
+          result.applied.length > 0
+            ? `Database schema updated: ${result.applied.join(', ')}`
+            : 'Database schema is up to date',
         );
+        for (const difference of result.drift) this.log.warn(`Schema drift: ${difference}`);
         this.markReady();
         this.startMonitor();
         for (const listener of this.readyListeners) {
