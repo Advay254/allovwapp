@@ -32,6 +32,7 @@ import { resolveMedia } from './message-media-detect.js';
 import { saveOutboundMedia } from './message-media-store.js';
 import { openInboundMedia, readStream } from './message-inbound-media.js';
 import { DEFAULT_STICKER_META, makeSticker } from './message-sticker.js';
+import { countSends, pacingFor, waitFor, warmupDay } from './send-pacing.js';
 import { getMessageRow, type MessageRow } from './message-store.js';
 
 const BUSY_MS = 1000;
@@ -185,6 +186,8 @@ export class MessageEngine {
           eq(messages.direction, 'outbound'),
           eq(messages.status, 'queued'),
           sql`${messages.createdAt} < now() - make_interval(secs => ${QUEUE_ITEM_TTL_MS / 1000})`,
+          // A message waiting for a cap may wait up to two days.
+          sql`(${messages.meta}->>'waiting' is null or ${messages.createdAt} < now() - interval '48 hours')`,
         ),
       )
       .returning();
@@ -224,9 +227,26 @@ export class MessageEngine {
       const row = next[0];
       if (!row) return;
       const rules = (await getSettings(this.ctx).forWorkspace(row.workspaceId)).messaging;
+      const counts = await countSends(db, sessionId, rules.slowdownWindowMinutes);
+      const pacing = pacingFor(rules, counts, await warmupDay(db, sessionId));
+      const full = waitFor(counts, pacing.caps);
+      if (full) {
+        // Kept, not dropped: the message waits for the next window and says so.
+        await db
+          .update(messages)
+          .set({ meta: { ...(row.meta ?? {}), waiting: full.window } })
+          .where(eq(messages.id, row.id));
+        await sleep(Math.min(full.retryMs, 30_000));
+        return;
+      }
+      if (row.meta && 'waiting' in row.meta) {
+        const rest = Object.fromEntries(Object.entries(row.meta).filter(([k]) => k !== 'waiting'));
+        await db.update(messages).set({ meta: rest }).where(eq(messages.id, row.id));
+      }
       let gap = this.gaps.get(row.id);
       if (gap === undefined) {
-        gap = between(rules.paceMinMs, Math.max(rules.paceMinMs, rules.paceMaxMs));
+        gap =
+          pacing.gapFactor * between(rules.paceMinMs, Math.max(rules.paceMinMs, rules.paceMaxMs));
         this.gaps.set(row.id, gap);
       }
       const wait = gap - (Date.now() - (this.lastEnd.get(sessionId) ?? 0));
