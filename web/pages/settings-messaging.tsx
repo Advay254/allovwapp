@@ -1,5 +1,6 @@
 import type { Settings, SettingsView } from '@allov/shared';
 import { Toggle } from '../components/toggle';
+import { KeepDeletedToggle } from './settings-keep-deleted';
 import { Num, SectionCard } from './settings-section';
 
 export function MessagingCard({ view }: { view: SettingsView }) {
@@ -82,6 +83,11 @@ export function MessagingCard({ view }: { view: SettingsView }) {
                 disabled={off}
               />
             </div>
+            <KeepDeletedToggle
+              checked={m.keepDeleted}
+              disabled={off}
+              onChange={(v) => put({ keepDeleted: v })}
+            />
             <Toggle
               label="Slow down when sends fail"
               info="On, a session whose recent sends fail too often waits twice as long between messages and uses half the caps."

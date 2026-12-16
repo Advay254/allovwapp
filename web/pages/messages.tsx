@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MASK, Masked } from '../lib/masked';
 import { ArrowDownLeft, ArrowUpRight, Send } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { GatewaySessionList, MessageDto, MessageList } from '@allov/shared';
@@ -239,7 +240,13 @@ export function MessagesPage() {
                   <p className="flex items-center gap-2 text-sm font-medium text-ink">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                     {inbound ? 'Received from' : 'Sent to'}{' '}
-                    <span className="font-mono">{chatLabel(message.chatId)}</span>
+                    <span className="font-mono">
+                      {message.chatId === MASK ? (
+                        <Masked>{MASK}</Masked>
+                      ) : (
+                        chatLabel(message.chatId)
+                      )}
+                    </span>
                   </p>
                   {!inbound ? (
                     <StatusPill tone={STATUS_TONE[message.status] ?? 'neutral'}>
@@ -253,6 +260,12 @@ export function MessagesPage() {
                     : (message.text ??
                       (message.type === 'text' ? '' : `A ${message.type} message`))}
                 </p>
+                {message.deleted ? (
+                  <p className="mt-2 inline-block rounded bg-soft-danger px-2 py-1 text-xs font-semibold text-ink">
+                    This message was deleted
+                    {message.deletedAt ? ` · ${absoluteTime(message.deletedAt)}` : ''}
+                  </p>
+                ) : null}
                 {message.error ? <p className="mt-1 text-sm text-danger">{message.error}</p> : null}
                 <p className="mt-2 text-xs text-muted">
                   {nameOf.get(message.sessionId) ?? 'Session'} ·{' '}

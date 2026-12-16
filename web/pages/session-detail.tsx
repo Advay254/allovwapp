@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { MASK, Masked } from '../lib/masked';
 import { ArrowLeft, LogOut, Plug, PlugZap, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useBreadcrumbLabel } from '../components/breadcrumbs';
@@ -17,6 +18,7 @@ import { absoluteTime, closeCodeLabel, relativeTime, sessionStatusInfo } from '.
 import { useDocumentTitle } from '../lib/use-title';
 import { useCanConfirm } from '../lib/use-write-access';
 import { AutomationPanel } from './session-automation';
+import { SafetyCard } from './session-safety';
 import { SessionHistory } from './session-history';
 import { SessionLinkPanel } from './session-link-panel';
 
@@ -126,10 +128,19 @@ export function SessionDetailPage() {
           </Banner>
         ) : null}
 
+        {data.linked ? <SafetyCard sessionId={id} /> : null}
         <Card title="Details">
           <dl className="grid gap-4 sm:grid-cols-3">
             <Stat label="Phone number">
-              {data.phoneNumber ? `+${data.phoneNumber}` : 'Not linked'}
+              {data.phoneNumber ? (
+                data.phoneNumber === MASK ? (
+                  <Masked>{MASK}</Masked>
+                ) : (
+                  `+${data.phoneNumber}`
+                )
+              ) : (
+                'Not linked'
+              )}
             </Stat>
             <Stat label="Linked">
               {data.linkedAt ? (

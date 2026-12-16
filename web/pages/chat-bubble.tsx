@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { absoluteTime } from '../lib/format';
+import { Masked } from '../lib/masked';
 import {
   Check,
   CheckCheck,
@@ -89,7 +91,8 @@ function ViewOnce({ message, chat }: { message: MessageDto; chat: ChatDto }) {
 }
 
 function Body({ message, chat }: { message: MessageDto; chat: ChatDto }) {
-  if (message.deletedAt)
+  const kept = message.deletedAt !== null && (message.text !== null || message.hasMedia);
+  if (message.deletedAt && !kept)
     return <p className="text-sm italic text-muted">This message was deleted.</p>;
   const withFile = ['image', 'sticker', 'video', 'audio', 'voice', 'document'];
   return (
@@ -109,8 +112,15 @@ function Body({ message, chat }: { message: MessageDto; chat: ChatDto }) {
         </p>
       ) : null}
       {message.type === 'view_once' ? <ViewOnce message={message} chat={chat} /> : null}
+      {message.deletedAt ? (
+        <p className="mb-1 rounded bg-soft-danger px-2 py-1 text-xs font-semibold text-ink">
+          This message was deleted · {absoluteTime(message.deletedAt)}
+        </p>
+      ) : null}
       {message.text && !['contact', 'location'].includes(message.type) ? (
-        <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+        <p className="whitespace-pre-wrap break-words text-sm">
+          <Masked>{message.text}</Masked>
+        </p>
       ) : null}
     </>
   );

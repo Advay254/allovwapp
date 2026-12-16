@@ -14,6 +14,7 @@ import { ApiError, api } from '../lib/api';
 import { absoluteTime, relativeTime } from '../lib/format';
 import { ROLE_LABELS } from '../lib/roles';
 import { useSession } from '../lib/session';
+import { GuestsCard } from './members-guests';
 import { AddMemberDialog, ChangeRoleDialog } from './members-dialogs';
 
 /** The same rules the server enforces, used here only to show the right buttons. */
@@ -222,6 +223,7 @@ export function MembersPage() {
           toast.show(`${removing.username} was removed.`, 'success');
         }}
       />
+      <GuestsCard />
       <Dialog
         open={revealed !== null}
         onClose={() => setRevealed(null)}
