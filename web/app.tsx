@@ -8,6 +8,7 @@ import { RequireSession } from './lib/session';
 import { NotFoundPage } from './pages/not-found';
 import { PublicHomePage } from './pages/public-home';
 import { SignInPage } from './pages/sign-in';
+import { GuestSignInPage } from './pages/guest-signin';
 
 const ApiKeysPage = lazy(() =>
   import('./pages/api-keys').then((m) => ({ default: m.ApiKeysPage })),
@@ -70,6 +71,7 @@ export function AppRoutes({ prefix }: { prefix: string }) {
     <Routes>
       <Route path="/" element={<PublicHomePage />} />
       <Route path={`${prefix}/login`} element={<SignInPage />} />
+      <Route path={`${prefix}/guest`} element={<GuestSignInPage />} />
       <Route
         path={prefix}
         element={
