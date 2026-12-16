@@ -21,6 +21,7 @@ import { auditSource } from '../audit/audit-service.js';
 import { MCP_INTERNAL_HEADER, MCP_INTERNAL_TOKEN } from '../mcp/mcp-server.js';
 import { registerMcpRoutes } from '../mcp/mcp-routes.js';
 import { maskForGuest } from '../members/guest-mask.js';
+import { registerDeletedRoutes } from '../messages/message-deleted-routes.js';
 import { registerSafetyRoutes } from '../sessions/session-safety-routes.js';
 import { registerGuestRoutes } from '../members/guest-routes.js';
 import { registerMemberRoutes } from '../members/member-routes.js';
@@ -170,6 +171,7 @@ export async function buildApp(
       registerMemberRoutes(api, ctx);
       registerGuestRoutes(api, ctx);
       registerSafetyRoutes(api, ctx);
+      registerDeletedRoutes(api, ctx);
       api.addHook('onSend', async (request, reply, payload) => {
         if (request.principal?.role !== 'guest') return payload;
         if (!String(reply.getHeader('content-type') ?? '').includes('json')) return payload;
