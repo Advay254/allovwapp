@@ -24,6 +24,10 @@ Order, highest first: owner, admin, developer, read only, guest. A member manage
 - The server replaces sensitive fields with a placeholder and adds `masked: true` to that object. The real value is never sent.
 - Invites, sign ins and revokes are written to the audit log without secrets.
 
-## Status in this build
+## Guest screens
 
-Guests and masking are enforced on the server for the routes that use the standard sign in check. The masking is by field name and has not been checked route by route. The dashboard screens (guests list, invite form, blurred values, banner), the generated per-route permission check, ownership transfer and the owner-only rules for admin creation still need to be built or verified.
+Owners and admins see a Guests card on the Members page: label, who invited, when access ends, last seen, and Revoke now. The invite form takes a label and an expiry and shows the link and the code once, each with a copy button. The link carries the code after the `#` sign, so it is not sent to the server as part of a URL. A guest sees a banner on every page with the time access ends. Settings, API keys, Members and Tools are not shown to guests, and the server refuses them as well. Masked values are shown blurred.
+
+## Known limits
+
+Masking is by field name on the server and blurring is applied on the chat, Messages and session screens. Other screens show the plain placeholder. The field list has not been checked route by route.
