@@ -6,6 +6,7 @@ import { publish } from '../events/event-bus.js';
 import type { AppContext } from '../lib/context.js';
 import type { ProviderEvent } from '../provider/provider-index.js';
 import type { SessionRef } from '../sessions/session-supervisor.js';
+import { keepsDeleted } from './message-deleted.js';
 import { enqueueWebhookEvent } from '../webhooks/webhook-events.js';
 
 export async function applyReaction(
@@ -96,18 +97,26 @@ export async function applyDelete(
     inArray(messages.direction, ['inbound', 'outbound']),
     eq(messages.providerMessageId, event.providerMessageId),
   );
+  const keep = await keepsDeleted(ctx, session.workspaceId, session.id);
   const stored = await db.select({ key: messages.mediaKey }).from(messages).where(target);
   const rows = await db
     .update(messages)
-    .set({ deletedAt: new Date(), text: null, mediaInfo: null, mediaData: null, mediaKey: null })
-    .where(target)
-    .returning({ id: messages.id });
+    .set(
+      keep
+        ? { deletedAt: new Date() }
+        : { deletedAt: new Date(), text: null, mediaInfo: null, mediaData: null, mediaKey: null },
+    )
+    .where(and(target, sql`${messages.deletedAt} is null`))
+    .returning({ id: messages.id, text: messages.text, hasMedia: messages.mediaKey });
   if (!rows[0]) return;
-  await removeStoredMedia(
-    ctx,
-    session.workspaceId,
-    stored.map((row) => row.key),
-  );
+  // Kept files stay in the bucket and expire with the message under the normal retention.
+  if (!keep) {
+    await removeStoredMedia(
+      ctx,
+      session.workspaceId,
+      stored.map((row) => row.key),
+    );
+  }
   publish(ctx, {
     workspaceId: session.workspaceId,
     type: 'message',
@@ -119,5 +128,9 @@ export async function applyDelete(
     providerMessageId: event.providerMessageId,
     chatId: event.chatId,
     fromMe: event.fromMe,
+    deleted: true,
+    kept: keep,
+    text: keep ? (rows[0].text ?? null) : null,
+    hasMedia: keep && rows[0].hasMedia !== null,
   });
 }

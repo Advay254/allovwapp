@@ -15,7 +15,7 @@ export function toMessageDto(row: MessageRow): MessageDto {
     direction: row.direction as MessageDto['direction'],
     chatId: row.chatId,
     type: row.type as MessageType,
-    text: row.deletedAt ? null : row.text,
+    text: row.text,
     mediaRef: row.mediaRef && row.mediaRef.startsWith('upload:') ? null : row.mediaRef,
     hasMedia: row.mediaInfo !== null || row.mediaRef !== null,
     senderName: row.senderName,
@@ -39,6 +39,7 @@ export function toMessageDto(row: MessageRow): MessageDto {
     readAt: iso(row.readAt),
     editedAt: iso(row.editedAt),
     deletedAt: iso(row.deletedAt),
+    deleted: row.deletedAt !== null,
   };
 }
 

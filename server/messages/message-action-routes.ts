@@ -161,7 +161,7 @@ export function registerMessageActionRoutes(app: FastifyInstance, ctx: AppContex
         request.params.messageId,
       );
       if (row.sessionId !== request.params.id) throw new AppError('not_found');
-      if (row.deletedAt) throw new AppError('media_unavailable');
+      if (row.deletedAt && !row.mediaKey) throw new AppError('media_unavailable');
       const info = (row.mediaInfo ?? {
         kind: row.type,
         mimetype: row.mediaMimetype,

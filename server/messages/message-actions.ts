@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { keepsDeleted } from './message-deleted.js';
 import { removeStoredMedia } from './message-media-store.js';
 import type { MessageDto, PresenceState } from '@allov/shared';
 import { messages } from '../db/schema.js';
@@ -133,9 +134,14 @@ export async function deleteMessage(
   }
   const conn = await liveConnection(ctx, workspaceId, sessionId);
   await conn.deleteForEveryone(refOf(row));
+  const keep = await keepsDeleted(ctx, workspaceId, sessionId);
   const rows = await ctx.database.db
     .update(messages)
-    .set({ deletedAt: new Date(), text: null, mediaData: null, mediaInfo: null, mediaKey: null })
+    .set(
+      keep
+        ? { deletedAt: new Date() }
+        : { deletedAt: new Date(), text: null, mediaData: null, mediaInfo: null, mediaKey: null },
+    )
     .where(eq(messages.id, row.id))
     .returning();
   announce(ctx, row);
