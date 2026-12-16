@@ -7,6 +7,7 @@ import { pruneChatData } from '../chats/chat-store.js';
 import type { AppContext } from '../lib/context.js';
 import type { Job } from '../lib/job-runner.js';
 import { removeChatMediaBefore } from '../messages/message-media-store.js';
+import { pruneGuests } from '../members/guest-service.js';
 import { moveDatabaseFiles } from '../messages/message-uploads.js';
 import { pruneMessageData } from '../messages/message-prune.js';
 import { pruneMetrics } from '../metrics/metrics-collector.js';
@@ -48,6 +49,7 @@ async function prune(ctx: AppContext): Promise<void> {
       let webhookEvents = 0;
       let flowRows = 0;
       await moveDatabaseFiles(ctx);
+      await pruneGuests(db);
       await mergeKnownDuplicates(ctx);
       for (const workspaceId of await listAllWorkspaceIds(db)) {
         const hours = (await settings.forWorkspace(workspaceId)).retention.temporaryHours;
