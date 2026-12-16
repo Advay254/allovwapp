@@ -20,6 +20,9 @@ import { registerMessageRoutes } from '../messages/message-routes.js';
 import { auditSource } from '../audit/audit-service.js';
 import { MCP_INTERNAL_HEADER, MCP_INTERNAL_TOKEN } from '../mcp/mcp-server.js';
 import { registerMcpRoutes } from '../mcp/mcp-routes.js';
+import { maskForGuest } from '../members/guest-mask.js';
+import { registerSafetyRoutes } from '../sessions/session-safety-routes.js';
+import { registerGuestRoutes } from '../members/guest-routes.js';
 import { registerMemberRoutes } from '../members/member-routes.js';
 import { registerMetricsRoutes } from '../metrics/metrics-routes.js';
 import { registerSettingsRoutes } from '../settings/settings-routes.js';
@@ -165,6 +168,18 @@ export async function buildApp(
       registerFlowActionRoutes(api, ctx);
       registerFlowRunRoutes(api, ctx);
       registerMemberRoutes(api, ctx);
+      registerGuestRoutes(api, ctx);
+      registerSafetyRoutes(api, ctx);
+      api.addHook('onSend', async (request, reply, payload) => {
+        if (request.principal?.role !== 'guest') return payload;
+        if (!String(reply.getHeader('content-type') ?? '').includes('json')) return payload;
+        if (typeof payload !== 'string') return payload;
+        try {
+          return JSON.stringify(maskForGuest(JSON.parse(payload)));
+        } catch {
+          return payload;
+        }
+      });
     },
     { prefix: API_PREFIX },
   );

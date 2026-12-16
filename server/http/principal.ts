@@ -6,6 +6,7 @@ import {
   type WorkspaceRole,
 } from '@allov/shared';
 import { lookupKey, noteKeyUsed } from '../keys/apikey-cache.js';
+import { guestMayCall } from '../members/guest-mask.js';
 import { getSettings } from '../settings/settings-store.js';
 import { enforce, limiter } from './rate-limit.js';
 import { AppError } from '../lib/app-error.js';
@@ -86,6 +87,9 @@ export function authenticatePrincipal(ctx: AppContext) {
     if (!workspaceId) throw new AppError('forbidden');
     const role = await getMemberRole(db, auth.userId, workspaceId);
     if (!role) throw new AppError('not_found');
+    if (role === 'guest' && !guestMayCall(request.method, request.url.split('?')[0] ?? '')) {
+      throw new AppError('forbidden');
+    }
     request.principal = {
       kind: 'user',
       workspaceId,
