@@ -105,6 +105,8 @@ export const MessageSchema = Type.Object({
   readAt: NullableIso,
   editedAt: NullableIso,
   deletedAt: NullableIso,
+  /** True when the sender deleted it for everyone. The content is still here when it was kept. */
+  deleted: Type.Boolean(),
 });
 
 export const MessageListQuerySchema = Type.Object(

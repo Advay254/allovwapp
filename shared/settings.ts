@@ -45,6 +45,9 @@ export const MessagingSettingsSchema = Type.Object(
       86_400,
       'Refuse the same content to the same person inside this window. 0 turns the rule off.',
     ),
+    keepDeleted: Type.Boolean({
+      description: 'Keep messages that a person deleted for everyone, marked as deleted.',
+    }),
     bulkEnabled: Type.Boolean({
       description: 'Refuse identical content sent to many different people.',
     }),
@@ -258,6 +261,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   },
   messaging: {
     duplicateWindowSeconds: 60,
+    keepDeleted: true,
     bulkEnabled: true,
     bulkWindowMinutes: 60,
     bulkMaxRecipients: 5,
