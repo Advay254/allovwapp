@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllovWapp: a self-hosted WhatsApp gateway with a REST API and dashboard</title>
+<meta name="description" content="AllovWapp is a self-hosted WhatsApp gateway with a dashboard, a REST API, webhooks, flows, MCP and n8n. You run it on your own server and database.">
+<link rel="canonical" href="https://your-domain.example/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="color-scheme" content="light">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AllovWapp: a self-hosted WhatsApp gateway">
+<meta property="og:description" content="A dashboard, a REST API, webhooks, flows, MCP and n8n. You run it yourself.">
+<meta name="twitter:card" content="summary">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-YeTS0viXeWANUdf/Bop7b7/mxdmsmlJmKewEqId9mVU='; script-src 'sha256-fpe/cJ4hJj/gn0GX/mrIoIlgr0OhxyjNUo0riy73giA='; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<style>
+:root{--navy:#0b1b33;--ink:#12233f;--muted:#475569;--green:#166534;--green2:#22c55e;--line:#dbe5ef;--mint:#d9f7e8;--sky:#d8e9ff;color-scheme:light}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#f6fafc}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(60rem 40rem at 0% 0%,var(--mint),transparent 60%),radial-gradient(50rem 40rem at 100% 10%,var(--sky),transparent 60%),#f6fafc}
+a{color:var(--green)}a:focus-visible,button:focus-visible,summary:focus-visible,[role=tab]:focus-visible{outline:3px solid #0b57d0;outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;padding:8px 12px;border-radius:8px;z-index:50}.skip:focus{left:8px}
+h1,h2,h3{font-weight:800;color:var(--navy);line-height:1.12;margin:0}
+h1{font-size:clamp(2.2rem,6.5vw,3.9rem);letter-spacing:-.02em}h2{font-size:clamp(1.8rem,4.5vw,2.8rem);letter-spacing:-.02em;text-align:center}h3{font-size:1.05rem;line-height:1.3}
+.hl{background:linear-gradient(transparent 68%,#86efac 68%,#86efac 92%,transparent 92%)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}section{padding:84px 0}
+.tag{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.78rem;font-weight:700;color:var(--green);margin-bottom:12px}.tag img{width:16px;height:16px}
+.lead{max-width:640px;margin:14px auto 0;text-align:center;color:var(--muted)}
+.strip{background:var(--navy);color:#dbe7f5;font-size:.82rem;text-align:center;padding:8px 14px}.strip a{color:#86efac}
+.bar{position:sticky;top:10px;z-index:20;max-width:1120px;margin:12px auto 0;padding:0 20px}
+.pill{display:flex;align-items:center;gap:18px;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);border:1px solid #fff;box-shadow:0 8px 30px rgba(11,27,51,.1);border-radius:18px;padding:10px 12px 10px 16px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--navy);text-decoration:none;font-size:1.1rem}.brand img{width:28px;height:28px}
+.pill nav{display:flex;gap:20px;margin:0 auto}.pill nav a{color:var(--ink);text-decoration:none;font-size:.88rem}.pill nav a:hover{color:var(--green)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:12px;font-weight:700;text-decoration:none;border:1px solid transparent;cursor:pointer;font-size:.95rem;font-family:inherit}
+.btn.p{background:var(--green);color:#fff;box-shadow:0 8px 20px rgba(21,128,61,.28)}.btn.s{background:#fff;color:var(--navy);border-color:var(--line)}.btn.d{background:#0f2744;color:#fff;border-color:#2a4668}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(236,250,245,.7));border:1px solid #fff;border-radius:18px;box-shadow:0 10px 34px rgba(11,27,51,.08);padding:22px}
+.ico{width:42px;height:42px;border-radius:12px;background:var(--green2);display:grid;place-items:center;margin-bottom:14px}.ico svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero{padding:56px 0 40px}.hgrid{display:grid;gap:44px;grid-template-columns:1.05fr 1fr;align-items:center}
+.hero p.sub{font-size:1.12rem;color:var(--muted);margin:18px 0 26px;max-width:520px}.cta{display:flex;flex-wrap:wrap;gap:12px}
+.stage{position:relative;min-height:470px}
+.code{background:#0b1b33;color:#cfe3ff;border-radius:14px;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:16px 18px;overflow:auto;white-space:pre;box-shadow:0 14px 40px rgba(11,27,51,.25)}
+.code .k{color:#86efac}.code .m{color:#8ea6c4}
+.stage .code{position:absolute;left:0;top:0;width:62%;z-index:2}
+.photo{position:absolute;right:0;top:20px;width:56%;height:420px;border-radius:26px;background:linear-gradient(160deg,#bbf7d0,#bfdbfe 60%,#e0e7ff);box-shadow:0 14px 40px rgba(11,27,51,.12)}
+.phone{position:absolute;left:30%;top:118px;width:210px;height:380px;background:#101828;border-radius:34px;padding:9px;box-shadow:0 22px 50px rgba(11,27,51,.35);z-index:3;animation:float 7s ease-in-out infinite}
+.screen{height:100%;background:#ece5dd;border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+.chead{background:#075e54;color:#fff;padding:12px 12px 10px;font-size:.78rem;font-weight:700}.chead small{display:block;font-weight:400;opacity:.9;font-size:.68rem}
+.msgs{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:8px;font-size:.72rem}
+.b{max-width:84%;padding:7px 9px;border-radius:10px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.1);color:#111}.b.me{align-self:flex-end;background:#d9fdd3}
+.ticks{display:inline-block;position:relative;width:20px;height:11px;vertical-align:-1px;margin-left:4px}.ticks i{position:absolute;right:0;top:0;font-style:normal;font-size:.7rem;opacity:0;color:#667781;font-weight:700}
+.t1{animation:t1 9s infinite}.t2{animation:t2 9s infinite}.t3{animation:t3 9s infinite;color:#2563eb!important}
+.typing{align-self:flex-start;background:#fff;padding:8px 11px;border-radius:10px;display:flex;gap:4px;animation:typ 9s infinite}.typing span{width:6px;height:6px;border-radius:50%;background:#8696a0;animation:dot 1s infinite}.typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
+.reply{animation:rep 9s infinite}
+.log{position:absolute;left:0;bottom:0;width:46%;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(11,27,51,.12);padding:12px 14px;font:12px/1.8 ui-monospace,Menlo,Consolas,monospace;z-index:4;animation:float 8s ease-in-out -2s infinite}.log b{font:700 .66rem system-ui;color:var(--muted);display:block;text-transform:uppercase;letter-spacing:.05em}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.curve{position:absolute;left:8%;top:150px;width:30%;height:300px;z-index:1}.curve path{fill:none;stroke:var(--green2);stroke-width:2.5}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes typ{0%,6%{opacity:0;height:0;padding:0}10%,26%{opacity:1;height:24px;padding:8px 11px}30%,100%{opacity:0;height:0;padding:0}}
+@keyframes rep{0%,28%{opacity:0;transform:translateY(8px)}34%,100%{opacity:1;transform:none}}
+@keyframes t1{0%,34%{opacity:0}38%,52%{opacity:1}56%,100%{opacity:0}}
+@keyframes t2{0%,52%{opacity:0}56%,70%{opacity:1}74%,100%{opacity:0}}
+@keyframes t3{0%,70%{opacity:0}74%,96%{opacity:1}100%{opacity:0}}
+@keyframes dot{50%{transform:translateY(-4px);opacity:.5}}
+.marq{overflow:hidden;border-block:1px solid var(--line);background:rgba(255,255,255,.55);padding:14px 0}
+.track{display:flex;gap:34px;width:max-content;animation:scroll 40s linear infinite;font-weight:600;color:var(--navy);font-size:.92rem}.track span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--green2);margin-right:34px}
+@keyframes scroll{to{transform:translateX(-50%)}}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(3,1fr);margin-top:44px}.grid p{margin:6px 0 0;color:var(--muted);font-size:.9rem}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:48px;position:relative;text-align:center}.steps:before{content:"";position:absolute;top:30px;left:16%;right:16%;border-top:2px dashed #9bd6b3}
+.num{position:relative;width:60px;height:60px;border-radius:50%;background:#fff;border:2px solid #9bd6b3;display:grid;place-items:center;margin:0 auto 14px;font-weight:800;color:var(--green);font-size:1.3rem}.steps p{color:var(--muted);font-size:.92rem;margin:6px 0 0}
+.flow{margin:44px auto 0;max-width:760px;padding:22px}.flow svg{width:100%;height:auto;display:block}
+.node rect{fill:#fff;stroke:#9bd6b3;stroke-width:2}.node text{font:600 13px system-ui;fill:var(--navy)}
+.n1 rect{animation:lit 6s infinite}.n2 rect{animation:lit 6s 1.5s infinite}.n3 rect{animation:lit 6s 3s infinite}
+@keyframes lit{0%,4%{fill:#fff;stroke:#9bd6b3}8%,22%{fill:#dcfce7;stroke:#16a34a}30%,100%{fill:#fff;stroke:#9bd6b3}}
+.ln{stroke:#9bd6b3;stroke-width:2;fill:none}.mv{fill:#16a34a;animation:mv1 6s infinite}.mv2{animation-name:mv2}
+@keyframes mv1{0%,8%{transform:translateX(0);opacity:0}10%{opacity:1}30%{transform:translateX(150px);opacity:1}32%,100%{transform:translateX(150px);opacity:0}}
+@keyframes mv2{0%,33%{transform:translateX(0);opacity:0}35%{opacity:1}55%{transform:translateX(150px);opacity:1}57%,100%{transform:translateX(150px);opacity:0}}
+.dark{background:linear-gradient(180deg,#0a1830,#0b1b33);color:#cdd9ea}.dark h2{color:#fff;text-align:left}.dark .tag{justify-content:flex-start;color:#86efac}.dark p{color:#b4c3d8}
+.dgrid{display:grid;grid-template-columns:.85fr 1.15fr;gap:40px;align-items:start}
+.checks{list-style:none;padding:0;margin:26px 0 0}.checks li{padding:14px 0 14px 30px;border-top:1px solid #1d3558;position:relative}.checks li:before{content:"✓";position:absolute;left:0;color:#86efac;font-weight:800}.checks b{display:block;color:#fff}.checks span{font-size:.88rem;color:#9fb3cd}
+.panel{background:#07111f;border:1px solid #1d3558;border-radius:14px;overflow:hidden}
+.tabs{display:flex;align-items:center;border-bottom:1px solid #1d3558;padding:0 6px}.tabs [role=tab]{background:none;border:0;color:#9fb3cd;padding:12px 14px;font:600 .8rem system-ui;cursor:pointer;min-height:44px}.tabs [role=tab][aria-selected=true]{color:#fff;box-shadow:inset 0 -2px #22c55e}.tabs .copy{margin-left:auto;background:#12294a;color:#fff;border:1px solid #2a4668;border-radius:8px;padding:6px 12px;font:600 .75rem system-ui;cursor:pointer;min-height:36px}
+.panel .code{border-radius:0;box-shadow:none;background:#07111f;min-height:210px}.resp{border-top:1px solid #1d3558;background:#0a1730}.resp>b{display:block;padding:10px 18px 0;color:#86efac;font:600 .72rem ui-monospace,monospace}.resp .code{min-height:0;background:transparent;color:#cfe3ff}
+.works{margin-top:22px;color:#9fb3cd;font-size:.88rem}.works b{color:#fff}
+.roles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:44px;position:relative}
+.role{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 12px;text-align:center;box-shadow:0 8px 24px rgba(11,27,51,.07);animation:pulse 10s infinite}
+.role:nth-child(2){animation-delay:2s}.role:nth-child(3){animation-delay:4s}.role:nth-child(4){animation-delay:6s}.role:nth-child(5){animation-delay:8s}
+@keyframes pulse{0%,16%{border-color:#16a34a;box-shadow:0 0 0 4px rgba(34,197,94,.22)}20%,100%{border-color:var(--line);box-shadow:0 8px 24px rgba(11,27,51,.07)}}
+.role strong{display:block;color:var(--navy)}.role small{display:block;color:var(--muted);font-size:.78rem;margin-top:6px;line-height:1.4}.role em{display:block;font-style:normal;font-weight:800;color:var(--green);font-size:.7rem;margin-bottom:6px}
+.pair{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}.pair p{margin:6px 0 0;color:var(--muted);font-size:.9rem}
+.note{max-width:760px;margin:26px auto 0;display:flex;gap:10px;color:var(--muted);font-size:.9rem;border-left:4px solid var(--green2);padding:4px 0 4px 14px}
+.host ol{margin:30px auto 0;padding:0;list-style:none;max-width:820px;counter-reset:s}.host li{counter-increment:s;position:relative;padding:0 0 22px 52px}.host li:before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800}.host h3{margin-bottom:6px}.host p{margin:4px 0;color:var(--muted);font-size:.93rem}
+.host pre{margin:8px 0 0}.host code.i{background:#e8f1f8;padding:1px 6px;border-radius:5px;font-size:.88em}
+.faq{max-width:780px;margin:40px auto 0}.faq details{border-top:1px solid var(--line)}.faq details:last-child{border-bottom:1px solid var(--line)}.faq summary{cursor:pointer;list-style:none;padding:18px 34px 18px 0;font-weight:700;color:var(--navy);position:relative;min-height:44px}.faq summary::-webkit-details-marker{display:none}.faq summary:after{content:"+";position:absolute;right:6px;top:14px;font-size:1.4rem;color:var(--muted)}.faq details[open] summary:after{content:"×"}.faq details p{margin:0 0 18px;color:var(--muted)}
+.final{background:linear-gradient(135deg,#0b1b33,#0f3a2a);border-radius:26px;padding:56px 28px;text-align:center;color:#cfe3d8}.final h2{color:#fff}.final p{max-width:520px;margin:14px auto 24px}.final .cta{justify-content:center}
+footer{margin-top:84px;background:linear-gradient(180deg,#0f3a2a,#082317);color:#bfd8cb;padding:54px 0 30px;font-size:.9rem}footer a{color:#e3f3ea;text-decoration:none}footer a:hover{text-decoration:underline}
+.fgrid{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:28px}footer h3{color:#fff;font-size:.82rem;margin-bottom:12px}footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.fb{margin-top:34px;padding-top:18px;border-top:1px solid #1f5a42;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;font-size:.82rem}
+.d1{background:#94a3b8}.d2{background:#64748b}.d3{background:#2563eb}.fbrand{color:#fff}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){.hgrid,.dgrid{grid-template-columns:1fr}.pill nav{display:none}.pill .btn{margin-left:auto}.roles{grid-template-columns:1fr 1fr}.fgrid{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}.stage{min-height:520px}}
+@media(max-width:600px){section{padding:60px 0}.grid{grid-template-columns:1fr 1fr;gap:12px}.grid .card{padding:16px}.steps{grid-template-columns:1fr}.steps:before{display:none}.stage .code{width:100%;font-size:11px}.photo{display:none}.phone{left:calc(50% - 105px);top:150px}.log{width:100%;bottom:-86px;position:absolute}.stage{min-height:620px}.curve{display:none}.card{padding:16px}.final{padding:40px 18px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.typing{display:none}.reply{opacity:1}.t3{opacity:1}.t1,.t2{display:none}.track{flex-wrap:wrap;width:auto;justify-content:center}.mv{display:none}.n1 rect,.n2 rect,.n3 rect{fill:#dcfce7;stroke:#16a34a}.role:first-child{border-color:#16a34a}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<svg class="sr" width="0" height="0" aria-hidden="true"><defs>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-hook" viewBox="0 0 24 24"><path d="M8 4v6a4 4 0 1 0 8 0M12 3v4M6 20h12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m3 12 5 5L21 5M8 12l5 5"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1 3h6l1-3h5M5 5h14l2 8v6H3v-6z"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 20a5 5 0 0 0-3-4.5"/></symbol>
+<symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M6 9v3h12V9M12 12v3"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 3 4 3 4-3 4-3M9 9h.01M15 9h.01"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></symbol>
+</defs></svg>
+<div class="strip">A self-hosted project. Source available under the Elastic License 2.0. <a href="#self-host">See how to run it</a>.</div>
+<div class="bar"><div class="pill"><a class="brand" href="#top"><img src="logo.svg" alt="" width="28" height="28">AllovWapp</a>
+<nav aria-label="Page sections"><a href="#features">Features</a><a href="#how">How it works</a><a href="#developers">Developers</a><a href="#teams">Teams</a><a href="#safety">Number safety</a><a href="#faq">FAQ</a></nav>
+<a class="btn p" href="#self-host">Self-host it</a></div></div>
+<main id="main"><span id="top"></span>
+<section class="hero"><div class="wrap hgrid"><div>
+<h1>A WhatsApp gateway that runs on <span class="hl">your own server</span>.</h1>
+<p class="sub">AllovWapp is a self-hosted WhatsApp gateway with a dashboard, a REST API, webhooks, flows, MCP and n8n. Link your own number, send from code or from the dashboard, and keep the data in your own database.</p>
+<div class="cta"><a class="btn p" href="#self-host">Self-host it</a><a class="btn s" href="#developers">Read the docs</a></div></div>
+<div class="stage" role="img" aria-label="Illustration: a send request, a phone showing a chat message going from sent to delivered to read, and a log of the three times.">
+<!-- VISUAL 1: hero composition. Replace this block with an image or a video. -->
+<svg class="curve" viewBox="0 0 120 300" aria-hidden="true"><path d="M10 0C110 90 0 200 100 290"/></svg>
+<div class="photo"></div>
+<div class="code"><span class="m">POST</span> /api/v1/sessions/:id/messages
+<span class="m">{</span>
+  <span class="k">"to"</span>: <span class="k">"254712345678"</span>,
+  <span class="k">"type"</span>: <span class="k">"text"</span>,
+  <span class="k">"text"</span>: <span class="k">"Your order #1042 is ready."</span>
+<span class="m">}</span>
+<span class="k">202 Accepted</span> <span class="m">{ "status": "queued", ... }</span></div>
+<div class="phone"><div class="screen"><div class="chead">Customer<small>online</small></div><div class="msgs">
+<div class="b">Hi, is my order ready?</div>
+<div class="typing"><span></span><span></span><span></span></div>
+<div class="b me reply">Your order #1042 is ready.<span class="ticks"><i class="t1">✓</i><i class="t2">✓✓</i><i class="t3">✓✓</i></span></div></div></div></div>
+<div class="log"><b>message.status (example)</b><div><span class="dot d1"></span>sent 10:42:01</div><div><span class="dot d2"></span>delivered 10:42:02</div><div><span class="dot d3"></span>read 10:42:05</div></div>
+</div></div></section>
+<div class="marq" aria-label="Things you can build with it"><div class="track" aria-hidden="true"><span>Order updates</span><span>Chatbots</span><span>Shared team inbox</span><span>Scheduled reminders</span><span>n8n automations</span><span>AI assistants over MCP</span><span>Delivery alerts</span><span>Visual flows</span><span>Order updates</span><span>Chatbots</span><span>Shared team inbox</span><span>Scheduled reminders</span><span>n8n automations</span><span>AI assistants over MCP</span><span>Delivery alerts</span><span>Visual flows</span></div></div>
+<section id="features"><div class="wrap"><div class="tag"><img src="logo.svg" alt="">What you can do</div><h2>One gateway for every conversation</h2>
+<p class="lead">Everything below is in the product today. Each feature is described in the docs folder of the repository.</p>
+<div class="grid">
+<div class="card"><div class="ico"><svg><use href="#i-send"/></svg></div><h3>Every message type</h3><p>Text, images, video, voice notes, documents, stickers, locations and contacts.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-hook"/></svg></div><h3>Signed webhooks</h3><p>Replies, receipts and status changes are posted to your URL with an HMAC signature and retries.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-check"/></svg></div><h3>Delivery status</h3><p>Queued, sent, delivered, read or failed, for every message.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-inbox"/></svg></div><h3>Chats inbox</h3><p>Read and reply from the dashboard, with live updates as messages arrive.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-users"/></svg></div><h3>Groups</h3><p>Send to groups and see their members.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-flow"/></svg></div><h3>Flows</h3><p>Visual automation with a trigger, conditions and send steps.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-clock"/></svg></div><h3>Scheduled sends</h3><p>Queue a message for a time you choose.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-eye"/></svg></div><h3>View once and deleted messages</h3><p>Capture view once media and keep messages a sender deleted, marked as deleted.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-smile"/></svg></div><h3>Statuses and tools</h3><p>Read statuses and use the sticker and chat tools in the dashboard.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-plug"/></svg></div><h3>MCP and n8n</h3><p>Let an AI assistant use the gateway over MCP, or use the n8n nodes.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-users"/></svg></div><h3>Roles and guests</h3><p>Owner, admin, developer and read only roles, plus temporary guest viewers.</p></div>
+<div class="card"><div class="ico"><svg><use href="#i-shield"/></svg></div><h3>Number safety pacing</h3><p>Random gaps, per session caps, warm-up and an automatic slowdown.</p></div>
+</div></div></section>
+<section id="how"><div class="wrap"><div class="tag"><img src="logo.svg" alt="">How it works</div><h2>Get started in 3 steps</h2>
+<p class="lead">No separate SIM card. You link the number you already use.</p>
+<div class="steps"><div><div class="num">1</div><h3>Deploy it</h3><p>Run one Node.js process and a PostgreSQL database, on your own host or with Docker.</p></div>
+<div><div class="num">2</div><h3>Link your number</h3><p>In the dashboard, scan a QR code or enter a pairing code in WhatsApp under Linked devices.</p></div>
+<div><div class="num">3</div><h3>Start sending</h3><p>Call the API or use the dashboard. Replies and receipts come back to your webhook.</p></div></div>
+<!-- VISUAL 2: flow canvas concept. Replace this block with an image or a video. -->
+<div class="card flow"><svg viewBox="0 0 560 150" role="img" aria-label="A flow: a trigger, then a condition, then a send step, lighting up in order.">
+<path class="ln" d="M150 75H205M355 75H410"/><circle class="mv" cx="150" cy="75" r="5"/><circle class="mv mv2" cx="205" cy="75" r="5"/>
+<g class="node n1"><rect x="20" y="45" width="130" height="60" rx="12"/><text x="85" y="80" text-anchor="middle">Message arrives</text></g>
+<g class="node n2"><rect x="205" y="45" width="150" height="60" rx="12"/><text x="280" y="80" text-anchor="middle">Text contains "price"</text></g>
+<g class="node n3"><rect x="410" y="45" width="130" height="60" rx="12"/><text x="475" y="80" text-anchor="middle">Send a reply</text></g></svg></div>
+</div></section>
+<section class="dark" id="developers"><div class="wrap dgrid"><div><div class="tag"><img src="logo.svg" alt="">For developers</div><h2>One endpoint to send. One webhook to listen on.</h2>
+<p>If your stack can make an HTTP request, it can use AllovWapp. The same API runs the dashboard.</p>
+<ul class="checks"><li><b>Bearer API keys</b><span>Created in the dashboard with scopes. The secret is shown once and only its hash is stored.</span></li><li><b>Signed webhooks</b><span>Verify the X-Allov-Signature header (HMAC-SHA256) to know a call came from your gateway.</span></li><li><b>Clear errors</b><span>One error shape with a code, a message and a request id. Examples: 401 invalid_api_key, 409 session_not_linked, 409 duplicate_message.</span></li></ul>
+<p class="works"><b>Works with:</b> any HTTP client, n8n, and MCP clients. Full routes are in <code>docs/API.md</code> of the repository.</p></div>
+<div class="panel"><div class="tabs" role="tablist" aria-label="Code samples"><button role="tab" id="t-curl" aria-selected="true" aria-controls="p-curl">cURL</button><button role="tab" id="t-node" aria-selected="false" aria-controls="p-node" tabindex="-1">Node.js</button><button role="tab" id="t-php" aria-selected="false" aria-controls="p-php" tabindex="-1">PHP</button><button role="tab" id="t-py" aria-selected="false" aria-controls="p-py" tabindex="-1">Python</button><button class="copy" type="button" id="copy">Copy</button></div>
+<div role="tabpanel" id="p-curl" aria-labelledby="t-curl"><pre class="code" tabindex="0">curl -X POST "$ALLOV_URL/api/v1/sessions/$SESSION_ID/messages" \
+  -H "Authorization: Bearer $ALLOV_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"to": "254712345678", "type": "text", "text": "Your order #1042 is ready for pickup."}'</pre></div>
+<div role="tabpanel" id="p-node" aria-labelledby="t-node" hidden><pre class="code" tabindex="0">const res = await fetch(`${process.env.ALLOV_URL}/api/v1/sessions/${process.env.SESSION_ID}/messages`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${process.env.ALLOV_KEY}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ to: '254712345678', type: 'text', text: 'Your order #1042 is ready for pickup.' }),
+});
+console.log(res.status, await res.json());</pre></div>
+<div role="tabpanel" id="p-php" aria-labelledby="t-php" hidden><pre class="code" tabindex="0">&lt;?php
+$ch = curl_init(getenv('ALLOV_URL') . '/api/v1/sessions/' . getenv('SESSION_ID') . '/messages');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . getenv('ALLOV_KEY'), 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode(['to' => '254712345678', 'type' => 'text', 'text' => 'Your order #1042 is ready for pickup.']),
+]);
+$body = curl_exec($ch);
+echo curl_getinfo($ch, CURLINFO_HTTP_CODE), ' ', $body, PHP_EOL;</pre></div>
+<div role="tabpanel" id="p-py" aria-labelledby="t-py" hidden><pre class="code" tabindex="0">import os, requests
+
+res = requests.post(
+    f"{os.environ['ALLOV_URL']}/api/v1/sessions/{os.environ['SESSION_ID']}/messages",
+    headers={"Authorization": f"Bearer {os.environ['ALLOV_KEY']}"},
+    json={"to": "254712345678", "type": "text", "text": "Your order #1042 is ready for pickup."},
+)
+print(res.status_code, res.json())</pre></div>
+<div class="resp"><b>202 Accepted (some fields left out)</b><pre class="code" tabindex="0">{
+  "id": "fb41db60-be01-4e1b-a342-bf3fa1632bc2",
+  "sessionId": "25feb15c-2473-49ff-b852-2e40e3210a54",
+  "direction": "outbound",
+  "chatId": "254712345678@s.whatsapp.net",
+  "type": "text",
+  "text": "Your order #1042 is ready for pickup.",
+  "status": "queued",
+  "createdAt": "2026-12-16T05:24:54.125Z",
+  "sentAt": null, "deliveredAt": null, "readAt": null
+}</pre></div></div></div></section>
+<section id="teams"><div class="wrap"><div class="tag"><img src="logo.svg" alt="">Teams</div><h2>The right access for every person</h2>
+<p class="lead">Five roles, from the owner down to a temporary guest. A person can manage only people below their own rank.</p>
+<!-- VISUAL 3: role chain diagram. Replace this block with an image or a video. -->
+<div class="roles" role="list"><div class="role" role="listitem"><em>1</em><strong>Owner</strong><small>One per workspace. Storage, AI and security settings.</small></div><div class="role" role="listitem"><em>2</em><strong>Admin</strong><small>Manages members, sessions, keys and webhooks.</small></div><div class="role" role="listitem"><em>3</em><strong>Developer</strong><small>Flows, messages, scheduled sends, own API keys.</small></div><div class="role" role="listitem"><em>4</em><strong>Read only</strong><small>Looks at everything allowed. Changes nothing.</small></div><div class="role" role="listitem"><em>5</em><strong>Guest</strong><small>Temporary viewer with sensitive details hidden.</small></div></div></div></section>
+<section id="safety"><div class="wrap"><div class="tag"><img src="logo.svg" alt="">Number safety</div><h2>Pacing that protects your number</h2>
+<div class="pair"><div class="card"><h3>Random gaps</h3><p>Messages from one session leave one at a time with a random wait, never in a burst.</p></div><div class="card"><h3>Caps per session</h3><p>Limits per minute, hour and day. A message over a cap waits for the next window.</p></div><div class="card"><h3>Warm-up</h3><p>A new number can start at a low daily cap that rises over days.</p></div><div class="card"><h3>Typing first</h3><p>A typing indicator shows before a message is sent.</p></div><div class="card"><h3>Automatic slowdown</h3><p>If many recent sends fail, waits double and caps are halved until things calm down.</p></div><div class="card"><h3>Duplicate checks</h3><p>The same text to the same person within 60 seconds is refused.</p></div></div>
+<p class="note">These rules lower the risk. Nothing can remove it: WhatsApp can still restrict a number, and sending to people who did not agree to hear from you is a common cause.</p></div></section>
+<section class="host" id="self-host"><div class="wrap"><div class="tag"><img src="logo.svg" alt="">Self-host</div><h2>Run it yourself</h2>
+<p class="lead">You need Node.js 22 and a PostgreSQL database. Variable details are in <code>docs/ENVIRONMENT.md</code>.</p>
+<ol><li><h3>Get the code and install</h3><p>Use your copy of the repository. The install also builds the dashboard.</p><pre class="code" tabindex="0">git clone &lt;repository-url&gt; allovwapp
+cd allovwapp
+npm install</pre></li>
+<li><h3>Create a database</h3><pre class="code" tabindex="0">createdb allov</pre></li>
+<li><h3>Set the environment variables</h3><p>Four are required. Never reuse these values elsewhere, and never change <code class="i">ENCRYPTION_KEY</code> after the first start.</p><pre class="code" tabindex="0">DATABASE_URL=postgresql://user:password@localhost:5432/allov
+DATABASE_SSL=off
+ENCRYPTION_KEY=&lt;output of: openssl rand -hex 32&gt;
+ADMIN_USERNAME=owner
+ADMIN_PASSWORD=&lt;at least 12 characters&gt;</pre><p>Save them in a file named <code class="i">.env</code>. Use <code class="i">DATABASE_SSL=off</code> only on a trusted private network.</p></li>
+<li><h3>Start it</h3><pre class="code" tabindex="0">node --env-file=.env server/dist/main.js</pre><p>The log ends with <code class="i">Database schema updated</code> and <code class="i">Owner account ready</code>. Then <code class="i">/health</code> answers <code class="i">status: ok</code>.</p></li>
+<li><h3>Sign in as the owner</h3><p>Open <code class="i">/app/login</code> on your server with <code class="i">ADMIN_USERNAME</code> and <code class="i">ADMIN_PASSWORD</code>.</p></li>
+<li><h3>Link a number</h3><p>Create a session, choose QR code or pairing code, then in WhatsApp open Linked devices. Storage for statuses and view once files is optional and is set in the dashboard under Settings.</p></li>
+<li><h3>Or use Docker</h3><p>The repository has a <code class="i">docker-compose.yml</code> with its own database. Copy <code class="i">.env.example</code> to <code class="i">.env</code>, set the values it names, then run <code class="i">docker compose up -d</code>. See <code>docs/DOCKER.md</code>.</p></li></ol></div></section>
+<section id="faq"><div class="wrap"><div class="tag"><img src="logo.svg" alt="">FAQ</div><h2>Questions before you start</h2><div class="faq">
+<details><summary>What is AllovWapp?</summary><p>A self-hosted gateway that links a WhatsApp number to your software. It has a dashboard, a REST API, webhooks, flows, MCP and n8n nodes.</p></details>
+<details><summary>Is this the official WhatsApp Business API?</summary><p>No. It links your number as a linked device, the way WhatsApp Web does. It is not made by or connected to WhatsApp or Meta.</p></details>
+<details><summary>Can my number be restricted?</summary><p>Yes. The pacing rules lower the risk but cannot remove it. Only message people who agreed to hear from you.</p></details>
+<details><summary>Does it need a database and a storage bucket?</summary><p>It needs PostgreSQL. A storage bucket that you own (S3 compatible) is optional and is used for statuses and view once files.</p></details>
+<details><summary>What does it cost to run?</summary><p>The software has no price on this page. You pay only your own host, database and storage provider.</p></details>
+<details><summary>How do I update it?</summary><p>Get the new version of the code, run <code>npm install</code>, and restart. The database schema updates itself on start. Back up the database first.</p></details>
+<details><summary>Where does the data live, and for how long?</summary><p>In your own database, and your own bucket if you set one. Temporary data is removed by a retention job after the number of hours you choose in Settings.</p></details>
+<details><summary>What is the licence?</summary><p>Elastic License 2.0. You may use, change and share it, but not offer it to others as a hosted or managed service. See <code>LICENSE</code> and <code>docs/LICENSING.md</code>.</p></details>
+</div></div></section>
+<section><div class="wrap"><div class="final"><h2>Ready to run your own gateway?</h2><p>Follow the steps, link a number, and send your first message from the API.</p><div class="cta"><a class="btn p" href="#self-host">Self-host it</a><a class="btn d" href="#developers">Read the docs</a></div></div></div></section>
+</main>
+<footer><div class="wrap"><div class="fgrid"><div><a class="brand fbrand" href="#top"><img src="logo.svg" alt="" width="28" height="28">AllovWapp</a><p>A self-hosted WhatsApp gateway.</p></div>
+<div><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how">How it works</a></li><li><a href="#teams">Teams</a></li><li><a href="#safety">Number safety</a></li></ul></div>
+<div><h3>Developers</h3><ul><li><a href="#developers">API example</a></li><li><a href="#self-host">Self-host steps</a></li></ul></div>
+<div><h3>Project</h3><ul><li><a href="#faq">FAQ</a></li><li>Licence: Elastic License 2.0</li></ul></div></div>
+<div class="fb"><span>AllovWapp is not affiliated with WhatsApp or Meta.</span><span>Made by Allovity</span></div></div></footer>
+<script>
+(function(){
+var tabs=[].slice.call(document.querySelectorAll('[role=tab]'));
+function pick(t){tabs.forEach(function(x){var on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on;});}
+tabs.forEach(function(t,i){t.addEventListener('click',function(){pick(t);});t.addEventListener('keydown',function(e){var n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;if(n<0)return;n=(n+tabs.length)%tabs.length;e.preventDefault();pick(tabs[n]);tabs[n].focus();});});
+var c=document.getElementById('copy');
+c.addEventListener('click',function(){var p=document.querySelector('[role=tabpanel]:not([hidden]) pre');if(!p)return;var done=function(m){c.textContent=m;setTimeout(function(){c.textContent='Copy';},1800);};
+if(navigator.clipboard){navigator.clipboard.writeText(p.textContent).then(function(){done('Copied');},function(){done('Select and copy');});}else{done('Select and copy');}});
+})();
+</script>
+</body>
+</html>
