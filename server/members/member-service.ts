@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Member, Profile, WorkspaceRole } from '@allov/shared';
 import { revokeAllSessions } from '../auth/auth-session.js';
@@ -43,7 +43,7 @@ function toMember(row: Row): Member {
   return {
     id: row.id,
     username: row.username,
-    role: row.role,
+    role: row.role as Member['role'],
     status: row.disabledAt ? 'disabled' : 'active',
     mustChangePassword: row.mustChange === true,
     lastSignInAt: row.lastLoginAt ? row.lastLoginAt.toISOString() : null,
@@ -59,7 +59,9 @@ function baseQuery(db: Executor, workspaceId: string, extra?: SQL) {
     .innerJoin(users, eq(users.id, workspaceMembers.userId))
     .leftJoin(memberAccounts, eq(memberAccounts.userId, users.id))
     .leftJoin(creator, eq(creator.id, memberAccounts.createdBy))
-    .where(and(eq(workspaceMembers.workspaceId, workspaceId), extra));
+    .where(
+      and(eq(workspaceMembers.workspaceId, workspaceId), ne(workspaceMembers.role, 'guest'), extra),
+    );
 }
 
 export async function listMembers(db: Executor, workspaceId: string): Promise<Member[]> {
