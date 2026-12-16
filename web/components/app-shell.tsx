@@ -18,6 +18,7 @@ import {
   Webhook,
   type LucideIcon,
 } from 'lucide-react';
+import { absoluteTime } from '../lib/format';
 import { Suspense, useState } from 'react';
 import { BreadcrumbProvider } from './breadcrumbs';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
@@ -62,7 +63,7 @@ export function AppShell() {
   useLiveStream();
 
   const role = session.data?.workspaces[0]?.role;
-  const groups: NavGroup[] = [
+  const allGroups: NavGroup[] = [
     { heading: null, items: [{ to: prefix, label: 'Overview', icon: LayoutDashboard, end: true }] },
     {
       heading: 'Messaging',
@@ -96,6 +97,15 @@ export function AppShell() {
       ],
     },
   ];
+  const guest = role === 'guest';
+  const groups = guest
+    ? allGroups.map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (i) => !['Settings', 'API keys', 'Members', 'Tools'].includes(i.label),
+        ),
+      }))
+    : allGroups;
   const flat = groups.flatMap((group) => group.items);
   const path = location.pathname.replace(/\/+$/, '');
   const title =
@@ -239,6 +249,15 @@ export function AppShell() {
           </div>
         </header>
 
+        {guest ? (
+          <div
+            role="status"
+            className="border-b border-warn bg-soft-warn px-4 py-2 text-sm text-ink"
+          >
+            Guest view: sensitive details are hidden. Access ends{' '}
+            {session.data?.expiresAt ? absoluteTime(session.data.expiresAt) : 'soon'}.
+          </div>
+        ) : null}
         <DbBanner />
 
         <main
