@@ -66,6 +66,12 @@ allovwapp/
 
 License: to be decided by the owner
 
+## Landing page
+
+A public page about AllovWapp lives in `landing/`. It is plain HTML and CSS with one small inline script (tabs, Copy), no framework and no build step, and it loads nothing from other sites.
+
+To publish it, upload the whole `landing/` folder to any static host (Cloudflare Pages, Netlify, GitHub Pages, an S3 bucket or your own web server). Before you do, change the `canonical` address in `landing/index.html` to your own address. `landing/_headers` holds the Content Security Policy for hosts that read that file. The same policy is also in the page as a meta tag. If you edit the page's inline style or script, the policy hashes must be recomputed. The app itself does not serve this folder.
+
 ## License
 
 AllovWapp is source available under the Elastic License 2.0. You may use, change and share it, but you may not offer it to others as a hosted or managed service. See `LICENSE` and `docs/LICENSING.md`. Contributions are welcome, see `CONTRIBUTING.md`.
