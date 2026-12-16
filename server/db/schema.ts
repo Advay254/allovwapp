@@ -22,6 +22,7 @@ export const workspaceRole = allov.enum('workspace_role', [
   'admin',
   'developer',
   'read_only',
+  'guest',
 ]);
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });

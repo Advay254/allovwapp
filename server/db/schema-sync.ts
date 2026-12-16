@@ -34,7 +34,7 @@ export interface Schema {
 
 /* ---------- Section A: the full current schema ---------- */
 export const enums: Schema['enums'] = {
-  workspace_role: ['owner', 'admin', 'developer', 'read_only'],
+  workspace_role: ['owner', 'admin', 'developer', 'read_only', 'guest'],
 };
 
 export const tables: Schema['tables'] = {
@@ -832,6 +832,33 @@ export const indexes: Schema['indexes'] = {
   scheduled_messages_due:
     'CREATE INDEX "scheduled_messages_due" ON "allov"."scheduled_messages" ("state", "run_at")',
 };
+
+tables['guest_invites'] = {
+  columns: {
+    id: 'uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL',
+    workspace_id: 'uuid NOT NULL',
+    user_id: 'uuid NOT NULL',
+    label: 'text NOT NULL',
+    code_hash: 'text NOT NULL',
+    created_by: 'uuid',
+    expires_at: 'timestamp with time zone NOT NULL',
+    created_at: 'timestamp with time zone DEFAULT now() NOT NULL',
+    last_seen_at: 'timestamp with time zone',
+    revoked_at: 'timestamp with time zone',
+  },
+  constraints: {
+    guest_invites_workspace_id_workspaces_id_fk:
+      'FOREIGN KEY ("workspace_id") REFERENCES "allov"."workspaces"("id") ON DELETE cascade',
+    guest_invites_user_id_users_id_fk:
+      'FOREIGN KEY ("user_id") REFERENCES "allov"."users"("id") ON DELETE cascade',
+    guest_invites_created_by_users_id_fk:
+      'FOREIGN KEY ("created_by") REFERENCES "allov"."users"("id") ON DELETE set null',
+  },
+};
+indexes['guest_invites_code_idx'] =
+  'CREATE UNIQUE INDEX "guest_invites_code_idx" ON "allov"."guest_invites" USING btree ("code_hash")';
+indexes['guest_invites_workspace_idx'] =
+  'CREATE INDEX "guest_invites_workspace_idx" ON "allov"."guest_invites" USING btree ("workspace_id","expires_at")';
 
 /* ---------- Section B: one-time steps. Ids are permanent; never edit an applied step. ---------- */
 export const steps: readonly Step[] = [

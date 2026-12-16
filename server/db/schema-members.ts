@@ -1,4 +1,4 @@
-import { boolean, index, jsonb, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { allov, flows, users, workspaces } from './schema.js';
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -58,4 +58,29 @@ export const flowProgress = allov.table(
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   (t) => [index('flow_progress_flow_idx').on(t.flowId, t.updatedAt)],
+);
+
+/** Temporary read-only viewers. The code is stored only as a hash. The guest is a user with the guest role. */
+export const guestInvites = allov.table(
+  'guest_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    codeHash: text('code_hash').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamptz('expires_at').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    lastSeenAt: timestamptz('last_seen_at'),
+    revokedAt: timestamptz('revoked_at'),
+  },
+  (t) => [
+    uniqueIndex('guest_invites_code_idx').on(t.codeHash),
+    index('guest_invites_workspace_idx').on(t.workspaceId, t.expiresAt),
+  ],
 );
