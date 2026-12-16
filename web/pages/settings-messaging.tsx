@@ -36,6 +36,86 @@ export function MessagingCard({ view }: { view: SettingsView }) {
                 disabled={off}
               />
             </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Num
+                label="Daily cap per session"
+                helper="Messages beyond a cap wait for the next window. They are not dropped."
+                value={m.perDayCap}
+                min={50}
+                max={100000}
+                onChange={(v) => put({ perDayCap: v })}
+                disabled={off}
+              />
+              <Num
+                label="Hourly cap per session"
+                value={m.perHourCap}
+                min={10}
+                max={10000}
+                onChange={(v) => put({ perHourCap: v })}
+                disabled={off}
+              />
+              <Num
+                label="Per minute cap per session"
+                value={m.perMinuteCap}
+                min={1}
+                max={600}
+                onChange={(v) => put({ perMinuteCap: v })}
+                disabled={off}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Num
+                label="Warm-up first day cap"
+                helper="Used by sessions that have warm-up on."
+                value={m.warmupStartCap}
+                min={10}
+                max={10000}
+                onChange={(v) => put({ warmupStartCap: v })}
+                disabled={off}
+              />
+              <Num
+                label="Warm-up length (days)"
+                value={m.warmupDays}
+                min={1}
+                max={90}
+                onChange={(v) => put({ warmupDays: v })}
+                disabled={off}
+              />
+            </div>
+            <Toggle
+              label="Slow down when sends fail"
+              info="On, a session whose recent sends fail too often waits twice as long between messages and uses half the caps."
+              help="These rules lower the risk. WhatsApp can still restrict a number, and sending to people who did not agree to hear from you is a common cause."
+              checked={m.slowdownEnabled}
+              disabled={off}
+              onChange={(v) => put({ slowdownEnabled: v })}
+            />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Num
+                label="Failed share that triggers it (%)"
+                value={m.slowdownFailurePercent}
+                min={5}
+                max={100}
+                onChange={(v) => put({ slowdownFailurePercent: v })}
+                disabled={off || !m.slowdownEnabled}
+              />
+              <Num
+                label="Sends needed first"
+                value={m.slowdownMinSample}
+                min={5}
+                max={1000}
+                onChange={(v) => put({ slowdownMinSample: v })}
+                disabled={off || !m.slowdownEnabled}
+              />
+              <Num
+                label="Look back (minutes)"
+                value={m.slowdownWindowMinutes}
+                min={5}
+                max={1440}
+                onChange={(v) => put({ slowdownWindowMinutes: v })}
+                disabled={off || !m.slowdownEnabled}
+              />
+            </div>
             <Toggle
               label="Show typing or recording before each send"
               info="On, the receiver sees typing for a moment before a message."
