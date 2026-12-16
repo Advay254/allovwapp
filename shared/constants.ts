@@ -15,7 +15,7 @@ export const SESSION_COOKIE_PLAIN = 'allov_session';
 export const SESSION_TTL_SECONDS = 6 * 60 * 60;
 export const LOGIN_MAX_FAILURES = 5;
 
-export const WORKSPACE_ROLES = ['owner', 'admin', 'developer', 'read_only'] as const;
+export const WORKSPACE_ROLES = ['owner', 'admin', 'developer', 'read_only', 'guest'] as const;
 export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
 
 /** Dashboard routes that exist, relative to the admin path prefix. */

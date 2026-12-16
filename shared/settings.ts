@@ -57,6 +57,17 @@ export const MessagingSettingsSchema = Type.Object(
     humanLike: HumanLikeSettingsSchema,
     paceMinMs: int(0, 600_000, 'Shortest wait between two sends from one session.'),
     paceMaxMs: int(0, 600_000, 'Longest wait between two sends from one session.'),
+    perMinuteCap: int(1, 600, 'Most messages one session sends in a minute.'),
+    perHourCap: int(10, 10_000, 'Most messages one session sends in an hour.'),
+    perDayCap: int(50, 100_000, 'Most messages one session sends in a day.'),
+    warmupStartCap: int(10, 10_000, 'Daily cap on the first day of warm-up.'),
+    warmupDays: int(1, 90, 'Days a warm-up takes to reach the normal daily cap.'),
+    slowdownEnabled: Type.Boolean({
+      description: 'Slow a session down when its sends start failing.',
+    }),
+    slowdownFailurePercent: int(5, 100, 'Failed share of recent sends that triggers a slowdown.'),
+    slowdownMinSample: int(5, 1000, 'Recent sends needed before a slowdown can trigger.'),
+    slowdownWindowMinutes: int(5, 1440, 'How far back failures are counted.'),
   },
   { additionalProperties: false },
 );
@@ -253,6 +264,15 @@ export const SETTINGS_DEFAULTS: Settings = {
     humanLike: { enabled: true, minMs: 900, maxMs: 9000, speed: 1 },
     paceMinMs: 2000,
     paceMaxMs: 6000,
+    perMinuteCap: 15,
+    perHourCap: 200,
+    perDayCap: 1000,
+    warmupStartCap: 50,
+    warmupDays: 14,
+    slowdownEnabled: true,
+    slowdownFailurePercent: 25,
+    slowdownMinSample: 10,
+    slowdownWindowMinutes: 60,
   },
   storage: { endpoint: '', bucket: '', region: 'auto', accessKeyId: '', publicBaseUrl: '' },
   retention: {
@@ -296,6 +316,11 @@ export const SETTINGS_DEFAULTS: Settings = {
 export function settingsProblem(s: Settings): string | null {
   if (s.messaging.paceMaxMs < s.messaging.paceMinMs)
     return 'The longest send pace must not be shorter than the shortest.';
+  if (
+    s.messaging.perHourCap > s.messaging.perDayCap ||
+    s.messaging.perMinuteCap > s.messaging.perHourCap
+  )
+    return 'The caps must rise from minute to hour to day.';
   if (s.messaging.humanLike.maxMs < s.messaging.humanLike.minMs) {
     return 'The longest typing time must not be shorter than the shortest.';
   }

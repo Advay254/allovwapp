@@ -20,6 +20,7 @@ export const RoleSchema = Type.Union([
   Type.Literal('admin'),
   Type.Literal('developer'),
   Type.Literal('read_only'),
+  Type.Literal('guest'),
 ]);
 
 export const ErrorResponseSchema = Type.Object({
