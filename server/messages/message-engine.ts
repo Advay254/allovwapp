@@ -32,7 +32,7 @@ import { resolveMedia } from './message-media-detect.js';
 import { saveOutboundMedia } from './message-media-store.js';
 import { openInboundMedia, readStream } from './message-inbound-media.js';
 import { DEFAULT_STICKER_META, makeSticker } from './message-sticker.js';
-import { countSends, pacingFor, waitFor, warmupDay } from './send-pacing.js';
+import { countSends, pacingFor, syncPacingState, waitFor, warmupDay } from './send-pacing.js';
 import { getMessageRow, type MessageRow } from './message-store.js';
 
 const BUSY_MS = 1000;
@@ -229,7 +229,10 @@ export class MessageEngine {
       const rules = (await getSettings(this.ctx).forWorkspace(row.workspaceId)).messaging;
       const counts = await countSends(db, sessionId, rules.slowdownWindowMinutes);
       const pacing = pacingFor(rules, counts, await warmupDay(db, sessionId));
-      const full = waitFor(counts, pacing.caps);
+      await syncPacingState(db, row.workspaceId, sessionId, pacing, rules.slowdownWindowMinutes);
+      const full = pacing.paused
+        ? { window: 'paused' as const, retryMs: 30_000 }
+        : waitFor(counts, pacing.caps);
       if (full) {
         // Kept, not dropped: the message waits for the next window and says so.
         await db
