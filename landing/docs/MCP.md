@@ -47,3 +47,34 @@ A failed tool call returns `isError` with `{ "error": { "code", "message" } }` u
 ## Notes for 1.4.1
 
 `chats_list` and `chats_get` return the same fields as the REST chats (`title`, `numberLine`, `memberCount`). `flows_run_detail` also returns `sourceRun` and `errorRun`. Settings, retrying a failed message and pausing a chat have no MCP tool.
+
+## Connect from common clients
+
+Create a key with only the scopes the assistant needs, then use your service address and the key. The examples use placeholders; replace `<your-service>` and the key.
+
+**Claude Code**
+
+```
+claude mcp add --transport http allovwapp https://<your-service>/mcp --header "Authorization: Bearer allov_..."
+```
+
+**Clients that read a JSON configuration and accept headers**
+
+```
+{
+  "mcpServers": {
+    "allovwapp": {
+      "url": "https://<your-service>/mcp",
+      "headers": { "Authorization": "Bearer allov_..." }
+    }
+  }
+}
+```
+
+**Clients that only start local programs** can use a bridge such as `mcp-remote`: `npx mcp-remote https://<your-service>/mcp --header "Authorization: Bearer allov_..."`.
+
+The endpoint takes a bearer key and does not offer OAuth sign in, so a client that can only connect with OAuth (some hosted connector screens) cannot use it directly. Check your client's own documentation for the exact menu.
+
+## What is left out on purpose
+
+Everything that changes who can do what or that destroys data stays in the dashboard, where the owner or an admin confirms it: members, roles, guests and ownership transfer, settings, storage and AI keys, API keys, the warm-up switch, the deleted message setting and purge, and deleting sessions, webhooks or flows. The tools above only read, send, and work on flows.
