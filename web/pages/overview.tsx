@@ -9,6 +9,7 @@ import { CardSkeleton } from '../components/skeleton';
 import { Banner } from '../components/banner';
 import { StatusPill } from '../components/status-pill';
 import { api } from '../lib/api';
+import { SafetyOverviewCard } from '../components/safety-overview-card';
 import { FlowsOverviewCard } from '../components/flows-overview-card';
 import { CountUp } from '../components/count-up';
 import { TrafficChart, fillHours } from '../components/traffic-chart';
@@ -242,6 +243,7 @@ export function OverviewPage() {
         <DashboardCards />
         <TrafficCards />
         <InsightCards />
+        <SafetyOverviewCard />
         <FlowsOverviewCard />
         <StatusCard />
       </div>

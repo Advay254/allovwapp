@@ -89,6 +89,28 @@ export function MessagingCard({ view }: { view: SettingsView }) {
               onChange={(v) => put({ keepDeleted: v })}
             />
             <Toggle
+              label="Start warm-up for newly linked numbers"
+              info="When a number is linked for the first time, its daily cap starts low and rises over the warm-up days. You can switch it off per session."
+              checked={m.warmupNewSessions}
+              disabled={off}
+              onChange={(v) => put({ warmupNewSessions: v })}
+            />
+            <Toggle
+              label="Pause a session when most sends fail"
+              info="Sending from that session waits, and a session.paused webhook event is sent, until the failures leave the look-back window."
+              checked={m.autoPauseEnabled}
+              disabled={off}
+              onChange={(v) => put({ autoPauseEnabled: v })}
+            />
+            <Num
+              label="Failed share that pauses it (%)"
+              value={m.autoPausePercent}
+              min={10}
+              max={100}
+              onChange={(v) => put({ autoPausePercent: v })}
+              disabled={off || !m.autoPauseEnabled}
+            />
+            <Toggle
               label="Slow down when sends fail"
               info="On, a session whose recent sends fail too often waits twice as long between messages and uses half the caps."
               help="These rules lower the risk. WhatsApp can still restrict a number, and sending to people who did not agree to hear from you is a common cause."

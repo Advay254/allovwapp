@@ -30,6 +30,7 @@ export function MembersPage() {
   const queryClient = useQueryClient();
   const me = session.data?.user.id;
   const actor = session.data?.workspaces[0]?.role;
+  const [transferring, setTransferring] = useState<Member | null>(null);
   const allowed = actor === 'owner' || actor === 'admin';
   const [adding, setAdding] = useState(false);
   const [changing, setChanging] = useState<Member | null>(null);
@@ -116,6 +117,11 @@ export function MembersPage() {
         >
           {m.status === 'active' ? 'Disable' : 'Enable'}
         </Button>
+        {actor === 'owner' && m.role === 'admin' && m.status === 'active' ? (
+          <Button variant="secondary" onClick={() => setTransferring(m)}>
+            Make owner
+          </Button>
+        ) : null}
         <Button variant="secondary" onClick={() => setResetting(m)}>
           Reset password
         </Button>
@@ -206,6 +212,21 @@ export function MembersPage() {
             ),
           );
           refresh();
+        }}
+      />
+      <ConfirmDialog
+        open={transferring !== null}
+        onClose={() => setTransferring(null)}
+        title="Hand over ownership?"
+        description={`${transferring?.username ?? ''} becomes the only owner and you become an admin. Only they can hand it back. Enter your own password to continue.`}
+        action="member.transfer_ownership"
+        targetId={transferring?.id ?? 'none'}
+        confirmLabel="Make owner"
+        run={async (token) => {
+          if (!transferring) return;
+          await api.post(`/members/${transferring.id}/transfer-ownership`, {}, { confirm: token });
+          void queryClient.invalidateQueries();
+          toast.show('Ownership handed over.', 'success');
         }}
       />
       <ConfirmDialog

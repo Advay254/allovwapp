@@ -15,6 +15,7 @@ interface Safety {
   gapMinMs: number;
   gapMaxMs: number;
   slowedDown: boolean;
+  paused: boolean;
   warmup: { day: number; days: number; cap: number } | null;
   note: string;
 }
@@ -51,6 +52,14 @@ export function SafetyCard({ sessionId }: { sessionId: string }) {
       title="Number safety"
       description="Real counts from this session. They update every few seconds."
     >
+      {s.paused ? (
+        <div className="mb-4">
+          <Banner tone="danger" title="Sending is paused">
+            Most recent sends failed. Messages wait and nothing is dropped. Sending resumes by
+            itself once the failures leave the look-back window.
+          </Banner>
+        </div>
+      ) : null}
       {s.slowedDown ? (
         <div className="mb-4">
           <Banner tone="warning" title="Sending is slowed down">
