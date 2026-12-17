@@ -1,4 +1,6 @@
 import { removeSessionChatMedia } from '../messages/message-media-store.js';
+import { setWarmup } from '../messages/send-pacing.js';
+import { getSettings } from '../settings/settings-store.js';
 import { randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
 import { eq } from 'drizzle-orm';
@@ -666,6 +668,11 @@ export class SessionSupervisor {
           const challenge = await readChallenge(this.db, ref.id);
           const phone = event.phone;
           patch.linkedAt = now;
+          if (
+            (await getSettings(this.ctx).forWorkspace(ref.workspaceId)).messaging.warmupNewSessions
+          ) {
+            await setWarmup(this.db, ref.id, true);
+          }
           patch.desiredState = 'running';
           if (phone) {
             patch.phoneNumber = phone;

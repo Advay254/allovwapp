@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify';
+import { eq } from 'drizzle-orm';
+import { sessions } from '../db/schema.js';
 import { Type } from '@sinclair/typebox';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { IdParamsSchema, OkSchema } from '@allov/shared';
@@ -39,6 +41,34 @@ export function registerSafetyRoutes(app: FastifyInstance, ctx: AppContext): voi
       };
     },
   );
+
+  r.get('/safety/overview', { onRequest: guard }, async (request) => {
+    const p = requirePrincipal(request);
+    authorize(p, 'sessions:read', false);
+    const rules = (await getSettings(ctx).forWorkspace(p.workspaceId)).messaging;
+    const rows = await db()
+      .select({ id: sessions.id, name: sessions.name, linkedAt: sessions.linkedAt })
+      .from(sessions)
+      .where(eq(sessions.workspaceId, p.workspaceId))
+      .orderBy(sessions.createdAt)
+      .limit(50);
+    const items = [];
+    for (const row of rows.filter((r) => r.linkedAt)) {
+      const counts = await countSends(db(), row.id, rules.slowdownWindowMinutes);
+      const pacing = pacingFor(rules, counts, await warmupDay(db(), row.id));
+      items.push({
+        id: row.id,
+        name: row.name,
+        sentToday: counts.day,
+        dailyCap: pacing.caps.day,
+        slowedDown: pacing.slowedDown,
+        paused: pacing.paused,
+        warmupDay: pacing.warmup ? pacing.warmup.day + 1 : null,
+        warmupDays: pacing.warmup ? pacing.warmup.days : null,
+      });
+    }
+    return { items };
+  });
 
   r.put(
     '/sessions/:id/warmup',
