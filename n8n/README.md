@@ -30,3 +30,18 @@ npm run build
 ```
 
 The package is built and published on its own. It is not part of the main app's build.
+
+## Example flows
+
+Two ready flows are in `n8n/examples/`. In n8n choose **Import from file**. They use n8n's own Webhook and HTTP Request nodes, so they work with or without the community nodes.
+
+- `send-message-from-webhook.json`: a form posts `{ "phone", "name" }` to the n8n webhook and the flow sends a WhatsApp message.
+- `reply-to-incoming.json`: AllovWapp posts `message.received` events to the n8n webhook, and the flow replies when the text contains "price".
+
+Before you run them:
+
+1. Create a **Header Auth** credential in n8n named `AllovWapp key`: header name `Authorization`, value `Bearer allov_...` (your key with `messages:send`). Open the HTTP Request node and pick it.
+2. Set the n8n environment variables `ALLOV_URL` (your AllovWapp address, no trailing slash) and `ALLOV_SESSION_ID`, or replace those two expressions with the real values. If your n8n blocks environment access in nodes, use the real values.
+3. For the second flow, add an endpoint under **Webhooks** in AllovWapp that points at the n8n production webhook URL and subscribes to `message.received`.
+
+These flows were written to the n8n JSON format and checked as valid JSON. They were not imported into a running n8n here.
