@@ -1,0 +1,64 @@
+{
+  "name": "AllovWapp: reply when someone writes",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "allovwapp-incoming",
+        "options": { "rawBody": true }
+      },
+      "name": "AllovWapp webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "typeValidation": "loose" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.body.type }}",
+              "rightValue": "message.received",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "leftValue": "={{ $json.body.data.text }}",
+              "rightValue": "price",
+              "operator": { "type": "string", "operation": "contains" }
+            }
+          ]
+        }
+      },
+      "name": "Is it asking for the price?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [260, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALLOV_URL }}/api/v1/sessions/{{ $json.body.data.sessionId }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: $json.body.data.chatId, type: 'text', text: 'Our prices start at 500 per month.' }) }}"
+      },
+      "name": "Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, -60]
+    }
+  ],
+  "connections": {
+    "AllovWapp webhook": {
+      "main": [[{ "node": "Is it asking for the price?", "type": "main", "index": 0 }]]
+    },
+    "Is it asking for the price?": {
+      "main": [[{ "node": "Reply", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {}
+}

@@ -1,0 +1,31 @@
+{
+  "name": "AllovWapp: send a message when a form arrives",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "send-whatsapp", "options": {} },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALLOV_URL }}/api/v1/sessions/{{ $env.ALLOV_SESSION_ID }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: $json.body.phone, type: 'text', text: 'Hi ' + $json.body.name + ', we got your request.' }) }}"
+      },
+      "name": "Send with AllovWapp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Send with AllovWapp", "type": "main", "index": 0 }]] }
+  },
+  "settings": {}
+}
