@@ -18,6 +18,7 @@ import {
   Webhook,
   type LucideIcon,
 } from 'lucide-react';
+import { useGuestBlur } from '../lib/guest-blur';
 import { absoluteTime } from '../lib/format';
 import { Suspense, useState } from 'react';
 import { BreadcrumbProvider } from './breadcrumbs';
@@ -98,11 +99,13 @@ export function AppShell() {
     },
   ];
   const guest = role === 'guest';
+  useGuestBlur(guest);
   const groups = guest
     ? allGroups.map((g) => ({
         ...g,
         items: g.items.filter(
-          (i) => !['Settings', 'API keys', 'Members', 'Tools'].includes(i.label),
+          (i) =>
+            !['Settings', 'API keys', 'Members', 'Tools', 'Webhooks', 'Activity'].includes(i.label),
         ),
       }))
     : allGroups;
