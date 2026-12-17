@@ -45,6 +45,13 @@ export const MessagingSettingsSchema = Type.Object(
       86_400,
       'Refuse the same content to the same person inside this window. 0 turns the rule off.',
     ),
+    warmupNewSessions: Type.Boolean({
+      description: 'Start warm-up automatically when a number is linked for the first time.',
+    }),
+    autoPauseEnabled: Type.Boolean({
+      description: 'Hold a session own sends when most of its recent sends fail.',
+    }),
+    autoPausePercent: int(10, 100, 'Failed share of recent sends that pauses a session.'),
     keepDeleted: Type.Boolean({
       description: 'Keep messages that a person deleted for everyone, marked as deleted.',
     }),
@@ -261,6 +268,9 @@ export const SETTINGS_DEFAULTS: Settings = {
   },
   messaging: {
     duplicateWindowSeconds: 60,
+    warmupNewSessions: true,
+    autoPauseEnabled: true,
+    autoPausePercent: 60,
     keepDeleted: true,
     bulkEnabled: true,
     bulkWindowMinutes: 60,

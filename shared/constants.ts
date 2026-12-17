@@ -105,6 +105,8 @@ export const WEBHOOK_EVENT_TYPES = [
   'view_once.captured',
   'session.status',
   'session.automation',
+  'session.slowed_down',
+  'session.paused',
 ] as const;
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 
@@ -195,6 +197,7 @@ export const CONFIRM_ACTIONS = [
   'settings.ai_private_network',
   'member.remove',
   'member.reset_password',
+  'member.transfer_ownership',
 ] as const;
 export type ConfirmAction = (typeof CONFIRM_ACTIONS)[number];
 
