@@ -26,6 +26,7 @@ import {
   resetMemberPassword,
   setDisabled,
   type Actor,
+  transferOwnership,
 } from './member-service.js';
 
 function manager(principal: Principal): Actor {
@@ -167,6 +168,21 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext): voi
         username: out.member.username,
       });
       return out;
+    },
+  );
+
+  r.post(
+    '/members/:id/transfer-ownership',
+    { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: OkSchema } } },
+    async (request) => {
+      const p = requirePrincipal(request);
+      const actor = manager(p);
+      requireConfirmation(request, p, 'member.transfer_ownership', request.params.id);
+      const target = await transferOwnership(db(), p.workspaceId, actor, request.params.id);
+      await audit(request, p, 'member.ownership_transferred', target.id, {
+        username: target.username,
+      });
+      return { ok: true };
     },
   );
 

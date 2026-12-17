@@ -277,3 +277,27 @@ export async function removeMember(
     return target;
   });
 }
+
+/** The owner hands the owner role to an active admin and becomes an admin. There is always exactly one owner. */
+export async function transferOwnership(
+  db: Executor,
+  workspaceId: string,
+  actor: Actor,
+  targetId: string,
+): Promise<Member> {
+  if (actor.role !== 'owner') throw new AppError('forbidden');
+  await locked(db, workspaceId, async (tx) => {
+    const target = await getMember(tx, workspaceId, targetId);
+    if (target.id === actor.userId) throw new AppError('forbidden');
+    if (target.role !== 'admin' || target.status !== 'active') {
+      throw new AppError('validation_failed', {
+        message: 'Ownership can only go to an active admin.',
+      });
+    }
+    const scope = (userId: string) =>
+      and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId));
+    await tx.update(workspaceMembers).set({ role: 'admin' }).where(scope(actor.userId));
+    await tx.update(workspaceMembers).set({ role: 'owner' }).where(scope(targetId));
+  });
+  return getMember(db, workspaceId, targetId);
+}

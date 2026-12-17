@@ -26,7 +26,7 @@ export function maskForGuest(value: unknown): unknown {
 
 /** Paths a guest never reaches, even to read: credentials, people, exports, live streams and files. */
 const GUEST_DENIED =
-  /\/(members|keys|api-keys|settings|events|export|exports|download|downloads|media|file|files|qr|pairing|challenge|webhooks\/[^/]+\/test|auth\/(confirm|password))(\/|$|\?)/i;
+  /\/(members|keys|api-keys|settings|events|export|exports|download|downloads|media|file|files|qr|pairing|challenge|audit|webhooks|webhooks\/[^/]+\/test|auth\/(confirm|password))(\/|$|\?)/i;
 
 export function guestMayCall(method: string, path: string): boolean {
   return method === 'GET' && !GUEST_DENIED.test(path);
