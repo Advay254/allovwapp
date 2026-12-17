@@ -227,3 +227,37 @@ A chat item has `title` (saved name, else push name, else number, else "Unknown 
 Run summaries carry `light` (only outcomes kept) and `failedStep`. Flows carry `createdBy`, a member name or the API key source.
 
 Settings has a `tools` section: `largestFileMb`, `cobaltUrl`, `maxConversions`, `conversionSeconds`, `communityDownloads`, `videoEffects`. `cobaltApiKey` is write only; `downloadKeySet` says whether one is saved. Statuses carry `failure` when a file was not kept.
+
+## Additions in 1.6.0
+
+**Roles.** The role list is owner, admin, developer, read_only and guest. See [ROLES.md](ROLES.md).
+
+**Guests** (owner and admin, signed in people only):
+
+- `POST /members/guests` with `{ "label": "Auditor", "expiry": "1h" | "1d" | "7d" | "custom", "customMinutes": 90 }` returns `{ id, code, expiresAt }`. The code is shown once.
+- `GET /members/guests` lists invites with status `active`, `expired` or `revoked`.
+- `DELETE /members/guests/:id` revokes at once.
+- `POST /auth/guest` with `{ "code": "..." }` signs a guest in. The session ends at the invite expiry. Wrong codes are rate limited.
+
+A guest may only read. Sensitive values are replaced by a placeholder and the object gets `masked: true`.
+
+**Ownership.** `POST /members/:id/transfer-ownership` (owner only, needs the confirmation token for `member.transfer_ownership`) hands ownership to an active admin.
+
+**Number safety.**
+
+- `GET /sessions/:id/safety` returns `sentToday`, `dailyCap`, `hourlyCap`, `minuteCap`, `gapMinMs`, `gapMaxMs`, `slowedDown`, `paused`, `warmup` and a note.
+- `GET /safety/overview` returns the same summary for every linked session.
+- `PUT /sessions/:id/warmup` with `{ "enabled": true }` (owner and admin).
+- New sending rules under `messaging` in the settings: `perMinuteCap`, `perHourCap`, `perDayCap`, `warmupStartCap`, `warmupDays`, `warmupNewSessions`, `slowdownEnabled`, `slowdownFailurePercent`, `slowdownMinSample`, `slowdownWindowMinutes`, `autoPauseEnabled`, `autoPausePercent`.
+- A message over a cap stays queued and shows `meta.waiting` of `minute`, `hour`, `day` or `paused`.
+
+**Deleted messages.** A message has `deleted` (true when the sender deleted it for everyone) and `deletedAt`. While `messaging.keepDeleted` is on, its `text` and media stay available.
+
+- `GET /messages/deleted/count` and `POST /messages/deleted/purge` (owner and admin).
+- `GET` and `PUT /sessions/:id/keep-deleted` with `{ "value": "inherit" | "on" | "off" }`.
+
+**Webhook events.** New: `session.slowed_down` and `session.paused`, each with `sessionId`, `active`, `failureRatePercent`, `sample` and `windowMinutes`. `message.deleted` now also carries `deleted`, `kept`, `text` and `hasMedia`.
+
+**Errors.** Every error has the shape `{ "error": { "code", "message", "requestId" } }`. Common codes: `invalid_api_key` (401), `insufficient_scope` (403), `forbidden` (403), `confirmation_required`, `session_not_linked` (409), `duplicate_message` (409), `validation_failed` (400), `rate_limited` (429).
+
+**Machine readable description.** The running service serves the OpenAPI description at `/openapi.json` (also under `/api/v1/openapi.json`) and a readable page at `/docs`. Routes that do not declare a response schema appear there without one.

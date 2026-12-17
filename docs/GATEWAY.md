@@ -70,8 +70,8 @@ WhatsApp asks for a message again when a recipient could not read it. Sent messa
 
 - Webhook retries run up to 8 attempts over about 3 hours.
 - The sending answer is 202 with a queued message.
-- Ported: typing and recording time, duplicate and bulk rules, batching, takeover, self commands, auto statuses, call rejecting, presence.
-- Not ported: warm-up limits by number age, daily, hourly and per minute caps, cold outreach rules, health based slowdowns, the older gateway's protocol patches for interactive messages. Polls, buttons and lists are not sent by this version.
+- Ported: typing and recording time, duplicate and bulk rules, batching, takeover, self commands, auto statuses, call rejecting, presence, and number safety pacing: random gaps, per minute, hour and day caps, warm-up, slowdown and pause ([NUMBER-SAFETY.md](NUMBER-SAFETY.md)).
+- Not ported: cold outreach rules and the older gateway's protocol patches for interactive messages. Polls, buttons and lists are not sent by this version.
 - `MAX_CONNECTIONS` is still read as a fallback name for `MAX_SESSIONS`.
 
 ## Known limits of this version
