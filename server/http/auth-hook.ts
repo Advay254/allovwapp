@@ -1,4 +1,7 @@
 import type { FastifyRequest } from 'fastify';
+import { and, eq } from 'drizzle-orm';
+import { workspaceMembers } from '../db/schema.js';
+import { guestMayCall } from '../members/guest-mask.js';
 import { CSRF_HEADER } from '@allov/shared';
 import { cookieName, validateSession, type AuthContext } from '../auth/auth-session.js';
 import { AppError } from '../lib/app-error.js';
@@ -30,6 +33,15 @@ export function authenticate(ctx: AppContext) {
       if (typeof header !== 'string' || !safeEqual(header, session.csrfSecret)) {
         throw new AppError('csrf_failed');
       }
+    }
+    // A guest is refused here, so no route can forget to check. The list of what a guest may read is in guest-mask.ts.
+    const [guest] = await ctx.database.db
+      .select({ id: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.userId, session.userId), eq(workspaceMembers.role, 'guest')))
+      .limit(1);
+    if (guest && !guestMayCall(request.method, request.url.split('?')[0] ?? '')) {
+      throw new AppError('forbidden');
     }
     request.auth = session;
   };
