@@ -81,3 +81,9 @@
     display: none;
   }
 }
+
+/* Guest view: values the server replaced by a placeholder are shown blurred. */
+[data-masked] {
+  filter: blur(5px);
+  user-select: none;
+}
