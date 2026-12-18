@@ -214,8 +214,11 @@ export function AppShell() {
         <header className="sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-line bg-surface px-4 md:px-6">
           <Logo className="lg:hidden" />
           {/* 768 to 1023 pixels: links sit in the top bar */}
-          <nav aria-label="Primary" className="hidden md:block lg:hidden">
-            <ul className="flex gap-1">
+          <nav
+            aria-label="Primary"
+            className="hidden min-w-0 flex-1 overflow-x-auto md:block lg:hidden"
+          >
+            <ul className="flex gap-1 whitespace-nowrap">
               {flat
                 .filter((item) => !item.external)
                 .map((item) => (
