@@ -28,3 +28,12 @@ const ok = await verifyWebhookSignature(secret, request.headers['x-allov-signatu
 ```
 
 Failures throw `AllovError` with `status`, `code`, `message`, `requestId` and `retryAfterSeconds` (set when the service asks you to wait). Codes include `duplicate_message`, `bulk_message_blocked` and `rate_limited`. The full reference is at `/docs` on your service.
+
+## Number safety
+
+```ts
+const safety = await allov.sessions.safety(sessionId);
+// { sentToday, dailyCap, hourlyCap, minuteCap, gapMinMs, gapMaxMs, slowedDown, paused, warmup, note }
+```
+
+Messages have a `deleted` flag. The new webhook events `session.slowed_down` and `session.paused` are described in `docs/API.md`.
