@@ -48,6 +48,8 @@ export interface Message {
   readAt: string | null;
   editedAt: string | null;
   deletedAt: string | null;
+  /** True when the sender deleted it for everyone. The text and media stay while keeping is on. */
+  deleted: boolean;
 }
 
 export interface Page<T> {

@@ -13,6 +13,19 @@ import type {
 
 export * from './types.js';
 
+export interface SessionSafety {
+  sentToday: number;
+  dailyCap: number;
+  hourlyCap: number;
+  minuteCap: number;
+  gapMinMs: number;
+  gapMaxMs: number;
+  slowedDown: boolean;
+  paused: boolean;
+  warmup: { day: number; days: number; cap: number } | null;
+  note: string;
+}
+
 export class AllovError extends Error {
   constructor(
     readonly status: number,
@@ -104,6 +117,8 @@ export class AllovClient {
     get: (id: string) => this.call<Session>('GET', `/sessions/${id}`),
     create: (name: string) => this.call<Session>('POST', '/sessions', { body: { name } }),
     connect: (id: string) => this.call<Session>('POST', `/sessions/${id}/connect`, { body: {} }),
+    /** Number safety: sent today against the caps, slowdown, pause and warm-up. */
+    safety: (id: string) => this.call<SessionSafety>('GET', `/sessions/${id}/safety`),
   };
 
   readonly messages = {
