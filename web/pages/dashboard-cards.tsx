@@ -61,7 +61,7 @@ function QuickTools({ prefix }: { prefix: string }) {
             />
           ))
         : null}
-      <Link to={`${prefix}/tools`} className="text-sm text-link">
+      <Link to={`${prefix}/tools`} className="inline-flex min-h-11 items-center text-sm text-link">
         All tools
       </Link>
     </Card>

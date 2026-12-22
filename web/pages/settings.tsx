@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import { Banner } from '../components/banner';
 import { PageHeader } from '../components/page-header';
 import { useSession } from '../lib/session';
 import { Card } from '../components/card';
@@ -22,12 +23,22 @@ export function SettingsPage() {
   const category = CATEGORIES.find(([id]) => id === params.get('tab'))?.[0] ?? 'system';
   const session = useSession();
   const workspaceId = session.data?.workspaces[0]?.id;
+  const role = session.data?.workspaces[0]?.role;
   return (
     <>
       <PageHeader
         title="Settings"
         helper="Manage your workspace and the places you are signed in."
       />
+      {role !== 'owner' ? (
+        <div className="mb-6">
+          <Banner tone="info" title="Some settings are locked for your role">
+            Only the owner can change storage, AI, security and MCP settings. An owner or admin can
+            change sending rules, retention, flows and tools. Developers can change flow secrets.
+            The server refuses anything else, even if a field looks editable.
+          </Banner>
+        </div>
+      ) : null}
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Settings category">
         {CATEGORIES.map(([id, label]) => (
           <button
