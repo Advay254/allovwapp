@@ -27,35 +27,46 @@ export function registerDeletedRoutes(app: FastifyInstance, ctx: AppContext): vo
     return p;
   };
 
-  r.get('/messages/deleted/count', { onRequest: guard }, async (request) => {
-    const p = manager(request);
-    return { count: await countKept(db(), p.workspaceId) };
-  });
+  r.get(
+    '/messages/deleted/count',
+    { onRequest: guard, schema: { response: { 200: Type.Object({ count: Type.Number() }) } } },
+    async (request) => {
+      const p = manager(request);
+      return { count: await countKept(db(), p.workspaceId) };
+    },
+  );
 
-  r.post('/messages/deleted/purge', { onRequest: guard }, async (request) => {
-    const p = manager(request);
-    const removed = await purgeKept(ctx, p.workspaceId);
-    await recordAudit(
-      db(),
-      {
-        workspaceId: p.workspaceId,
-        actorUserId: p.userId,
-        action: 'messages.deleted_purged',
-        targetType: 'workspace',
-        targetId: p.workspaceId,
-        metadata: { actor: p.actor, removed },
-        requestId: request.id,
-        ip: request.ip,
-      },
-      request.log,
-    );
-    return { removed };
-  });
+  r.post(
+    '/messages/deleted/purge',
+    { onRequest: guard, schema: { response: { 200: Type.Object({ removed: Type.Number() }) } } },
+    async (request) => {
+      const p = manager(request);
+      const removed = await purgeKept(ctx, p.workspaceId);
+      await recordAudit(
+        db(),
+        {
+          workspaceId: p.workspaceId,
+          actorUserId: p.userId,
+          action: 'messages.deleted_purged',
+          targetType: 'workspace',
+          targetId: p.workspaceId,
+          metadata: { actor: p.actor, removed },
+          requestId: request.id,
+          ip: request.ip,
+        },
+        request.log,
+      );
+      return { removed };
+    },
+  );
 
   const Choice = Type.Union([Type.Literal('inherit'), Type.Literal('on'), Type.Literal('off')]);
   r.get(
     '/sessions/:id/keep-deleted',
-    { onRequest: guard, schema: { params: IdParamsSchema } },
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: Type.Object({ value: Choice }) } },
+    },
     async (request) => {
       const p = requirePrincipal(request);
       const session = await getSessionRow(db(), p.workspaceId, request.params.id);
