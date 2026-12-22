@@ -1,5 +1,5 @@
 import { lookup } from 'node:dns/promises';
-import { request as httpRequest } from 'node:http';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 
@@ -26,6 +26,7 @@ export function isBlockedIPv4(address: string): boolean {
   const p = ipv4Parts(address);
   if (!p) return true;
   const [a = 0, b = 0, c = 0] = p;
+  if (a === 168 && b === 63 && c === 129 && p[3] === 16) return true;
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 169 && b === 254) return true;
@@ -84,6 +85,8 @@ export function isBlockedAddress(address: string): boolean {
   return true;
 }
 
+export const PORT_MESSAGE = 'That port is not allowed. Use 80, 443 or a port from 1024 up.';
+
 export const BLOCKED_MESSAGE =
   'The address points to a private, loopback or internal network, which is not allowed.';
 
@@ -119,7 +122,14 @@ function isNeverAllowed(address: string): boolean {
   const v4 = ipv4Parts(address.replace(/^::ffff:/i, ''));
   if (v4) {
     const [a = 0, b = 0] = v4;
-    return a === 0 || (a === 169 && b === 254) || a >= 224;
+    const [, , c = 0, d = 0] = v4;
+    return (
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      a >= 224 ||
+      (a === 100 && b === 100 && c === 100 && d === 200) ||
+      (a === 192 && b === 0 && c === 0 && d === 192)
+    );
   }
   return isIP(address) === 6 && /^(fe80|fd00:ec2|ff)/i.test(address);
 }
@@ -160,7 +170,7 @@ export async function assertPublicUrl(raw: string, requireHttps: boolean): Promi
 export interface GuardedRequest {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Buffer;
   timeoutMs: number;
   /** The response body is read up to this size. More than this is an error. */
   maxBytes: number;
@@ -177,25 +187,51 @@ export interface GuardedResponse {
   body: Buffer;
 }
 
-function once(url: URL, target: Target, options: GuardedRequest): Promise<GuardedResponse> {
+/** Ports that reach databases, caches and admin interfaces are never a legitimate target. */
+const DENIED_PORTS = new Set([
+  1433, 1521, 2049, 2375, 2376, 3306, 3389, 4369, 5432, 5672, 5900, 5984, 6379, 7001, 8086, 8500,
+  9042, 9200, 9300, 11211, 15672, 27017, 50070,
+]);
+
+/** Only web ports and unprivileged ports outside the list above may be used. */
+export function isAllowedPort(url: URL): boolean {
+  const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+  if (port === 80 || port === 443) return true;
+  return port >= 1024 && !DENIED_PORTS.has(port);
+}
+
+const CREDENTIAL_HEADER =
+  /^(authorization|proxy-authorization|cookie|set-cookie)$|key|token|secret|auth/i;
+
+/** Removes every header that could carry a credential. Used when a redirect leaves the first host. */
+export function withoutCredentials(headers: Record<string, string> = {}): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => !CREDENTIAL_HEADER.test(name)),
+  );
+}
+
+/** Opens one connection to the checked address and returns the response with its body unread. */
+function connect(
+  url: URL,
+  target: Target,
+  method: GuardedRequest['method'],
+  headers: Record<string, string>,
+  body: string | Buffer | undefined,
+  timeoutMs: number,
+): Promise<{ res: IncomingMessage; cancel: () => void }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'https:' ? httpsRequest : httpRequest;
     const host = url.hostname.replace(/^\[|\]$/g, '');
-    let finished = false;
-    const finish = (fn: () => void): void => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      fn();
-    };
+    let settled = false;
     const req = lib({
-      method: options.method,
+      method,
       host,
       port: url.port || (url.protocol === 'https:' ? 443 : 80),
       path: `${url.pathname}${url.search}`,
       headers: {
-        ...options.headers,
-        ...(options.body ? { 'Content-Length': String(Buffer.byteLength(options.body)) } : {}),
+        ...headers,
+        ...(body ? { 'Content-Length': String(Buffer.byteLength(body)) } : {}),
       },
       // The address that was checked is the address that is used, so DNS cannot change in between.
       lookup: (_name, lookupOptions, callback) => {
@@ -214,36 +250,97 @@ function once(url: URL, target: Target, options: GuardedRequest): Promise<Guarde
       ...(url.protocol === 'https:' && !isIP(host) ? { servername: host } : {}),
     });
     const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
       req.destroy();
-      finish(() => reject(new GuardError('timeout', 'The request took too long.')));
-    }, options.timeoutMs);
-    req.on('error', () => finish(() => reject(new GuardError('network', 'The request failed.'))));
-    req.on('response', (res) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      res.on('data', (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > options.maxBytes) {
-          req.destroy();
-          finish(() => reject(new GuardError('too_large', 'The response is too large.')));
-          return;
-        }
-        chunks.push(chunk);
-      });
-      res.on('end', () =>
-        finish(() =>
-          resolve({
-            status: res.statusCode ?? 0,
-            headers: res.headers,
-            body: Buffer.concat(chunks),
-          }),
-        ),
-      );
-      res.on('error', () => finish(() => reject(new GuardError('network', 'The request failed.'))));
+      reject(new GuardError('timeout', 'The request took too long.'));
+    }, timeoutMs);
+    req.on('error', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new GuardError('network', 'The request failed.'));
     });
-    if (options.body) req.write(options.body);
+    req.on('response', (res) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ res, cancel: () => req.destroy() });
+    });
+    if (body) req.write(body);
     req.end();
   });
+}
+
+async function once(url: URL, target: Target, options: GuardedRequest): Promise<GuardedResponse> {
+  const { res, cancel } = await connect(
+    url,
+    target,
+    options.method,
+    options.headers ?? {},
+    options.body,
+    options.timeoutMs,
+  );
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let finished = false;
+    const finish = (fn: () => void): void => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      fn();
+    };
+    // The time limit covers the whole answer, not only its start.
+    const timer = setTimeout(() => {
+      cancel();
+      finish(() => reject(new GuardError('timeout', 'The request took too long.')));
+    }, options.timeoutMs);
+    res.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > options.maxBytes) {
+        cancel();
+        finish(() => reject(new GuardError('too_large', 'The response is too large.')));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    res.on('end', () =>
+      finish(() =>
+        resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }),
+      ),
+    );
+    res.on('error', () => finish(() => reject(new GuardError('network', 'The request failed.'))));
+  });
+}
+
+export interface GuardedStream {
+  status: number;
+  headers: Record<string, string | string[] | undefined>;
+  /** The body, still unread. The caller must read it or destroy it. */
+  body: IncomingMessage;
+}
+
+/**
+ * Like guardedRequest, for answers that are too large to hold in memory (files from a bucket).
+ * The time limit covers the wait for the answer to start. Redirects are not followed.
+ */
+export async function guardedStream(
+  rawUrl: string,
+  options: Omit<GuardedRequest, 'maxBytes' | 'maxRedirects'>,
+): Promise<GuardedStream> {
+  const url = parseGuardedUrl(rawUrl, options.requireHttps);
+  if (!isAllowedPort(url)) throw new GuardError('blocked', PORT_MESSAGE);
+  const target = await resolveChecked(url.hostname, options.allowPrivate === true);
+  const { res } = await connect(
+    url,
+    target,
+    options.method,
+    options.headers ?? {},
+    options.body,
+    options.timeoutMs,
+  );
+  return { status: res.statusCode ?? 0, headers: res.headers, body: res };
 }
 
 /**
@@ -255,15 +352,36 @@ export async function guardedRequest(
   options: GuardedRequest,
 ): Promise<GuardedResponse> {
   let url = parseGuardedUrl(rawUrl, options.requireHttps);
+  let current = options;
   for (let hop = 0; ; hop += 1) {
+    if (!isAllowedPort(url)) throw new GuardError('blocked', PORT_MESSAGE);
     const target = await resolveChecked(url.hostname, options.allowPrivate === true);
-    const response = await once(url, target, options);
+    const response = await once(url, target, current);
     const location = response.headers['location'];
     if (response.status >= 300 && response.status < 400 && typeof location === 'string') {
       if (hop >= options.maxRedirects) {
         throw new GuardError('network', 'The address redirected too many times.');
       }
-      url = parseGuardedUrl(new URL(location, url).href, options.requireHttps);
+      const next = parseGuardedUrl(new URL(location, url).href, options.requireHttps);
+      // Keys, tokens and cookies never follow a redirect to another place.
+      const sameOrigin = next.origin === url.origin;
+      const changesMethod = [301, 302, 303].includes(response.status) && current.method !== 'GET';
+      current = {
+        ...current,
+        headers: sameOrigin ? (current.headers ?? {}) : withoutCredentials(current.headers),
+        ...(changesMethod ? { method: 'GET' as const } : {}),
+      };
+      if (changesMethod) {
+        const rest = { ...current };
+        delete rest.body;
+        current = {
+          ...rest,
+          headers: Object.fromEntries(
+            Object.entries(current.headers ?? {}).filter(([n]) => !/^content-/i.test(n)),
+          ),
+        };
+      }
+      url = next;
       continue;
     }
     return response;
