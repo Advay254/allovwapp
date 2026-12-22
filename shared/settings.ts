@@ -20,6 +20,11 @@ export const SecuritySettingsSchema = Type.Object(
     userPerMinute: int(30, 100_000, 'Requests per minute for one signed in dashboard user.'),
     apiKeyPerMinute: int(30, 100_000, 'Requests per minute for one API key.'),
     sessionSendPerMinute: int(1, 10_000, 'Messages a single session may accept per minute.'),
+    heavyPerMinute: int(
+      1,
+      600,
+      'Most heavy actions (AI, tools, uploads, flow tests) one person or key may start in a minute.',
+    ),
   },
   { additionalProperties: false },
 );
@@ -265,6 +270,7 @@ export const SETTINGS_DEFAULTS: Settings = {
     userPerMinute: 600,
     apiKeyPerMinute: 600,
     sessionSendPerMinute: 30,
+    heavyPerMinute: 20,
   },
   messaging: {
     duplicateWindowSeconds: 60,
