@@ -1,7 +1,8 @@
 import { AwsClient } from 'aws4fetch';
 import type { Settings } from '@allov/shared';
 import { AppError } from '../lib/app-error.js';
-import { GuardError, assertPublicUrl } from '../lib/net-guard.js';
+import { Readable } from 'node:stream';
+import { GuardError, assertPublicUrl, guardedStream } from '../lib/net-guard.js';
 import type { AppContext } from '../lib/context.js';
 import { getSettings } from '../settings/settings-store.js';
 
@@ -31,7 +32,11 @@ function base(settings: Settings['storage']): string {
 const objectUrl = (root: string, key: string): string =>
   `${root}/${key.split('/').map(encodeURIComponent).join('/')}`;
 
-export function makeBucket(settings: Settings['storage'], secret: string): Bucket {
+export function makeBucket(
+  settings: Settings['storage'],
+  secret: string,
+  allowPrivate = false,
+): Bucket {
   const client = new AwsClient({
     accessKeyId: settings.accessKeyId,
     secretAccessKey: secret,
@@ -43,16 +48,40 @@ export function makeBucket(settings: Settings['storage'], secret: string): Bucke
   // slow phone for as long as it needs.
   const call = async (
     key: string,
-    init: RequestInit,
+    init: { method: string; headers?: Record<string, string>; body?: Blob | Uint8Array },
     timeoutMs = TIMEOUT_MS,
   ): Promise<Response> => {
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), timeoutMs);
-    try {
-      return await client.fetch(objectUrl(root, key), { ...init, signal: abort.signal });
-    } finally {
-      clearTimeout(timer);
+    const body =
+      init.body === undefined
+        ? undefined
+        : Buffer.from(init.body instanceof Blob ? await init.body.arrayBuffer() : init.body);
+    const url = objectUrl(root, key);
+    const signed = await client.sign(url, {
+      method: init.method,
+      ...(init.headers ? { headers: init.headers } : {}),
+      ...(body ? { body: new Uint8Array(body) } : {}),
+    });
+    // The checked address is the one that is used, and a redirect is never followed.
+    const answer = await guardedStream(url, {
+      method: init.method as 'GET' | 'PUT' | 'DELETE',
+      headers: Object.fromEntries(signed.headers.entries()),
+      ...(body ? { body } : {}),
+      timeoutMs,
+      requireHttps: false,
+      allowPrivate,
+    });
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(answer.headers)) {
+      if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
     }
+    if ([204, 205, 304].includes(answer.status)) {
+      answer.body.destroy();
+      return new Response(null, { status: answer.status, headers });
+    }
+    return new Response(Readable.toWeb(answer.body) as ReadableStream, {
+      status: answer.status,
+      headers,
+    });
   };
   return {
     async put(key, data, mimetype) {
