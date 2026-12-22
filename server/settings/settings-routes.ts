@@ -20,6 +20,19 @@ import { purgeData } from '../system/system-purge.js';
 import { listAiModels, testAi } from './settings-ai.js';
 import { getSettings } from './settings-store.js';
 
+/** Settings that only the owner may change, and settings that an admin may change too. Everything else (flow secrets) is open to developers. */
+const OWNER_ONLY = ['security', 'storage', 'storageSecretAccessKey', 'ai', 'aiApiKey', 'mcp'];
+const OWNER_OR_ADMIN = ['messaging', 'retention', 'flows', 'tools', 'cobaltApiKey', 'thenaApiKey'];
+
+export function requireSettingsRole(role: string | null | undefined, keys: string[]): void {
+  if (keys.some((key) => OWNER_ONLY.includes(key)) && role !== 'owner') {
+    throw new AppError('forbidden');
+  }
+  if (keys.some((key) => OWNER_OR_ADMIN.includes(key)) && role !== 'owner' && role !== 'admin') {
+    throw new AppError('forbidden');
+  }
+}
+
 export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): void {
   const r = app.withTypeProvider<TypeBoxTypeProvider>();
   const guard = authenticatePrincipal(ctx);
@@ -44,15 +57,7 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
     async (request) => {
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
-      if (
-        (request.body.tools ||
-          request.body.cobaltApiKey !== undefined ||
-          request.body.thenaApiKey !== undefined) &&
-        principal.role !== 'owner' &&
-        principal.role !== 'admin'
-      ) {
-        throw new AppError('forbidden');
-      }
+      requireSettingsRole(principal.role, Object.keys(request.body));
       if (request.body.ai?.allowPrivateNetwork === true) {
         const now = await store.forWorkspace(principal.workspaceId);
         if (!now.ai.allowPrivateNetwork) {
@@ -105,6 +110,7 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
     async (request) => {
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
+      requireSettingsRole(principal.role, ['storage']);
       return testStorage(ctx, principal.workspaceId);
     },
   );
@@ -126,6 +132,7 @@ export function registerSettingsRoutes(app: FastifyInstance, ctx: AppContext): v
     async (request) => {
       const principal = requirePrincipal(request);
       requireUserWriter(principal);
+      requireSettingsRole(principal.role, ['ai']);
       return testAi(ctx, principal.workspaceId);
     },
   );
