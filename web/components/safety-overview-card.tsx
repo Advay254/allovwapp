@@ -37,7 +37,7 @@ export function SafetyOverviewCard() {
               <li key={s.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
-                    className="font-semibold text-link underline"
+                    className="inline-flex min-h-11 min-w-11 items-center font-semibold text-link underline"
                     to={`${prefix}/sessions/${s.id}`}
                   >
                     {s.name}
