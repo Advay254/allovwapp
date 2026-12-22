@@ -15,7 +15,8 @@ AllovWapp, by Allovity, is a self-hosted WhatsApp gateway. It links your own num
 - [docs/ROLES.md](docs/ROLES.md) and [docs/MEMBERS.md](docs/MEMBERS.md): team members, roles and guests.
 - [docs/NUMBER-SAFETY.md](docs/NUMBER-SAFETY.md) and [docs/DELETED-MESSAGES.md](docs/DELETED-MESSAGES.md).
 - [docs/MCP.md](docs/MCP.md), [n8n/README.md](n8n/README.md) and [docs/FLOWS.md](docs/FLOWS.md): automation.
-- [docs/DOCKER.md](docs/DOCKER.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/DATABASE.md](docs/DATABASE.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- [docs/DOCKER.md](docs/DOCKER.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/DATABASE.md](docs/DATABASE.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/ROUTES.md](docs/ROUTES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- [CHANGELOG.md](CHANGELOG.md), [docs/RELEASE.md](docs/RELEASE.md), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) (how to report a problem) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## The short version
 

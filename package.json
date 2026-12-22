@@ -1,6 +1,6 @@
 {
   "name": "allovwapp",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "AllovWapp by Allovity. One gateway. Every integration.",
   "type": "module",
@@ -23,7 +23,8 @@
     "test": "npm run test -w @allov/server && npm run test -w @allov/web",
     "postinstall": "npm run build",
     "landing:docs": "node scripts/landing-docs.mjs",
-    "docs:check": "node scripts/check-docs.mjs"
+    "docs:check": "node scripts/check-docs.mjs",
+    "notices": "node scripts/third-party-notices.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.17.0",
