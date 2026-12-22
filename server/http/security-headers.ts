@@ -40,6 +40,8 @@ export function applySecurityHeaders(reply: FastifyReply, config: AppConfig, url
   const path = url.split('?')[0] ?? '';
   if (isPrivatePath(path, config.adminPath)) {
     reply.header('X-Robots-Tag', 'noindex, nofollow');
+    // No other website may embed a response of the API or the dashboard.
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
     if (!reply.hasHeader('cache-control')) reply.header('Cache-Control', 'no-store');
   }
 }

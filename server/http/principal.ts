@@ -45,6 +45,10 @@ export function keyPrefixOf(key: string): string {
  * Route hook for the gateway API. A Bearer API key wins when present. Otherwise the dashboard
  * cookie and CSRF rules apply unchanged (the existing authenticate hook runs).
  */
+/** Actions that cost real work: AI, the tools, uploads, media and flow tests. They get a lower limit of their own. */
+const HEAVY =
+  /\/(tools|settings\/(ai|storage|tools)|messages\/upload|media|flows\/import|flows\/[^/]+\/(test|watch))(\/|$|\?)/i;
+
 export function authenticatePrincipal(ctx: AppContext) {
   const cookieAuth = authenticate(ctx);
   const settings = getSettings(ctx);
@@ -61,6 +65,9 @@ export function authenticatePrincipal(ctx: AppContext) {
       }
       const key = request.principal.keyId ?? '';
       enforce(reply, limiter.hit(`key:${key}`, security.apiKeyPerMinute));
+      if (HEAVY.test(request.url)) {
+        enforce(reply, limiter.hit(`heavy:key:${key}`, security.heavyPerMinute));
+      }
       return;
     }
     if (!request.cookies || Object.keys(request.cookies).length === 0) {
@@ -75,6 +82,12 @@ export function authenticatePrincipal(ctx: AppContext) {
     // A new member or a reset password: only the password change is allowed until it is done.
     if (auth.mustChangePassword) throw new AppError('password_change_required');
     enforce(reply, limiter.hit(`user:${auth.userId}`, settings.instance().security.userPerMinute));
+    if (HEAVY.test(request.url)) {
+      enforce(
+        reply,
+        limiter.hit(`heavy:user:${auth.userId}`, settings.instance().security.heavyPerMinute),
+      );
+    }
     const db = ctx.database.db;
     const asked = request.headers[WORKSPACE_HEADER.toLowerCase()];
     let workspaceId: string | undefined;

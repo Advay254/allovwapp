@@ -64,6 +64,9 @@ export function enforce(reply: FastifyReply, result: RateResult): void {
   reply.header('RateLimit-Remaining', String(result.remaining));
   reply.header('RateLimit-Reset', String(result.resetSeconds));
   if (!result.allowed) {
-    throw new AppError('rate_limited', { headers: { 'Retry-After': String(result.resetSeconds) } });
+    throw new AppError('rate_limited', {
+      message: `Too many requests. Slow down and try again in ${result.resetSeconds} seconds.`,
+      headers: { 'Retry-After': String(result.resetSeconds) },
+    });
   }
 }
