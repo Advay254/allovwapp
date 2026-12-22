@@ -33,6 +33,7 @@ export function registerWorkspaceRoutes(app: FastifyInstance, ctx: AppContext): 
       },
     },
     async (request) => {
+      // rule: owner or admin (checked in renameWorkspace)
       const auth = requireAuth(request);
       const db = ctx.database.db;
       const { workspace, previousName } = await renameWorkspace(
