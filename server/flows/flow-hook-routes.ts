@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { getSettings } from '../settings/settings-store.js';
 import type { FastifyInstance } from 'fastify';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { flows } from '../db/schema.js';
@@ -31,7 +32,12 @@ export function registerFlowHookRoutes(app: FastifyInstance, ctx: AppContext): v
           },
         });
       if (!UUID.test(id) || token.length > 100 || !ctx.database.isReady()) return notFound();
-      const hit = limiter.hit(`flowhook:${id}`, 120);
+      // Per address first, so one caller cannot use up a flow's limit or try tokens at speed.
+      const byIp = limiter.hit(
+        `flowhook-ip:${request.ip}`,
+        getSettings(ctx).instance().security.apiKeyPerMinute,
+      );
+      const hit = byIp.allowed ? limiter.hit(`flowhook:${id}`, 120) : byIp;
       if (!hit.allowed) {
         reply.header('Retry-After', String(hit.resetSeconds));
         return reply.status(429).send({
