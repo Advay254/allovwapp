@@ -11,7 +11,9 @@ Order, highest first: owner, admin, developer, read only, guest. A member manage
 | Connect, disconnect, delete sessions                                  | yes   | yes     | no        | no        | no                           |
 | Manage developers, read only members, guests                          | yes   | yes     | no        | no        | no                           |
 | Create or remove admins, transfer ownership                           | yes   | no      | no        | no        | no                           |
-| Storage and AI credentials, security settings                         | yes   | no      | no        | no        | no                           |
+| Storage, AI, security and MCP settings                                | yes   | no      | no        | no        | no                           |
+| Sending rules, retention, flows and tools settings                    | yes   | yes     | no        | no        | no                           |
+| Flow secrets                                                          | yes   | yes     | yes       | no        | no                           |
 | Destructive actions (own password)                                    | yes   | yes     | no        | no        | no                           |
 | Members, API keys, Settings values, exports, files, live event stream | yes   | by role | by role   | no        | never                        |
 
@@ -28,6 +30,14 @@ Order, highest first: owner, admin, developer, read only, guest. A member manage
 
 Owners and admins see a Guests card on the Members page: label, who invited, when access ends, last seen, and Revoke now. The invite form takes a label and an expiry and shows the link and the code once, each with a copy button. The link carries the code after the `#` sign, so it is not sent to the server as part of a URL. A guest sees a banner on every page with the time access ends. Settings, API keys, Members and Tools are not shown to guests, and the server refuses them as well. Masked values are shown blurred.
 
-## Known limits
+## Ownership
 
-Masking is by field name on the server and blurring is applied on the chat, Messages and session screens. Other screens show the plain placeholder. The field list has not been checked route by route.
+There is exactly one owner. The owner can hand ownership to an active admin from the Members page (Make owner). It asks for the owner's password, the admin becomes the owner and the previous owner becomes an admin. Nobody can assign the owner or guest role in any other way, and nobody can change, disable, remove or reset the owner.
+
+## Guests and every route
+
+A guest is refused for anything except reading, and for credentials, people, settings, the activity log, webhooks, exports, files and the live stream. This check runs in the shared sign-in check, so a route cannot forget it. Values the server replaced by a placeholder are blurred on every screen.
+
+## Permission check
+
+`server/test/permissions.test.ts` signs in as each role and checks a list of routes against the table above. Add a route to its list when you add a route with a new rule.

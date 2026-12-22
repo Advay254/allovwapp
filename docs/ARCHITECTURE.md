@@ -16,9 +16,11 @@ The server starts listening immediately and connects to the database in the back
 Nothing sits deeper than two levels below the repository root.
 
 ```
-server/   config  db  http  lib  auth  workspaces  audit  system  provider  sessions  messages  chats  statuses  automation  metrics  settings  storage  events  webhooks  keys  test
+server/   config  db  http  lib  auth  workspaces  audit  system  provider  sessions  messages  chats  statuses  automation  metrics  settings  storage  events  webhooks  keys  members  flows  mcp  tools  test
 web/      pages  components  lib  styles  public  test
 shared/   constants, error codes and TypeBox schemas used by both sides
+landing/  the public page (plain HTML, no build step)
+scripts/  small maintenance scripts (docs check, notices, landing docs)
 ```
 
 ## Module rules
@@ -135,6 +137,15 @@ Shared code in `shared/flow-*.ts` holds the step catalogue, the template reader,
 - **MCP** (`server/mcp`): a stateless Streamable HTTP endpoint. Each tool is a REST call (`mcp-tools-*.ts`) made in process with `app.inject` and the caller's own key, so scopes, validation, rate limits and audit are not duplicated. An internal header with a random per process value marks these calls so audit entries get `source: mcp`. Tool input is checked with TypeBox before the call. Challenge material and one time secrets are removed from results by each tool's `clean` function.
 - **Live run view**: the editor calls `POST /flows/:id/watch`, which stores a short lived row in `flow_watchers`. Any process running a flow reads it (cached for 1.5 seconds). While a flow is watched, the engine writes step states to `flow_progress`, and the editor reads `GET /flows/:id/progress` every second. A pruning step in the hourly sweep removes old rows. Pushed event notices still work in the same process.
 - **Last run**: `flow_last_runs` has one row per flow, written when a live run finishes. It feeds the Flows list and the Overview card.
+
+## Release 1.6.0
+
+- **One schema file.** `server/db/schema-sync.ts` replaces the migration files. Section A creates what is missing and never alters; Section B is an ordered list of one-time steps recorded in `schema_steps`. See [DATABASE.md](DATABASE.md).
+- **Guests.** A guest is a user with the `guest` role and one row in `guest_invites` that holds the hash of its code and its expiry. The shared sign in check (`http/auth-hook.ts`) refuses a guest for everything except reading and for credentials, people, settings, the activity log, webhooks, exports, files and streams. `members/guest-mask.ts` replaces sensitive fields in every response to a guest.
+- **Number safety.** `messages/send-pacing.ts` holds the pure rules (caps, warm-up, slowdown, pause) and reads real counts from `messages`. The send loop in `message-engine.ts` calls it before every send. State that has to survive a restart is kept in `system_meta` under `warmup:`, `slowed:`, `paused:` and `keepdeleted:` keys, and the events `session.slowed_down` and `session.paused` are sent when a state changes.
+- **Deleted message recovery.** `messages/message-deleted.ts` decides per session or per workspace whether the content of a deleted message is kept, counts it and purges it. Kept files expire with the normal retention.
+- **Outgoing requests.** `lib/net-guard.ts` makes every outgoing request to an address someone typed, including the bucket client. See [SECURITY.md](SECURITY.md).
+- **Route permissions.** `server/test/route-permissions.test.ts` checks every route and writes [ROUTES.md](ROUTES.md).
 
 ## Files
 
