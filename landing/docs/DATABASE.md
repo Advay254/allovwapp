@@ -12,7 +12,7 @@ Renames, type changes, drops and data rewrites go at the end of `steps` with a n
 
 ## Destructive steps
 
-There are none yet. A future one needs a database backup first and must say so in its comment. `messages.media_data` is kept: the retention job still uses it to move files stored by older versions into the bucket.
+One step removes columns: `2026-12-drop-legacy-send-columns` drops `messages.send_class`, `messages.fingerprint` and one old index. Release 1.2.0 already dropped them, so it only acts on a database that never ran that release, and nothing reads them. A future one needs a database backup first and must say so in its comment. `messages.media_data` is kept: the retention job still uses it to move files stored by older versions into the bucket.
 
 ## The startup log
 

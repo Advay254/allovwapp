@@ -25,10 +25,10 @@ Contributions are licensed under the same license, and contributors let the proj
 
 ## Licences of the dependencies
 
-A scan of the production dependencies (638 packages, run on this release) found mostly MIT, ISC, Apache-2.0, BSD and BlueOak licences. These need your attention if you distribute a copy of the software or a Docker image:
+`THIRD_PARTY_NOTICES.md` in the repository root lists every production dependency with its version and licence, generated from the real dependency tree by `npm run notices`. Most are MIT, ISC, Apache-2.0, BSD or BlueOak. These need your attention if you distribute a copy of the software or a Docker image:
 
-- `@ffmpeg-installer/linux-x64` (GPLv3) and `@ffmpeg-installer/ffmpeg` (LGPL-2.1): a separate ffmpeg program that the service starts as its own process. If you distribute an image that contains it, you must follow the GPL terms for that program, including offering its source.
-- `node-webpmux` (LGPL-3.0-or-later) and `@img/sharp-libvips-*` (LGPL-3.0-or-later): used as libraries. Keep their licence texts with what you distribute.
+- `@ffmpeg-installer/linux-x64` (GPLv3) and `@ffmpeg-installer/ffmpeg` (LGPL-2.1): a separate ffmpeg program, a 2018 build, that the service starts as its own process. If you distribute something that contains it, follow the GPL for that program, including offering its source. To avoid shipping it, install your own ffmpeg and set `FFMPEG_PATH`. A current system ffmpeg is also the safer choice, because the bundled build is old.
+- `node-webpmux` (LGPL-3.0-or-later) and the `@img/sharp-*` packages with libvips (LGPL-3.0-or-later): unmodified, installed from npm and replaceable. Keep their licence texts with what you distribute.
 - `@fontsource/*` (OFL-1.1) and `caniuse-lite` (CC-BY-4.0): fonts and data. Keep their notices.
 
 Running the service for yourself does not trigger these duties. This is a summary, not legal advice.

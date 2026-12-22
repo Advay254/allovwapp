@@ -91,3 +91,7 @@ Group messages are stored with the group as the chat and typing indicators are o
 ## One person, one chat
 
 A chat is kept under the phone address whenever the pair of phone and private (`@lid`) address is known. Pairs come from contact events, the library's mapping events and message keys. When a pair is learned, and once an hour, older duplicate chats are merged, including stored messages, statuses and view once captures. A group's subject and size are read at most every six hours and on group events.
+
+## Number safety and deleted messages (1.6.0)
+
+Sends leave in a pace that depends on caps, warm-up, slowdown and pause, described in [NUMBER-SAFETY.md](NUMBER-SAFETY.md). When a person deletes a message for everyone, the message is kept and marked, unless the setting is off, described in [DELETED-MESSAGES.md](DELETED-MESSAGES.md). The webhook events `session.slowed_down` and `session.paused` and the extra fields on `message.deleted` are listed in [API.md](API.md).

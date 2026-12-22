@@ -11,7 +11,9 @@ Order, highest first: owner, admin, developer, read only, guest. A member manage
 | Connect, disconnect, delete sessions                                  | yes   | yes     | no        | no        | no                           |
 | Manage developers, read only members, guests                          | yes   | yes     | no        | no        | no                           |
 | Create or remove admins, transfer ownership                           | yes   | no      | no        | no        | no                           |
-| Storage and AI credentials, security settings                         | yes   | no      | no        | no        | no                           |
+| Storage, AI, security and MCP settings                                | yes   | no      | no        | no        | no                           |
+| Sending rules, retention, flows and tools settings                    | yes   | yes     | no        | no        | no                           |
+| Flow secrets                                                          | yes   | yes     | yes       | no        | no                           |
 | Destructive actions (own password)                                    | yes   | yes     | no        | no        | no                           |
 | Members, API keys, Settings values, exports, files, live event stream | yes   | by role | by role   | no        | never                        |
 
