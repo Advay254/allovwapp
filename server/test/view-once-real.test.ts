@@ -66,6 +66,7 @@ vi.mock('../storage/storage-s3.js', async (original) => {
           publicBaseUrl: '',
         },
         'secret',
+        true,
       ),
   };
 });

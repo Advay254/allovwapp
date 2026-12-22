@@ -137,6 +137,24 @@ suite('permission matrix and ownership (real database)', () => {
     }
   });
 
+  it('settings are split by role: owner only for storage, AI and security, admin for sending rules, developer for flow secrets', async () => {
+    const patch = (role: Role, body: unknown) => call(role, 'PATCH', '/settings', body);
+    expect(await patch('developer', { storage: { endpoint: 'https://example.com' } })).toBe(403);
+    expect(await patch('developer', { aiApiKey: 'sk-test-12345678901234567890' })).toBe(403);
+    expect(await patch('developer', { security: { signInPerMinute: 100 } })).toBe(403);
+    expect(await patch('developer', { messaging: { perDayCap: 5000 } })).toBe(403);
+    expect(await patch('admin', { storage: { endpoint: 'https://example.com' } })).toBe(403);
+    expect(await patch('admin', { security: { signInPerMinute: 100 } })).toBe(403);
+    expect(await patch('admin', { mcp: { enabled: false } })).toBe(403);
+    expect(await patch('read_only', { flowSecrets: { A: 'b' } })).toBe(403);
+    expect(await patch('guest', { flowSecrets: { A: 'b' } })).toBe(403);
+    expect(await patch('admin', { messaging: { perDayCap: 2000 } })).toBeLessThan(300);
+    expect(await patch('developer', { flowSecrets: { TEST_SECRET: 'value-123' } })).toBeLessThan(
+      300,
+    );
+    expect(await patch('owner', { security: { signInPerMinute: 20 } })).toBeLessThan(300);
+  });
+
   it('read only members and guests cannot change anything', async () => {
     for (const role of ['read_only', 'guest'] as const) {
       expect(await call(role, 'POST', '/sessions', { name: 'x' })).toBe(403);

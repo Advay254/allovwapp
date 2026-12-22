@@ -26,7 +26,8 @@ interface Template {
 }
 
 // The templates live in the dashboard. The path is built so the server build does not include them.
-const source = ['..', '..', 'web', 'flows', 'flow-templates.ts'].join('/');
+const source = new URL(['..', '..', 'web', 'flows', 'flow-templates.ts'].join('/'), import.meta.url)
+  .href;
 const { FLOW_TEMPLATES } = (await import(source)) as { FLOW_TEMPLATES: Template[] };
 
 const suite = TEST_DB ? describe : describe.skip;

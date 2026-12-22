@@ -4,7 +4,7 @@ import { SETTINGS_DEFAULTS } from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
 import { removeChatMediaBefore } from '../messages/message-media-store.js';
 import { pacingFor, syncPacingState } from '../messages/send-pacing.js';
-import { TEST_DB, startFresh, stop } from './helpers.js';
+import { OWNER, TEST_DB, authed, login, startFresh, stop } from './helpers.js';
 
 const rules = SETTINGS_DEFAULTS.messaging;
 const calm = { minute: 0, hour: 0, day: 0, recentSent: 0, recentFailed: 0 };
@@ -73,5 +73,44 @@ suite('safety events and retention (real database)', () => {
     ).rows[0];
     expect(row.media_key).toBeNull();
     expect(row.deleted_at).not.toBeNull();
+  });
+});
+
+suite('the safety route reports every state (real database)', () => {
+  let ctx: AppContext;
+  let app: FastifyInstance;
+  let sessionId = '';
+  beforeAll(async () => {
+    ({ ctx, app } = await startFresh());
+    const workspaceId = (await ctx.database.pool.query('select id from allov.workspaces limit 1'))
+      .rows[0].id;
+    sessionId = (
+      await ctx.database.pool.query(
+        `insert into allov.sessions (workspace_id, name, linked_at) values ($1,'s', now()) returning id`,
+        [workspaceId],
+      )
+    ).rows[0].id;
+    await ctx.database.pool.query(
+      `insert into allov.messages (workspace_id, session_id, direction, chat_id, type, status, text, sent_at, updated_at)
+       select $1, $2, 'outbound', 'c' || g, 'text', 'failed', 'x', now(), now() from generate_series(1, 12) g`,
+      [workspaceId, sessionId],
+    );
+  });
+  afterAll(() => stop(ctx, app));
+  it('shows paused and slowed down when most recent sends failed', async () => {
+    const owner = await login(app, OWNER.username, OWNER.password);
+    const r = await app.inject({
+      method: 'GET',
+      url: `/api/v1/sessions/${sessionId}/safety`,
+      headers: authed(owner),
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ paused: true, slowedDown: true, warmup: null });
+    const overview = await app.inject({
+      method: 'GET',
+      url: '/api/v1/safety/overview',
+      headers: authed(owner),
+    });
+    expect((overview.json() as { items: { paused: boolean }[] }).items[0]?.paused).toBe(true);
   });
 });
