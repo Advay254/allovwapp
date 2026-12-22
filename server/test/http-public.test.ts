@@ -50,7 +50,9 @@ describe('public routes', () => {
   it('serves the public page with title, description, canonical and Open Graph tags', async () => {
     const res = await app.inject({ url: '/' });
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('<title>AllovWapp: One gateway. Every integration.</title>');
+    expect(res.body).toContain(
+      '<title>AllovWapp: a self-hosted WhatsApp gateway with a REST API and dashboard</title>',
+    );
     expect(res.body).toContain('rel="canonical" href="https://allov.example/"');
     expect(res.body).toContain('property="og:title"');
     expect(res.body).toContain('name="description"');
@@ -85,7 +87,7 @@ describe('public routes', () => {
   it('sends strict security headers', async () => {
     const res = await app.inject({ url: '/' });
     const csp = String(res.headers['content-security-policy']);
-    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("script-src 'sha256-");
     expect(csp).not.toContain('unsafe-inline');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-frame-options']).toBe('DENY');

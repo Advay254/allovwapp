@@ -28,7 +28,8 @@ export function isPrivatePath(path: string, adminPath: string): boolean {
 }
 
 export function applySecurityHeaders(reply: FastifyReply, config: AppConfig, url: string): void {
-  reply.header('Content-Security-Policy', CSP);
+  // The landing page sets its own policy first.
+  if (!reply.hasHeader('Content-Security-Policy')) reply.header('Content-Security-Policy', CSP);
   reply.header('X-Content-Type-Options', 'nosniff');
   reply.header('X-Frame-Options', 'DENY');
   reply.header('Referrer-Policy', 'no-referrer');

@@ -3,6 +3,7 @@ import { APP_VERSION, DASHBOARD_PATHS } from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
 import { getSettings } from '../settings/settings-store.js';
 import { enforce, limiter } from './rate-limit.js';
+import { loadLanding } from './landing.js';
 import type { Spa } from './spa.js';
 
 const PUBLIC_FILES = [
@@ -61,15 +62,16 @@ export function registerPublicRoutes(
       );
   });
 
+  const landing = loadLanding(config.baseUrl);
+
   app.get('/', async (request, reply) => {
     enforce(
       reply,
       limiter.hit(`public:${request.ip}`, getSettings(ctx).instance().security.publicPerMinute),
     );
-    return reply
-      .type('text/html; charset=utf-8')
-      .header('cache-control', 'public, max-age=300')
-      .send(spa.publicPage());
+    reply.type('text/html; charset=utf-8').header('cache-control', 'public, max-age=300');
+    if (landing) reply.header('Content-Security-Policy', landing.csp);
+    return reply.send(landing?.html ?? spa.publicPage());
   });
 
   const serveDashboard = async (_request: unknown, reply: import('fastify').FastifyReply) =>
