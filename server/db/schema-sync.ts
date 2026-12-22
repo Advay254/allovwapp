@@ -882,6 +882,13 @@ begin
 end $$`,
   },
   {
+    // Release 1.2.0 dropped these unused columns and this index. A database that never saw that
+    // release still has them. Both columns were only ever read by code that no longer exists.
+    id: '2026-12-drop-legacy-send-columns',
+    sql: `alter table allov.messages drop column if exists send_class, drop column if exists fingerprint;
+drop index if exists allov.messages_session_created_idx`,
+  },
+  {
     // Relaxes a constraint only. No data changes.
     id: '2026-12-webhook-payload-nullable',
     sql: `alter table allov.webhook_deliveries alter column payload drop not null`,
