@@ -19,6 +19,7 @@ import { registerMessageActionRoutes } from '../messages/message-action-routes.j
 import { registerMessageRoutes } from '../messages/message-routes.js';
 import { auditSource } from '../audit/audit-service.js';
 import { MCP_INTERNAL_HEADER, MCP_INTERNAL_TOKEN } from '../mcp/mcp-server.js';
+import { registerMediaLinkRoutes } from '../media/media-link-routes.js';
 import { registerMcpRoutes } from '../mcp/mcp-routes.js';
 import { maskForGuest } from '../members/guest-mask.js';
 import { registerDeletedRoutes } from '../messages/message-deleted-routes.js';
@@ -139,6 +140,7 @@ export async function buildApp(
 
   await registerDocsRoutes(app, ctx);
   registerFlowHookRoutes(app, ctx);
+  registerMediaLinkRoutes(app, ctx);
   registerMcpRoutes(app, ctx);
   registerPublicRoutes(app, ctx, spa, webDist);
 

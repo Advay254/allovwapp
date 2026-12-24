@@ -11,8 +11,8 @@ import {
   OkSchema,
   WebhookTokenResultSchema,
 } from '@allov/shared';
-import { requireConfirmation } from '../http/confirm-guard.js';
-import { requirePrincipal } from '../http/principal.js';
+import { requireConfirmation, requireKeyConfirmation } from '../http/confirm-guard.js';
+import { authorize, requirePrincipal } from '../http/principal.js';
 import type { AppContext } from '../lib/context.js';
 import { touchWatch } from './flow-progress.js';
 import { flowEngineOf } from './flow-index.js';
@@ -144,7 +144,8 @@ export function registerFlowActionRoutes(app: FastifyInstance, ctx: AppContext):
     },
   );
 
-  // Dashboard only, on purpose. The public API has no delete endpoint for flows.
+  // A person confirms with their password. A key with flows:write repeats the id as ?confirm=.
+  // Either way the flow must be archived first.
   app.withTypeProvider<TypeBoxTypeProvider>().delete(
     '/flows/:id',
     {
@@ -153,7 +154,12 @@ export function registerFlowActionRoutes(app: FastifyInstance, ctx: AppContext):
     },
     async (request) => {
       const p = requirePrincipal(request);
-      requireConfirmation(request, p, 'flow.delete', request.params.id);
+      if (p.kind === 'key') {
+        authorize(p, 'flows:write', true);
+        requireKeyConfirmation(request, request.params.id);
+      } else {
+        requireConfirmation(request, p, 'flow.delete', request.params.id);
+      }
       const name = await deleteFlow(ctx, p.workspaceId, request.params.id);
       await audit(request, p, 'flow.deleted', request.params.id, { name });
       return { ok: true as const };

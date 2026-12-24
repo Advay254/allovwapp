@@ -119,7 +119,11 @@ interface Target {
 
 /** Never reachable, even when an operator allows a private network: metadata and reserved ranges. */
 function isNeverAllowed(address: string): boolean {
-  const v4 = ipv4Parts(address.replace(/^::ffff:/i, ''));
+  // An IPv4 mapped address may be written in hex (::ffff:a9fe:a9fe), so read its numbers.
+  const g = isIP(address) === 6 ? parseIPv6(address) : null;
+  const mapped = g && g.slice(0, 5).every((n) => n === 0) && g[5] === 0xffff;
+  const [hi = 0, lo = 0] = mapped ? g.slice(6) : [];
+  const v4 = ipv4Parts(mapped ? `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}` : address);
   if (v4) {
     const [a = 0, b = 0] = v4;
     const [, , c = 0, d = 0] = v4;

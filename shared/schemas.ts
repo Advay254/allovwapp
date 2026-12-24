@@ -1,6 +1,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import {
   API_KEY_SCOPES,
+  KEY_LIMITS,
   LINK_METHODS,
   LINK_STATES,
   MESSAGE_STATUSES,
@@ -233,10 +234,20 @@ export const SessionEventsSchema = Type.Object({
 
 // API keys -------------------------------------------------------------------------------------
 
+export const MediaLinkSchema = Type.Object({
+  /** Works without a login until expiresAt. Treat it like a password for this one file. */
+  url: Type.String(),
+  expiresAt: Iso,
+  fileName: Type.String(),
+  mimetype: NullableString,
+  size: NullableInt,
+});
+
 export const ApiKeyCreateBodySchema = Type.Object(
   {
     name: Type.String({ minLength: 1, maxLength: 60 }),
     scopes: Type.Array(ScopeSchema, { minItems: 1, maxItems: API_KEY_SCOPES.length }),
+    expiresInDays: Type.Optional(Type.Integer({ minimum: 1, maximum: KEY_LIMITS.maxExpiryDays })),
   },
   { additionalProperties: false },
 );
@@ -251,6 +262,10 @@ export const ApiKeySchema = Type.Object({
   createdAt: Iso,
   /** The member who created the key, when known. */
   createdBy: NullableString,
+  /** Null means the key does not expire. */
+  expiresAt: NullableIso,
+  /** Set when another API key created this one. */
+  createdByKeyId: NullableString,
 });
 export const ApiKeyListSchema = Type.Object({ items: Type.Array(ApiKeySchema) });
 export const ApiKeyCreatedSchema = Type.Object({

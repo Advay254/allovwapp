@@ -62,9 +62,10 @@ describe('addresses that are never reachable', () => {
       'http://100.100.100.200/',
       'http://[::ffff:169.254.169.254]/',
     ]) {
-      await expect(guardedRequest(url, { ...base, allowPrivate: true })).rejects.toBeInstanceOf(
-        GuardError,
-      );
+      // "blocked", not just any failure: an address that does not answer would hide a hole.
+      await expect(guardedRequest(url, { ...base, allowPrivate: true })).rejects.toMatchObject({
+        code: 'blocked',
+      });
     }
   });
 });

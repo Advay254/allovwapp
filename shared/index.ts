@@ -11,6 +11,7 @@ export * from './schemas-webhooks.js';
 export * from './schemas-members.js';
 export * from './automation.js';
 export * from './flow-nodes.js';
+export * from './flow-node-schema.js';
 export * from './flow-tool-catalog.js';
 export * from './flow-pattern.js';
 export * from './flow-template.js';

@@ -6,6 +6,7 @@ import { FormatRegistry } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { API_PREFIX, APP_VERSION, ERROR_CODES, type ApiKeyScope } from '@allov/shared';
 import { FLOW_TOOLS } from './mcp-tools-flows.js';
+import { ADMIN_TOOLS } from './mcp-tools-admin.js';
 import { GATEWAY_TOOLS } from './mcp-tools-gateway.js';
 import type { McpTool, RestCall } from './mcp-types.js';
 
@@ -13,7 +14,7 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 // Tool inputs are checked with TypeBox. It does not know the uuid format until it is told.
 if (!FormatRegistry.Has('uuid')) FormatRegistry.Set('uuid', (v) => UUID.test(v));
 
-const TOOLS: McpTool[] = [...GATEWAY_TOOLS, ...FLOW_TOOLS];
+const TOOLS: McpTool[] = [...GATEWAY_TOOLS, ...FLOW_TOOLS, ...ADMIN_TOOLS];
 const MAX_OUTPUT = 100_000;
 
 /** Marks a request made by this MCP layer. The value is random per process and never leaves it. */
@@ -68,6 +69,14 @@ export function buildMcpServer(app: FastifyInstance, caller: McpCaller): Server 
     tools: visible.map((t) => ({
       name: t.name,
       description: t.description,
+      // Hints for the client, from the tool name. The REST API still enforces every rule.
+      annotations: {
+        readOnlyHint:
+          /_(list|get|list_endpoints|list_deliveries|run_history|run_detail|export|node_schema|link_status|capabilities|media_link|validate)$/.test(
+            t.name,
+          ),
+        destructiveHint: /_(revoke|delete|update|update_draft)$/.test(t.name),
+      },
       inputSchema: JSON.parse(JSON.stringify(t.input)) as { type: 'object' },
     })),
   }));
@@ -87,6 +96,7 @@ export function buildMcpServer(app: FastifyInstance, caller: McpCaller): Server 
       );
     }
     const call = tool.call(args);
+    const hasBody = call.method === 'POST' || call.method === 'PATCH';
     const response = await app.inject({
       method: call.method,
       url: url(call),
@@ -94,9 +104,9 @@ export function buildMcpServer(app: FastifyInstance, caller: McpCaller): Server 
       headers: {
         authorization: caller.authorization,
         [MCP_INTERNAL_HEADER]: MCP_INTERNAL_TOKEN,
-        ...(call.method === 'GET' ? {} : { 'content-type': 'application/json' }),
+        ...(hasBody ? { 'content-type': 'application/json' } : {}),
       },
-      ...(call.method === 'GET' ? {} : { payload: JSON.stringify(call.body ?? {}) }),
+      ...(hasBody ? { payload: JSON.stringify(call.body ?? {}) } : {}),
     });
     let body: unknown = null;
     try {

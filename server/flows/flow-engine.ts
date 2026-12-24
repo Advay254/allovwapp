@@ -14,6 +14,7 @@ import type { RunOptions, RunOutcome } from './flow-engine-types.js';
 import { executeFlow, type RunResult, type StepEvent } from './flow-runner.js';
 import { routeMessage, routeSessionStatus, routeStatus } from './flow-engine-events.js';
 import { finishRun } from './flow-finish.js';
+import { withMediaUrl } from '../media/media-link.js';
 import { ProgressRecorder } from './flow-progress.js';
 import { ChainQueue } from './flow-chains.js';
 import { Semaphore } from './flow-semaphore.js';
@@ -223,11 +224,19 @@ export class FlowEngine {
     let status: RunStatus = 'succeeded';
     let message: string | null = null;
     const secrets = await getSettings(this.ctx).flowSecrets(flow.workspaceId);
-    const state = buildRunState(this, flow, trigger, options, controller.signal, runId, {
-      settings,
-      secrets,
-      aiKey: await getSettings(this.ctx).aiKey(flow.workspaceId),
-    });
+    const state = buildRunState(
+      this,
+      flow,
+      withMediaUrl(this.ctx.config, trigger),
+      options,
+      controller.signal,
+      runId,
+      {
+        settings,
+        secrets,
+        aiKey: await getSettings(this.ctx).aiKey(flow.workspaceId),
+      },
+    );
     try {
       if (live) {
         await registerRun(db, {

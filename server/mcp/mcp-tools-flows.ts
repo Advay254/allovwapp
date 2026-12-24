@@ -92,7 +92,7 @@ export const FLOW_TOOLS: McpTool[] = [
   {
     name: 'flows_archive',
     description:
-      'Archive a flow. A live flow needs unpublish true. Deleting a flow is dashboard only.',
+      'Archive a flow. A live flow needs unpublish true. An archived flow can then be deleted.',
     scope: 'flows:write',
     input: Type.Object(
       { flowId: Id, unpublish: Type.Optional(Type.Boolean()) },

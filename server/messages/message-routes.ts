@@ -3,6 +3,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
   IDEMPOTENCY_HEADER,
   IdParamsSchema,
+  MediaLinkSchema,
   MessageListQuerySchema,
   MessageListSchema,
   MessageSchema,
@@ -19,7 +20,9 @@ import { normalizeMimetype } from './message-media.js';
 import { CEILING_BYTES, largestFileBytes, tooLargeError } from '../media/media-limit.js';
 import { registerScheduledRoutes } from './scheduled.js';
 import { uploadStore } from './message-uploads.js';
-import { getMessage, listMessages } from './message-store.js';
+import { getMessage, getMessageRow, listMessages } from './message-store.js';
+import { fileNameOf, hasFile } from './message-media-serve.js';
+import { mediaLink } from '../media/media-link.js';
 import { parseIdempotencyKey, queueMessage } from './message-service.js';
 import { getSettings } from '../settings/settings-store.js';
 import { enforce, limiter } from '../http/rate-limit.js';
@@ -205,6 +208,27 @@ export function registerMessageRoutes(app: FastifyInstance, ctx: AppContext): vo
       const principal = requirePrincipal(request);
       authorize(principal, 'messages:read', false);
       return getMessage(dbOf(), principal.workspaceId, request.params.id);
+    },
+  );
+
+  r.post(
+    '/messages/:id/media-link',
+    {
+      onRequest: guard,
+      schema: { params: IdParamsSchema, response: { 200: MediaLinkSchema } },
+    },
+    async (request, reply) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'messages:read', false);
+      const row = await getMessageRow(dbOf(), principal.workspaceId, request.params.id);
+      if (!hasFile(row)) throw new AppError('media_unavailable');
+      reply.header('cache-control', 'no-store');
+      return {
+        ...mediaLink(ctx.config, row.id),
+        fileName: fileNameOf(row),
+        mimetype: row.mediaMimetype,
+        size: row.mediaSize,
+      };
     },
   );
 }

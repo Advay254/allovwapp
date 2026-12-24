@@ -25,6 +25,8 @@ export interface Principal {
   role: WorkspaceRole | null;
   scopes: ReadonlySet<string> | null;
   keyId: string | null;
+  /** When the key stops working. A key it creates never outlives it. */
+  keyExpiresAt?: Date | null;
 }
 
 declare module 'fastify' {
@@ -119,6 +121,8 @@ async function principalFromKey(ctx: AppContext, key: string): Promise<Principal
   if (!KEY_PATTERN.test(key)) throw new AppError('invalid_api_key');
   const row = await lookupKey(ctx.database.db, keyPrefixOf(key));
   if (!row || !safeEqual(row.secretHash, sha256Hex(key))) throw new AppError('invalid_api_key');
+  // Checked here and not in the lookup, so a cached row cannot outlive its expiry.
+  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) throw new AppError('invalid_api_key');
   noteKeyUsed(() => ctx.database.db, row.id);
   return {
     kind: 'key',
@@ -128,6 +132,7 @@ async function principalFromKey(ctx: AppContext, key: string): Promise<Principal
     role: null,
     scopes: new Set(row.scopes),
     keyId: row.id,
+    keyExpiresAt: row.expiresAt,
   };
 }
 
@@ -139,6 +144,14 @@ export function requirePrincipal(request: FastifyRequest): Principal {
 /** Roles that may change things. read_only reads only. */
 export function canWrite(principal: Principal): boolean {
   return principal.kind === 'user' && principal.role !== null && WRITE_ROLES.has(principal.role);
+}
+
+/** Every scope the key may use, including the reads that a write scope implies. */
+export function heldScopes(principal: Principal): ReadonlySet<string> {
+  const held = new Set(principal.scopes ?? []);
+  if (held.has('sessions:write')) held.add('sessions:read');
+  if (held.has('flows:write')) held.add('flows:read');
+  return held;
 }
 
 /**
@@ -167,7 +180,7 @@ export function mayViewChallenge(principal: Principal): boolean {
   return principal.scopes?.has('sessions:write') === true;
 }
 
-/** Key management is for signed in people only, so a key can never create another key. */
+/** Dashboard half of key management. A key goes through authorize(principal, 'keys:manage'). */
 export function requireUserWriter(principal: Principal): void {
   if (principal.kind !== 'user' || !canWrite(principal)) throw new AppError('forbidden');
 }

@@ -250,6 +250,8 @@ export const tables: Schema['tables'] = {
       revoked_at: 'timestamp with time zone',
       created_by: 'uuid',
       created_at: 'timestamp with time zone DEFAULT now() NOT NULL',
+      expires_at: 'timestamp with time zone',
+      created_by_key: 'uuid',
     },
     constraints: {
       api_keys_workspace_id_workspaces_id_fk:
@@ -892,6 +894,31 @@ drop index if exists allov.messages_session_created_idx`,
     // Relaxes a constraint only. No data changes.
     id: '2026-12-webhook-payload-nullable',
     sql: `alter table allov.webhook_deliveries alter column payload drop not null`,
+  },
+  {
+    // Release 1.7.0: gives keys:manage to the one active key named "MCP GATEWAY". With no match,
+    // or more than one, nothing changes. Running it again changes nothing.
+    id: '2026-12-grant-mcp-gateway-keys-manage',
+    sql: `do $$
+declare matches int := 0;
+begin
+  select count(*) into matches from allov.api_keys
+    where name = 'MCP GATEWAY' and revoked_at is null and (expires_at is null or expires_at > now());
+  if matches <> 1 then
+    raise notice 'keys:manage NOT granted: % active keys are named MCP GATEWAY, expected exactly 1', matches;
+    return;
+  end if;
+  with changed as (
+    update allov.api_keys set scopes = array_append(scopes, 'keys:manage')
+      where name = 'MCP GATEWAY' and revoked_at is null and (expires_at is null or expires_at > now())
+        and not ('keys:manage' = any(scopes))
+      returning id, workspace_id
+  )
+  insert into allov.audit_logs (workspace_id, action, target_type, target_id, metadata)
+    select workspace_id, 'api_key.scope_granted', 'api_key', id::text,
+      '{"actor":"system","scope":"keys:manage","name":"MCP GATEWAY"}'::jsonb from changed;
+  raise notice 'keys:manage granted to the key named MCP GATEWAY';
+end $$`,
   },
 ];
 

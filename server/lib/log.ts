@@ -38,6 +38,7 @@ const MAX_DEPTH = 8;
 export function scrubText(text: string): string {
   return scrubSecrets(text)
     .replace(/\ballov_[A-Za-z0-9_-]{8,}/g, '[redacted]')
+    .replace(/ml1_[A-Za-z0-9_-]+/g, '[redacted]')
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, '$1 [redacted]')
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, '[redacted]')
     .replace(

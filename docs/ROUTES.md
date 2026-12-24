@@ -5,9 +5,9 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | Route | Needs sign in | Rule |
 | --- | --- | --- |
 | `GET /` | no | public |
-| `GET /api/v1/api-keys` | yes | signed in (read) |
-| `POST /api/v1/api-keys` | yes | developer, admin or owner (signed-in person) |
-| `DELETE /api/v1/api-keys/:id` | yes | developer, admin or owner (signed-in person); owner or admin, with the password confirmation |
+| `GET /api/v1/api-keys` | yes | read: any signed-in role (or a key with the scope) |
+| `POST /api/v1/api-keys` | yes | developer, admin or owner (signed-in person); write: developer, admin or owner (or a key with the scope) |
+| `DELETE /api/v1/api-keys/:id` | yes | developer, admin or owner (signed-in person); write: developer, admin or owner (or a key with the scope); owner or admin, with the password confirmation; or a key that sends ?confirm=<id> |
 | `POST /api/v1/auth/confirm` | yes | own account: any signed-in role |
 | `POST /api/v1/auth/guest` | no | public |
 | `POST /api/v1/auth/login` | no | public |
@@ -24,7 +24,7 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /api/v1/events` | yes | signed in (read) |
 | `GET /api/v1/flows` | yes | read: any signed-in role |
 | `POST /api/v1/flows` | yes | write: developer, admin or owner |
-| `DELETE /api/v1/flows/:id` | yes | owner or admin, with the password confirmation |
+| `DELETE /api/v1/flows/:id` | yes | write: developer, admin or owner (or a key with the scope); owner or admin, with the password confirmation; or a key that sends ?confirm=<id> |
 | `GET /api/v1/flows/:id` | yes | read: any signed-in role |
 | `PATCH /api/v1/flows/:id` | yes | write: developer, admin or owner |
 | `POST /api/v1/flows/:id/archive` | yes | write: developer, admin or owner |
@@ -42,6 +42,7 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `POST /api/v1/flows/:id/watch` | yes | read: any signed-in role |
 | `POST /api/v1/flows/:id/webhook-token` | yes | write: developer, admin or owner |
 | `POST /api/v1/flows/import` | yes | write: developer, admin or owner |
+| `GET /api/v1/flows/node-schema` | yes | read: any signed-in role |
 | `GET /api/v1/flows/overview` | yes | read: any signed-in role |
 | `GET /api/v1/insights` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/members` | yes | owner or admin |
@@ -57,6 +58,7 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `DELETE /api/v1/members/guests/:id` | yes | owner or admin |
 | `GET /api/v1/messages` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/messages/:id` | yes | read: any signed-in role (or a key with the scope) |
+| `POST /api/v1/messages/:id/media-link` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/messages/deleted/count` | yes | owner or admin |
 | `POST /api/v1/messages/deleted/purge` | yes | owner or admin |
 | `GET /api/v1/openapi.json` | no | public |
@@ -116,7 +118,7 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /api/v1/view-once/diagnostics` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/webhooks` | yes | read: any signed-in role (or a key with the scope) |
 | `POST /api/v1/webhooks` | yes | write: developer, admin or owner (or a key with the scope) |
-| `DELETE /api/v1/webhooks/:id` | yes | owner or admin, with the password confirmation |
+| `DELETE /api/v1/webhooks/:id` | yes | write: developer, admin or owner (or a key with the scope); owner or admin, with the password confirmation; or a key that sends ?confirm=<id> |
 | `PATCH /api/v1/webhooks/:id` | yes | write: developer, admin or owner (or a key with the scope) |
 | `POST /api/v1/webhooks/:id/test` | yes | write: developer, admin or owner (or a key with the scope) |
 | `GET /api/v1/webhooks/deliveries` | yes | read: any signed-in role (or a key with the scope) |
@@ -158,6 +160,7 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /docs` | no | public |
 | `GET /docs.css` | no | public |
 | `GET /docs.js` | no | public |
+| `GET /files/messages/:id` | no | public |
 | `GET /health` | no | public |
 | `POST /hooks/flows/:id/:token` | no | public |
 | `GET /llms.txt` | no | public |

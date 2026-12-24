@@ -18,6 +18,8 @@ function toDto(row: Row, createdBy: string | null = null): ApiKeyDto {
     revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     createdBy,
+    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+    createdByKeyId: row.createdByKey,
   };
 }
 
@@ -32,7 +34,14 @@ export function cleanName(input: string): string {
 /** The secret is returned once. Only its SHA-256 hash is stored. */
 export async function createApiKey(
   db: Executor,
-  input: { workspaceId: string; userId: string; name: string; scopes: ApiKeyScope[] },
+  input: {
+    workspaceId: string;
+    userId: string | null;
+    name: string;
+    scopes: ApiKeyScope[];
+    expiresAt?: Date | null;
+    createdByKey?: string | null;
+  },
 ): Promise<{ key: ApiKeyDto; secret: string }> {
   const secret = `${API_KEY_PREFIX}${randomToken(6)}_${randomToken(32)}`;
   const prefix = secret.slice(0, API_KEY_PREFIX.length + 8);
@@ -45,6 +54,8 @@ export async function createApiKey(
       secretHash: sha256Hex(secret),
       scopes: [...new Set(input.scopes)],
       createdBy: input.userId,
+      expiresAt: input.expiresAt ?? null,
+      createdByKey: input.createdByKey ?? null,
     })
     .returning();
   const row = created[0];
@@ -61,6 +72,17 @@ export async function listApiKeys(db: Executor, workspaceId: string): Promise<Ap
     .orderBy(desc(apiKeys.createdAt))
     .limit(200);
   return rows.map((r) => toDto(r.key, r.by));
+}
+
+/** One key of the workspace, revoked or not. */
+export async function getApiKeyRow(db: Executor, workspaceId: string, id: string): Promise<Row> {
+  const rows = await db
+    .select()
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, id), eq(apiKeys.workspaceId, workspaceId)))
+    .limit(1);
+  if (!rows[0]) throw new AppError('not_found');
+  return rows[0];
 }
 
 export async function revokeApiKey(

@@ -25,6 +25,8 @@ const PUBLIC = new Set([
   'GET /sitemap.xml',
   'GET /',
   'POST /hooks/flows/:id/:token',
+  // A signed media link: the signature and expiry are the permission.
+  'GET /files/messages/:id',
   // MCP takes POST with a key. Other methods are answered 405 before any sign in.
   'GET /mcp',
   'DELETE /mcp',
@@ -62,6 +64,7 @@ const MARKERS: [RegExp, string][] = [
     'depends on the setting: security, storage, AI and MCP owner only; sending rules, retention, flows and tools owner or admin; flow secrets any writer',
   ],
   [/\brequireConfirmation\(/, 'owner or admin, with the password confirmation'],
+  [/\brequireKeyConfirmation\(/, 'or a key that sends ?confirm=<id>'],
 ];
 
 function sourceFiles(dir: string): string[] {

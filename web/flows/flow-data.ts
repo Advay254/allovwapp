@@ -18,6 +18,7 @@ const MESSAGE_FIELDS = [
   'type',
   'messageId',
   'timestamp',
+  'mediaUrl',
 ];
 
 const TRIGGER_FIELDS: Record<string, string[]> = {

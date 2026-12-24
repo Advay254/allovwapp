@@ -2,6 +2,25 @@
 
 Every release, newest first. Each version lists what was added, changed, fixed, removed and made more secure, then what to do when you upgrade and what is known not to work. Dates were not recorded before 1.6.0.
 
+## 1.7.0 (2026-12-23)
+
+### Added
+
+- API keys can be managed by a key with the new `keys:manage` scope (MCP: `api_keys_list`, `api_keys_create`, `api_keys_revoke`). Keys can have an expiry (`expiresInDays`).
+- Media links: `POST /messages/:id/media-link`, the MCP tool `messages_media_link`, the public `GET /files/messages/:id` and `{{trigger.mediaUrl}}` in New message flows. A link lasts 10 minutes.
+- MCP tools for webhooks (create, update, delete, test), flows (delete, export, import) and `flows_node_schema`, backed by `GET /flows/node-schema`.
+- MCP tools now carry read-only and destructive hints.
+
+### Changed and security
+
+- A key with `webhooks:manage` can now delete webhooks, and a key with `flows:write` can delete archived flows. Both must send `?confirm=<id>`. Before, only a person with a password could. Check which keys hold these scopes.
+- Fixed: with private networks allowed, `::ffff:169.254.169.254` could reach the cloud metadata service.
+- A key can only grant scopes it holds, never `keys:manage`, and revokes only keys it created.
+
+### Upgrading
+
+- Two columns are added to `api_keys` at start. A one time step gives `keys:manage` to the active key named `MCP GATEWAY`, only when exactly one exists. It runs on every installation that upgrades; if you have a key with that name and do not want this, revoke it and make a new one.
+
 ## 1.6.0 (2026-12-20)
 
 Roles and guests, number safety, deleted message recovery, one schema file, a public page, a security pass and a documentation pass.

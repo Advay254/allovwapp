@@ -244,6 +244,8 @@ export const apiKeys = allov.table(
     scopes: text('scopes').array().notNull(),
     lastUsedAt: timestamptz('last_used_at'),
     revokedAt: timestamptz('revoked_at'),
+    expiresAt: timestamptz('expires_at'),
+    createdByKey: uuid('created_by_key'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },

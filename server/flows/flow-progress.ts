@@ -2,6 +2,7 @@ import { and, desc, eq, gt, lt } from 'drizzle-orm';
 import type { FlowProgress } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
 import { flowLastRuns, flowProgress, flowWatchers } from '../db/schema-members.js';
+import { scrubMediaLinks } from '../media/media-link.js';
 import type { StepEvent } from './flow-runner.js';
 
 const WATCH_MS = 45_000;
@@ -62,7 +63,7 @@ export class ProgressRecorder {
       steps.set(event.nodeId, {
         nodeId: event.nodeId,
         state: event.state,
-        message: event.message ?? null,
+        message: scrubMediaLinks(event.message ?? null),
         untilMs: event.untilMs ?? null,
       });
     }
@@ -77,7 +78,7 @@ export class ProgressRecorder {
       flowId: run.flowId,
       mode: run.mode,
       state,
-      reason: final ? (event.message ?? null) : null,
+      reason: final ? scrubMediaLinks(event.message ?? null) : null,
       steps: [...steps.values()],
       updatedAt: new Date(),
     };

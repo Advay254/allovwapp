@@ -119,7 +119,9 @@ The linked number can never remove or demote itself. Member changes are written 
 
 ## API keys (signed in people only)
 
-`POST /api-keys` `{ "name", "scopes": [...] }` returns `{ key, secret }`. `GET /api-keys` lists. `DELETE /api-keys/:id` revokes.
+`POST /api-keys` `{ "name", "scopes": [...], "expiresInDays"?: 1-365 }` returns `{ key, secret }`. `GET /api-keys` lists. `DELETE /api-keys/:id` revokes. A key with `keys:manage` may use all three: it can grant only scopes it has (never `keys:manage`), its new keys expire after 90 days by default, and it revokes only keys it created, with `?confirm=<id>`.
+
+`POST /messages/:id/media-link` (scope `messages:read`) returns `{ url, expiresAt, fileName, mimetype, size }`. The URL (`GET /files/messages/:id`) needs no sign in and works for 10 minutes. `GET /flows/node-schema` (scope `flows:read`) lists every node type's fields.
 
 ## Webhooks
 
@@ -181,7 +183,7 @@ Every answer carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Res
 
 ## Flows (1.3.0)
 
-Flows need the `flows:read` scope to read and `flows:write` to change. Archiving a live flow needs `{"unpublish": true}`, otherwise the answer is `409 flow_is_live`. Deleting a flow, clearing its memory and a live password check are dashboard only.
+Flows need the `flows:read` scope to read and `flows:write` to change. Archiving a live flow needs `{"unpublish": true}`, otherwise the answer is `409 flow_is_live`. Clearing a flow's memory and a live password check are dashboard only. An archived flow can be deleted by a key with `flows:write` that sends `?confirm=<id>`; a webhook can be deleted the same way with `webhooks:manage`.
 
 | Method and path                                            | What it does                                                                                                       |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |

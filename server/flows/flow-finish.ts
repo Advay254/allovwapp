@@ -5,6 +5,7 @@ import { enqueueJob } from './flow-queue.js';
 import { noteLastRun } from './flow-progress.js';
 import { bump, saveExecution, type ExecutionKind } from './flow-record.js';
 import { redactSecrets } from './flow-resolve.js';
+import { scrubMediaLinks } from '../media/media-link.js';
 import type { LiveFlow, LiveFlows } from './flow-live.js';
 import type { RunResult } from './flow-runner.js';
 import { isSuccess, type RunState, type RunStatus, type TriggerData } from './flow-types.js';
@@ -34,7 +35,9 @@ export async function finishRun(
 ): Promise<string | null> {
   const db = ctx.database.db;
   const live = options.mode === 'live';
-  const message = rawMessage ? redactSecrets(rawMessage, state.services.secrets) : null;
+  const message = rawMessage
+    ? scrubMediaLinks(redactSecrets(rawMessage, state.services.secrets))
+    : null;
   try {
     if (live) {
       const counter = isSuccess(status)
@@ -146,11 +149,11 @@ async function reportError(
       error: {
         code: node?.code ?? status,
         message: message ?? '',
-        cause: node?.cause ?? null,
+        cause: scrubMediaLinks(node?.cause ?? null),
         hint: node?.hint ?? null,
         attempts: node?.attempts ?? 0,
         ...(node?.statusCode ? { statusCode: node.statusCode } : {}),
-        snippet: node?.snippet ?? null,
+        snippet: scrubMediaLinks(node?.snippet ?? null),
       },
       session: state.trigger.sessionId ? { id: state.trigger.sessionId } : null,
     },

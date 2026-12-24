@@ -3,7 +3,7 @@ import type { TSchema } from '@sinclair/typebox';
 
 /** The REST call a tool makes. Every tool goes through a normal API route, so rules always apply. */
 export interface RestCall {
-  method: 'GET' | 'POST' | 'PATCH';
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   path: string;
   query?: Record<string, unknown>;
   body?: unknown;

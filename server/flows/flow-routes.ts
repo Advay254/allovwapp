@@ -7,6 +7,7 @@ import {
   FlowExportSchema,
   FlowListSchema,
   FlowUpdateSchema,
+  flowNodeSchema,
   IdParamsSchema,
 } from '@allov/shared';
 import { auditSource } from '../audit/audit-service.js';
@@ -98,6 +99,22 @@ export function registerFlowRoutes(app: FastifyInstance, ctx: AppContext): void 
       });
       await audit(request, p, 'flow.created', flow.id, { name: flow.name, imported: true });
       return reply.status(201).send(flow);
+    },
+  );
+
+  r.get(
+    '/flows/node-schema',
+    {
+      onRequest: guard,
+      schema: {
+        tags: tag,
+        summary: 'Fields of every flow node type',
+        querystring: Type.Object({ type: Type.Optional(Type.String({ maxLength: 40 })) }),
+      },
+    },
+    async (request) => {
+      reader(request);
+      return flowNodeSchema(request.query.type);
     },
   );
 

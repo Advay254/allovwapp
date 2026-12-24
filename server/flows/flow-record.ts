@@ -1,6 +1,7 @@
 import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
 import type { Executor } from '../db/connection.js';
 import { flowExecutions, flowMetricsHourly, flowRuns } from '../db/schema.js';
+import { scrubMediaLinks } from '../media/media-link.js';
 import { deleteInBatches } from '../lib/batch-delete.js';
 import type { RunStatus, StepLog } from './flow-types.js';
 
@@ -31,7 +32,16 @@ export const EXECUTIONS_PER_FLOW = 20;
 export const FAILED_KEPT = 5;
 
 /** Stores a run and drops the oldest of the same kind past the limit, in one transaction. */
-export async function saveExecution(db: Executor, input: ExecutionInput): Promise<string> {
+export async function saveExecution(db: Executor, raw: ExecutionInput): Promise<string> {
+  // A signed media link lets anyone download the file, so it is never part of a stored run.
+  const input: ExecutionInput = {
+    ...raw,
+    steps: scrubMediaLinks(raw.steps),
+    trigger: scrubMediaLinks(raw.trigger),
+    returns: scrubMediaLinks(raw.returns),
+    message: scrubMediaLinks(raw.message),
+    triggerLabel: scrubMediaLinks(raw.triggerLabel),
+  };
   const light = input.light === true;
   let steps = light
     ? input.steps.map((s) => ({

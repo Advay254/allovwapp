@@ -198,6 +198,7 @@ export const SCOPE_LABELS: Record<string, string> = {
   'webhooks:manage': 'Manage webhooks',
   'flows:read': 'Read flows and their runs',
   'flows:write': 'Create, change, publish and archive flows',
+  'keys:manage': 'Create and revoke API keys (with no more access than this key)',
 };
 
 export const EVENT_LABELS: Record<string, string> = {

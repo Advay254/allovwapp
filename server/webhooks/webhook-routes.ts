@@ -14,7 +14,7 @@ import {
   WebhookUpdateBodySchema,
 } from '@allov/shared';
 import { recordAudit } from '../audit/audit-service.js';
-import { requireConfirmation } from '../http/confirm-guard.js';
+import { requireConfirmation, requireKeyConfirmation } from '../http/confirm-guard.js';
 import {
   authenticatePrincipal,
   authorize,
@@ -207,7 +207,12 @@ export function registerWebhookRoutes(app: FastifyInstance, ctx: AppContext, box
     { onRequest: guard, schema: { params: IdParamsSchema, response: { 200: OkSchema } } },
     async (request) => {
       const principal = requirePrincipal(request);
-      requireConfirmation(request, principal, 'webhook.delete', request.params.id);
+      if (principal.kind === 'key') {
+        authorize(principal, 'webhooks:manage', true);
+        requireKeyConfirmation(request, request.params.id);
+      } else {
+        requireConfirmation(request, principal, 'webhook.delete', request.params.id);
+      }
       const host = await deleteEndpoint(dbOf(), principal.workspaceId, request.params.id);
       await audit(request, principal, 'webhook.deleted', request.params.id, { host });
       return { ok: true };

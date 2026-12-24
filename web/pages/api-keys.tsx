@@ -152,6 +152,8 @@ export function ApiKeysPage() {
                 </p>
                 {key.revokedAt ? (
                   <StatusPill tone="bad">Revoked</StatusPill>
+                ) : key.expiresAt && Date.parse(key.expiresAt) <= Date.now() ? (
+                  <StatusPill tone="bad">Expired</StatusPill>
                 ) : (
                   <StatusPill tone="ok">Active</StatusPill>
                 )}
@@ -176,6 +178,12 @@ export function ApiKeysPage() {
                 ) : (
                   'never used'
                 )}
+                {key.expiresAt ? (
+                  <>
+                    {' · '}
+                    expires <time dateTime={key.expiresAt}>{absoluteTime(key.expiresAt)}</time>
+                  </>
+                ) : null}
               </p>
               {canConfirm && !key.revokedAt ? (
                 <div className="mt-3">

@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.7.0';
 
 export const PRODUCT_NAME = 'AllovWapp';
 export const TAGLINE = 'One gateway. Every integration.';
@@ -91,7 +91,19 @@ export const API_KEY_SCOPES = [
   'webhooks:manage',
   'flows:read',
   'flows:write',
+  'keys:manage',
 ] as const;
+
+/** Keys made by another key always expire. A key that makes keys never passes on keys:manage. */
+export const KEY_LIMITS = {
+  defaultExpiryDays: 90,
+  maxExpiryDays: 365,
+  changesPerMinute: 10,
+} as const;
+/** How long a signed media link works. */
+export const MEDIA_LINK_SECONDS = 600;
+/** Every media link signature starts with this, so logs and stored runs can find and hide it. */
+export const MEDIA_LINK_MARK = 'ml1_';
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 
 export const WEBHOOK_EVENT_TYPES = [

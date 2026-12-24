@@ -17,19 +17,32 @@ Only API keys work. The dashboard cookie is never accepted on `/mcp`.
 
 The tool list follows the key's scopes, so a client only sees what it may use. Every tool runs through the normal REST route with the same key, which means validation, scope checks, rate limits and audit are the same as for the REST API. Audit entries of MCP calls carry `source: mcp`.
 
-| Scope             | Tools                                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `sessions:read`   | `sessions_list`, `sessions_get`, `sessions_capabilities`, `sessions_link_status`                                               |
-| `sessions:write`  | `sessions_connect`                                                                                                             |
-| `messages:send`   | `messages_send_text`, `messages_send_media`                                                                                    |
-| `messages:read`   | `messages_list`, `messages_get`, `chats_list`, `chats_get`, `groups_list`, `groups_get`                                        |
-| `webhooks:manage` | `webhooks_list_endpoints`, `webhooks_list_deliveries`                                                                          |
-| `flows:read`      | `flows_list`, `flows_get`, `flows_validate`, `flows_run_history`, `flows_run_detail`                                           |
-| `flows:write`     | `flows_create`, `flows_update_draft`, `flows_test_run`, `flows_publish`, `flows_unpublish`, `flows_archive`, `flows_unarchive` |
+| Scope             | Tools                                                                                                                                                          |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sessions:read`   | `sessions_list`, `sessions_get`, `sessions_capabilities`, `sessions_link_status`                                                                               |
+| `sessions:write`  | `sessions_connect`                                                                                                                                             |
+| `messages:send`   | `messages_send_text`, `messages_send_media`                                                                                                                    |
+| `messages:read`   | `messages_list`, `messages_get`, `messages_media_link`, `chats_list`, `chats_get`, `groups_list`, `groups_get`                                                 |
+| `webhooks:manage` | `webhooks_list_endpoints`, `webhooks_list_deliveries`, `webhooks_create`, `webhooks_update`, `webhooks_delete`, `webhooks_test`                                |
+| `flows:read`      | `flows_list`, `flows_get`, `flows_validate`, `flows_run_history`, `flows_run_detail`, `flows_export`, `flows_node_schema`                                      |
+| `flows:write`     | `flows_create`, `flows_update_draft`, `flows_test_run`, `flows_publish`, `flows_unpublish`, `flows_archive`, `flows_unarchive`, `flows_import`, `flows_delete` |
+| `keys:manage`     | `api_keys_list`, `api_keys_create`, `api_keys_revoke`                                                                                                          |
+
+## API keys over MCP
+
+A key with `keys:manage` can list keys, create keys and revoke the keys it created. A new key can only have scopes the creating key already has, never `keys:manage`, and it expires after 90 days unless `expiresInDays` (1 to 365) says otherwise. It never outlives a creating key that has its own expiry. Creating and revoking are limited to 10 a minute and written to the audit log. The secret is in the answer once. Revoking a key does not revoke the keys it created, so revoke those first or in the dashboard.
+
+## Downloading files
+
+`messages_media_link` returns a URL for the file of one message. It needs no login or key, serves only that file and stops working after 10 minutes. Anyone who has the URL can download the file during that time, so treat it like a password. In a New message flow, `{{trigger.mediaUrl}}` is the same kind of link.
+
+## Deleting
+
+`api_keys_revoke`, `webhooks_delete` and `flows_delete` need `confirm` set to the same id. A flow must be archived first. Over REST a key sends `?confirm=<id>`.
 
 ## What is never available over MCP
 
-Anything that needs the owner or admin password stays in the dashboard: deleting or logging out a session, disconnecting a session, revoking keys, deleting webhooks or flows, purging data, managing members and keys, and the admin password actions. The pairing code and QR of a link attempt are not returned, a flow's secret webhook address is shown once in the dashboard and is removed from the result of `flows_publish`, and webhook signing secrets are never returned by any tool.
+Deleting, logging out or disconnecting a session, purging data, members, settings, storage and AI keys, passwords and the warm-up switch stay in the dashboard. Pairing codes and QR codes are not returned. A flow's secret webhook address and webhook signing secrets are never returned by any tool.
 
 ## Test runs
 
@@ -77,4 +90,4 @@ The endpoint takes a bearer key and does not offer OAuth sign in, so a client th
 
 ## What is left out on purpose
 
-Everything that changes who can do what or that destroys data stays in the dashboard, where the owner or an admin confirms it: members, roles, guests and ownership transfer, settings, storage and AI keys, API keys, the warm-up switch, the deleted message setting and purge, and deleting sessions, webhooks or flows. The tools above only read, send, and work on flows.
+See [What is never available over MCP](#what-is-never-available-over-mcp).

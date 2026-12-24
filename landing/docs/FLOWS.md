@@ -26,6 +26,8 @@ Actions: Send message, React, Mark as read, Set variable, Wait, Wait for reply, 
 
 **Commands**: a message trigger also reads `{{trigger.command}}` (the first word) and `{{trigger.args}}` (the rest), so `.lyrics Starboy` gives `.lyrics` and `Starboy`. Ready made templates for these are in the new flow dialog: Sticker maker, Tag everyone, Remove a member, Short links, Song lyrics, Movie info, Wallpapers, Website screenshots and Video downloader.
 
+**Files**: for a message with a file, a message trigger also reads `{{trigger.mediaUrl}}`, a download address that needs no key and works for 10 minutes after the run starts, so an HTTP request step can hand it to n8n or another service. It is hidden in stored runs. Test runs have no file, so it is empty there. The exact fields of every step are at `GET /api/v1/flows/node-schema`.
+
 Steps run one after another in a fixed order. A step runs when a connected path leads to it. Paths that are not followed are skipped, and a Merge waits only for the paths that were followed.
 
 ## Reading data
