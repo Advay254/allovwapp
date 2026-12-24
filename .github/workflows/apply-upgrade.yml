@@ -32,14 +32,15 @@ jobs:
           set -o pipefail
           {
             set -ex
-            cp .upgrade/apply.sh .upgrade/annot.py /tmp/
+            cp .upgrade/apply.sh .upgrade/annot.py .upgrade/ssrf.py /tmp/
             git checkout -B work origin/main
             test "$(git rev-parse --short=7 HEAD)" = "46031ce"
             sudo mkdir -p /home/claude && sudo chown "$USER" /home/claude
             npm ci --no-audit --no-fund
             bash /tmp/apply.sh
             python3 /tmp/annot.py
-            npx prettier --write server/mcp/mcp-server.ts server/test/mcp-admin.test.ts CHANGELOG.md
+            python3 /tmp/ssrf.py
+            npx prettier --write server/mcp/mcp-server.ts server/test/mcp-admin.test.ts server/lib/net-guard.ts server/test/ssrf.test.ts CHANGELOG.md
             npm run landing:docs
             npm run lint
             npm run typecheck
@@ -47,10 +48,10 @@ jobs:
             npm run build
             npm run docs:check --if-present
             git add -A
-            test "$(git write-tree)" = "b7382b6e2a7e17ef571bf4820d0c1ebdbd2d34ab"
+            test "$(git write-tree)" = "9478ea10ae29afd51ff12e45cc950e1daa069c6d"
             git config user.name "Advay254"
             git config user.email "churchillmwegi@gmail.com"
-            git commit -m "Release 1.7.0: API keys over MCP, signed media links, more MCP tools"
+            git commit -m "Release 1.7.0: API keys over MCP, signed media links, more MCP tools, metadata SSRF fix"
             git push origin HEAD:main
           } 2>&1 | tee /tmp/run.log
       - name: Save the log if anything failed
@@ -60,6 +61,6 @@ jobs:
           git checkout -f "$GITHUB_REF_NAME"
           mkdir -p .upgrade
           tail -c 15000 /tmp/run.log > .upgrade/result.log
-          git add .upgrade/result.log
+          git add -f .upgrade/result.log
           git -c user.name=ci -c user.email=ci@localhost commit -m "Upgrade run failed: log"
           git push origin "HEAD:$GITHUB_REF_NAME"
