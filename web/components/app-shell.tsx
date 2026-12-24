@@ -48,8 +48,8 @@ interface NavGroup {
 }
 
 const linkClass = (isActive: boolean) =>
-  `flex min-h-11 items-center gap-3 rounded-full pl-5 pr-3 text-sm no-underline transition-all ${
-    isActive ? 'bg-canvas font-bold text-deep shadow-[inset_3px_3px_7px_rgba(52,67,103,0.13),inset_-3px_-3px_7px_rgba(255,255,255,0.9)]' : 'font-medium text-muted hover:bg-white/60 hover:text-deep'
+  `flex min-h-11 items-center gap-3 rounded-l-full pl-5 pr-3 text-sm no-underline ${
+    isActive ? 'bg-canvas font-bold text-deep' : 'font-medium text-on-deep hover:bg-white/10'
   }`;
 
 export function AppShell() {
@@ -156,7 +156,7 @@ export function AppShell() {
   const close = () => setMoreOpen(false);
 
   return (
-    <div className="min-h-screen bg-canvas text-ink lg:flex">
+    <div className="min-h-screen bg-deep text-ink lg:flex">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -172,8 +172,8 @@ export function AppShell() {
           moreOpen ? 'translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center gap-3 px-5 text-ink">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-canvas shadow-[var(--neu-raised-sm)]">
+        <div className="flex h-16 items-center gap-3 px-5 text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-md bg-surface">
             <img src="/logo-symbol.svg" alt="" className="h-7 w-7" />
           </span>
           <span className="text-lg font-extrabold">AllovWapp</span>
@@ -192,14 +192,14 @@ export function AppShell() {
             return (
               <div
                 key={group.heading ?? 'home'}
-                className="mb-2 border-b border-line pb-2 last:border-0"
+                className="mb-2 border-b border-white/15 pb-2 last:border-0"
               >
                 {group.heading ? (
                   <button
                     type="button"
                     onClick={() => toggle(group.heading as string)}
                     aria-expanded={!closed}
-                    className="flex min-h-11 w-full items-center justify-between pl-5 pr-4 text-sm font-bold text-muted"
+                    className="flex min-h-11 w-full items-center justify-between pl-5 pr-4 text-sm font-bold text-white"
                   >
                     {group.heading}
                     <ChevronDown
@@ -226,7 +226,7 @@ export function AppShell() {
             aria-label="Open menu"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-canvas text-deep shadow-[var(--neu-raised-sm)] lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-md bg-soft-info text-deep lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
