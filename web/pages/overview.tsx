@@ -1,252 +1,230 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check, Circle, History } from 'lucide-react';
+import { Clock, Inbox, Send, Smartphone, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Overview, StatusDto } from '@allov/shared';
-import { Card, Stat } from '../components/card';
 import { ErrorBlock } from '../components/error-block';
-import { PageHeader } from '../components/page-header';
-import { CardSkeleton } from '../components/skeleton';
-import { Banner } from '../components/banner';
-import { StatusPill } from '../components/status-pill';
+import { Flow, Facets } from './home-art';
 import { api } from '../lib/api';
-import { SafetyOverviewCard } from '../components/safety-overview-card';
-import { FlowsOverviewCard } from '../components/flows-overview-card';
-import { CountUp } from '../components/count-up';
-import { TrafficChart, fillHours } from '../components/traffic-chart';
-import { DashboardCards } from './dashboard-cards';
-import { InsightCards } from './insight-cards';
 import { runtimeConfig } from '../lib/config';
-import { absoluteTime, actionLabel, formatUptime, relativeTime } from '../lib/format';
+import { actionLabel, formatUptime, relativeTime, sessionStatusInfo } from '../lib/format';
 import { useLiveConnected } from '../lib/live';
 
-function StatusCard() {
+const HOURS = 24;
+const panel =
+  'min-w-0 rounded-lg border border-white bg-gradient-to-b from-white to-slate-50 p-4 shadow-card';
+const heading = 'mb-3 text-base font-bold';
+
+function SystemLine() {
   const status = useQuery({
     queryKey: ['status'],
     queryFn: () => api.get<StatusDto>('/system/status'),
     refetchInterval: 30_000,
   });
   return (
-    <Card title="System status" description="Live information from the running service.">
-      {status.isPending ? (
-        <CardSkeleton />
+    <footer className="mt-8 text-sm">
+      <h2 className="font-bold">System status</h2>
+      {status.data ? (
+        <>
+          <p className="text-muted">
+            Version {status.data.version}. Running for {formatUptime(status.data.uptimeSeconds)}.
+            Database {status.data.database.status}.
+          </p>
+          {status.data.warnings.map((warning) => (
+            <p key={warning} className="text-warn">
+              {warning}
+            </p>
+          ))}
+        </>
       ) : status.isError ? (
         <ErrorBlock error={status.error} onRetry={() => void status.refetch()} />
       ) : (
-        <div className="space-y-4">
-          <dl className="grid gap-4 sm:grid-cols-3">
-            <Stat label="Service version">
-              <span className="font-mono text-sm">{status.data.version}</span>
-            </Stat>
-            <Stat label="Uptime">{formatUptime(status.data.uptimeSeconds)}</Stat>
-            <Stat label="Database">
-              {status.data.database.status === 'ready' ? (
-                <StatusPill tone="ok">Ready</StatusPill>
-              ) : status.data.database.status === 'connecting' ? (
-                <StatusPill tone="warn">Connecting</StatusPill>
-              ) : (
-                <StatusPill tone="bad">Error</StatusPill>
-              )}
-              {status.data.database.lastCheckAt ? (
-                <span className="mt-0.5 block text-sm font-normal text-muted">
-                  Last check{' '}
-                  <time
-                    dateTime={status.data.database.lastCheckAt}
-                    title={absoluteTime(status.data.database.lastCheckAt)}
-                  >
-                    {relativeTime(status.data.database.lastCheckAt)}
-                  </time>
-                </span>
-              ) : null}
-            </Stat>
-          </dl>
-          {status.data.warnings.length > 0 ? (
-            <Banner tone="warning" title="Configuration warnings">
-              <ul className="list-disc space-y-1 pl-5">
-                {status.data.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            </Banner>
-          ) : null}
-        </div>
+        <p className="text-muted">Checking.</p>
       )}
-    </Card>
+    </footer>
   );
 }
 
-const HOURS = 24;
-
-function Checklist({ data }: { data: Overview['checklist'] }) {
+function Home() {
   const { prefix } = runtimeConfig();
-  const steps = [
-    { done: data.sessionCreated, label: 'Create a session', to: `${prefix}/sessions` },
-    { done: data.sessionLinked, label: 'Link a phone number', to: `${prefix}/sessions` },
-    { done: data.apiKeyCreated, label: 'Create an API key', to: `${prefix}/api-keys` },
-    { done: data.webhookCreated, label: 'Add a webhook', to: `${prefix}/webhooks` },
-    { done: data.messageSent, label: 'Send your first message', to: `${prefix}/docs` },
-  ];
-  if (steps.every((step) => step.done)) return null;
-  return (
-    <Card title="Get started" description="Five steps to a working integration.">
-      <ol className="space-y-1">
-        {steps.map((step) => (
-          <li key={step.label} className="flex min-h-11 items-center gap-3 text-sm">
-            {step.done ? (
-              <Check className="h-5 w-5 text-ok" aria-hidden="true" />
-            ) : (
-              <Circle className="h-5 w-5 text-muted" aria-hidden="true" />
-            )}
-            {step.done ? (
-              <span className="text-muted line-through">{step.label}</span>
-            ) : step.label === 'Send your first message' ? (
-              <a href="/docs" className="inline-flex min-h-11 items-center">
-                {step.label}
-              </a>
-            ) : (
-              <Link to={step.to} className="inline-flex min-h-11 items-center">
-                {step.label}
-              </Link>
-            )}
-            <span className="sr-only">{step.done ? 'Done' : 'Not done yet'}</span>
-          </li>
-        ))}
-      </ol>
-    </Card>
-  );
-}
-
-function TrafficCards() {
   const live = useLiveConnected();
   const overview = useQuery({
     queryKey: ['overview', HOURS],
     queryFn: () => api.get<Overview>(`/overview?hours=${HOURS}`),
     refetchInterval: live ? false : 30_000,
   });
-  if (overview.isPending) return <CardSkeleton rows={4} />;
+  if (overview.isPending) return <p role="status">Loading your lines.</p>;
   if (overview.isError)
     return <ErrorBlock error={overview.error} onRetry={() => void overview.refetch()} />;
-  const data = overview.data;
-  const rate =
-    data.totals.webhooksOk + data.totals.webhooksFailed === 0
-      ? null
-      : Math.round(
-          (data.totals.webhooksOk / (data.totals.webhooksOk + data.totals.webhooksFailed)) * 100,
-        );
+  const { totals, delivery, sessions, checklist, activity } = overview.data;
+  const up = sessions.filter((s) => s.status === 'connected').length;
+  const todo = [
+    { done: checklist.sessionCreated, label: 'Create a session', to: 'sessions' },
+    { done: checklist.sessionLinked, label: 'Link a phone number', to: 'sessions' },
+    { done: checklist.apiKeyCreated, label: 'Create an API key', to: 'api-keys' },
+    { done: checklist.webhookCreated, label: 'Add a webhook', to: 'webhooks' },
+  ].find((step) => !step.done);
+  const figures = [
+    ['Sent', totals.sent, Send],
+    ['Received', totals.received, Inbox],
+    ['Failed', totals.failed, TriangleAlert],
+    ['Waiting', delivery.queued, Clock],
+  ] as const;
+  const stages = [
+    ['Read', delivery.read, '#1d4ed8'],
+    ['Delivered', delivery.delivered, '#60a5fa'],
+    ['Sent', delivery.sent, '#a5b4fc'],
+    ['Failed', delivery.failed, '#dc2626'],
+  ] as const;
+  const total = stages.reduce((sum, [, n]) => sum + n, 0);
+  let offset = 0;
   return (
-    <>
-      <Checklist data={data.checklist} />
-      <Card title="Last 24 hours" description="Counted by the hour.">
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat label="Sent">
-            <CountUp value={data.totals.sent} />
-          </Stat>
-          <Stat label="Received">
-            <CountUp value={data.totals.received} />
-          </Stat>
-          <Stat label="Failed">
-            <CountUp value={data.totals.failed} />
-          </Stat>
-          <Stat label="Webhooks delivered">{rate === null ? 'None yet' : `${rate}%`}</Stat>
-        </dl>
-        <div className="mt-5">
-          <TrafficChart points={fillHours(data.series, HOURS)} />
-        </div>
-      </Card>
-      <Card title="Delivery" description="Where messages sent in this period stand.">
-        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-          <Stat label="Waiting to send">{data.delivery.queued}</Stat>
-          <Stat label="Sent">{data.delivery.sent}</Stat>
-          <Stat label="Delivered">{data.delivery.delivered}</Stat>
-          <Stat label="Read">{data.delivery.read}</Stat>
-          <Stat label="Failed">{data.delivery.failed}</Stat>
-        </dl>
-      </Card>
-      <Card title="Sessions" description="Connected time over the last 24 hours.">
-        {data.sessions.length === 0 ? (
-          <p className="text-sm text-muted">No sessions yet.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {data.sessions.map((session) => (
+    <div className="space-y-4">
+      <section className="relative overflow-hidden rounded-lg bg-gradient-to-r from-[#10276f] via-deep to-blue-600 px-5 py-5 text-white shadow-pop">
+        <Facets />
+        <div className="relative">
+          <h1 className="max-w-[14rem] text-xl font-extrabold sm:max-w-none sm:text-2xl">
+            {sessions.length === 0
+              ? 'Link your first number'
+              : `${up} of ${sessions.length} lines connected`}
+          </h1>
+          <ul aria-hidden="true" className="mt-2 flex gap-1.5">
+            {sessions.map((line) => (
               <li
-                key={session.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-              >
-                <span className="font-medium text-ink">{session.name}</span>
-                <span className="text-muted">
-                  {session.status.replace('_', ' ')}
-                  {session.uptimePercent === null ? '' : ` · ${session.uptimePercent}% online`}
-                </span>
+                key={line.id}
+                className={`h-1.5 w-8 rounded-full ${line.status === 'connected' ? 'bg-brand' : 'bg-white/30'}`}
+              />
+            ))}
+          </ul>
+          {todo ? (
+            <Link
+              to={`${prefix}/${todo.to}`}
+              className="mt-4 inline-flex min-h-9 items-center rounded-full bg-surface px-4 text-xs font-bold text-deep no-underline shadow-md"
+            >
+              {todo.label}
+            </Link>
+          ) : null}
+        </div>
+      </section>
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {figures.map(([label, n, Icon]) => (
+          <div key={label} className={`${panel} flex items-center gap-3`}>
+            <Icon
+              className="h-10 w-10 shrink-0 rounded-md bg-gradient-to-br from-blue-500 to-deep p-2.5 text-white shadow-lg shadow-blue-900/25"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <dd className="text-xl font-extrabold tabular-nums">{n}</dd>
+              <dt className="truncate text-xs text-muted">{label}</dt>
+            </div>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className={`${panel} lg:col-span-2`}>
+          <h2 className={heading}>Last 24 hours</h2>
+          <Flow series={overview.data.series} />
+          <p className="mt-2 flex gap-4 text-sm">
+            <span className="flex items-center gap-1.5">
+              <i className="h-2 w-2 rounded-full bg-link" />
+              Sent
+            </span>
+            <span className="flex items-center gap-1.5">
+              <i className="h-2 w-2 rounded-full bg-sky-300" />
+              Received
+            </span>
+          </p>
+        </section>
+        <section className={panel}>
+          <h2 className={heading}>Delivery</h2>
+          <svg viewBox="0 0 42 42" aria-hidden="true" className="mx-auto h-36 w-36 -rotate-90">
+            <circle cx="21" cy="21" r="15.9" fill="none" stroke="#e1e8f5" strokeWidth="5" />
+            {stages.map(([label, n, color]) => {
+              const share = total ? (n / total) * 100 : 0;
+              const start = offset;
+              offset += share;
+              return (
+                <circle
+                  key={label}
+                  cx="21"
+                  cy="21"
+                  r="15.9"
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="5"
+                  strokeDasharray={`${share} ${100 - share}`}
+                  strokeDashoffset={-start}
+                />
+              );
+            })}
+          </svg>
+          <ul className="mt-3 space-y-1 text-sm">
+            {stages.map(([label, n, color]) => (
+              <li key={label} className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+                {label}
+                <b className="ml-auto">{n}</b>
               </li>
             ))}
           </ul>
-        )}
-      </Card>
-      {data.topChats.length > 0 ? (
-        <Card title="Busiest chats">
-          <ol className="divide-y divide-line">
-            {data.topChats.map((chat) => (
-              <li
-                key={`${chat.sessionId}${chat.chatId}`}
-                className="flex justify-between gap-3 py-3 text-sm"
-              >
-                <span className="min-w-0 truncate text-ink">
-                  {chat.name ?? chat.chatId.split('@')[0]}
-                </span>
-                <span className="shrink-0 tabular-nums text-muted">
-                  {chat.messageCount} messages
-                </span>
+        </section>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section>
+          <h2 className={heading}>Your lines</h2>
+          <ul className="space-y-3">
+            {sessions.map((s) => (
+              <li key={s.id}>
+                <Link
+                  to={`${prefix}/sessions/${s.id}`}
+                  className={`${panel} flex items-center gap-3 text-ink no-underline`}
+                >
+                  <Smartphone
+                    className="h-10 w-10 shrink-0 rounded-full bg-soft-info p-2 text-link"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate">{s.name}</b>
+                    <span className="text-sm text-muted">
+                      {s.uptimePercent === null ? 'No history yet' : `${s.uptimePercent}% online`}
+                    </span>
+                  </span>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${s.status === 'connected' ? 'bg-soft-ok text-ok' : 'bg-soft-danger text-danger'}`}
+                  >
+                    {sessionStatusInfo(s.status).label}
+                  </span>
+                </Link>
               </li>
             ))}
-          </ol>
-        </Card>
-      ) : null}
-      <Card title="Recent activity" description="Sign ins, sends, and changes to settings.">
-        {data.activity.length === 0 ? (
-          <p className="text-sm text-muted">No activity has been recorded yet.</p>
-        ) : (
-          <ol className="divide-y divide-line">
-            {data.activity.map((item) => (
-              <li key={item.id} className="flex items-start gap-3 py-3">
-                <History className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink">{actionLabel(item.action)}</p>
-                  {item.actor ? (
-                    <p className="truncate text-sm text-muted">
-                      by <span className="font-mono text-xs">{item.actor}</span>
-                    </p>
-                  ) : null}
-                </div>
-                <time
-                  dateTime={item.createdAt}
-                  title={absoluteTime(item.createdAt)}
-                  className="shrink-0 text-sm text-muted"
-                >
+          </ul>
+        </section>
+        <section>
+          <h2 className={heading}>Recent activity</h2>
+          <ol className="space-y-3 border-l-2 border-line pl-4">
+            {activity.slice(0, 5).map((item) => (
+              <li key={item.id} className={panel}>
+                <time dateTime={item.createdAt} className="float-right text-xs text-muted">
                   {relativeTime(item.createdAt)}
                 </time>
+                <b className="block text-sm">{actionLabel(item.action)}</b>
+                <span className="text-sm text-muted">{item.actor}</span>
               </li>
             ))}
           </ol>
-        )}
-      </Card>
-    </>
+        </section>
+      </div>
+    </div>
   );
 }
 
 export function OverviewPage() {
   return (
     <>
-      <PageHeader
-        title="Overview"
-        helper="How your sessions, messages and webhooks are doing right now."
-      />
-      <div className="space-y-6">
-        <DashboardCards />
-        <TrafficCards />
-        <InsightCards />
-        <SafetyOverviewCard />
-        <FlowsOverviewCard />
-        <StatusCard />
-      </div>
+      <Home />
+      <SystemLine />
     </>
   );
 }

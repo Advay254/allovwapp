@@ -13,6 +13,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        deep: 'var(--allov-deep)',
+        'on-deep': 'var(--allov-on-deep)',
         ink: 'var(--allov-ink)',
         muted: 'var(--allov-muted)',
         canvas: 'var(--allov-bg)',
@@ -47,7 +49,7 @@ export default {
         '2xl': ['1.75rem', { lineHeight: '2.25rem' }],
         '3xl': ['2.25rem', { lineHeight: '2.75rem' }],
       },
-      borderRadius: { sm: '6px', md: '10px', lg: '14px' },
+      borderRadius: { sm: '8px', md: '12px', lg: '20px' },
       boxShadow: { card: 'var(--allov-shadow-card)', pop: 'var(--allov-shadow-pop)' },
     },
   },

@@ -11,9 +11,8 @@
   },
   "dependencies": {
     "@allov/shared": "1.7.0",
-    "@fontsource/inter": "5.1.1",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "@fontsource/jetbrains-mono": "5.1.1",
-    "@fontsource/space-grotesk": "5.1.0",
     "@tanstack/react-query": "5.62.16",
     "@xyflow/react": "12.3.6",
     "lucide-react": "0.469.0",

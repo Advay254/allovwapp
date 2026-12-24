@@ -1,7 +1,7 @@
 import { ToastProvider } from './components/toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, useState, type ReactNode } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/app-shell';
 import { runtimeConfig } from './lib/config';
 import { RequireSession } from './lib/session';
@@ -21,9 +21,6 @@ const FlowEditorPage = lazy(() =>
 );
 const MembersPage = lazy(() => import('./pages/members').then((m) => ({ default: m.MembersPage })));
 const ProfilePage = lazy(() => import('./pages/profile').then((m) => ({ default: m.ProfilePage })));
-const MessagesPage = lazy(() =>
-  import('./pages/messages').then((m) => ({ default: m.MessagesPage })),
-);
 const OverviewPage = lazy(() =>
   import('./pages/overview').then((m) => ({ default: m.OverviewPage })),
 );
@@ -89,7 +86,7 @@ export function AppRoutes({ prefix }: { prefix: string }) {
         <Route path="audit" element={<AuditPage />} />
         <Route path="sessions" element={<SessionsPage />} />
         <Route path="sessions/:id" element={<SessionDetailPage />} />
-        <Route path="messages" element={<MessagesPage />} />
+        <Route path="messages" element={<Navigate to="../chats" replace />} />
         <Route path="api-keys" element={<ApiKeysPage />} />
         <Route path="flows" element={<FlowsPage />} />
         <Route path="flows/:id" element={<FlowEditorPage />} />

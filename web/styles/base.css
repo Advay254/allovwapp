@@ -90,3 +90,16 @@
   filter: blur(5px);
   user-select: none;
 }
+
+/* Depth and density, applied to every page. */
+.bg-surface.border-line {
+  box-shadow: var(--allov-shadow-card);
+}
+.min-h-11 {
+  min-height: 2.5rem;
+}
+@media (pointer: fine) {
+  .min-h-11 {
+    min-height: 2.125rem;
+  }
+}

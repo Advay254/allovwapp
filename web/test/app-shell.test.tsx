@@ -103,7 +103,6 @@ describe('dashboard shell', () => {
       'Tools',
       'Statuses',
       'View once',
-      'Messages',
       'Flows',
       'API keys',
       'Webhooks',

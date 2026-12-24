@@ -10,8 +10,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  // Product green is a fill with dark text, never green text on white.
-  primary: 'bg-brand text-ink hover:bg-brand-deep',
+  // Primary actions are solid ink.
+  primary: 'bg-link text-white hover:bg-deep',
   secondary: 'border border-line-strong bg-surface text-ink hover:bg-canvas',
   danger: 'border border-danger bg-surface text-danger hover:bg-soft-danger',
 };
@@ -31,7 +31,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {loading ? (
