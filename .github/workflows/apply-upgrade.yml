@@ -1,0 +1,65 @@
+name: apply-upgrade
+on:
+  push:
+    branches: [upgrade-1.7.0]
+    paths: ['.github/workflows/apply-upgrade.yml']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Apply, check and push to main
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            set -ex
+            cp .upgrade/apply.sh .upgrade/annot.py /tmp/
+            git checkout -B work origin/main
+            test "$(git rev-parse --short=7 HEAD)" = "46031ce"
+            sudo mkdir -p /home/claude && sudo chown "$USER" /home/claude
+            npm ci --no-audit --no-fund
+            bash /tmp/apply.sh
+            python3 /tmp/annot.py
+            npx prettier --write server/mcp/mcp-server.ts server/test/mcp-admin.test.ts CHANGELOG.md
+            npm run landing:docs
+            npm run lint
+            npm run typecheck
+            npm test
+            npm run build
+            npm run docs:check --if-present
+            git add -A
+            test "$(git write-tree)" = "b7382b6e2a7e17ef571bf4820d0c1ebdbd2d34ab"
+            git config user.name "Advay254"
+            git config user.email "churchillmwegi@gmail.com"
+            git commit -m "Release 1.7.0: API keys over MCP, signed media links, more MCP tools"
+            git push origin HEAD:main
+          } 2>&1 | tee /tmp/run.log
+      - name: Save the log if anything failed
+        if: failure()
+        shell: bash
+        run: |
+          git checkout -f "$GITHUB_REF_NAME"
+          mkdir -p .upgrade
+          tail -c 15000 /tmp/run.log > .upgrade/result.log
+          git add .upgrade/result.log
+          git -c user.name=ci -c user.email=ci@localhost commit -m "Upgrade run failed: log"
+          git push origin "HEAD:$GITHUB_REF_NAME"
