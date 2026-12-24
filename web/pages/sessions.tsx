@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { GatewaySession, GatewaySessionList } from '@allov/shared';
@@ -92,10 +92,20 @@ export function SessionsPage() {
         <ErrorBlock error={sessions.error} onRetry={() => void sessions.refetch()} />
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted">
-              {sessions.data.items.length} of {sessions.data.maxSessions} sessions used
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface p-4 shadow-card">
+            <div>
+              <p className="text-sm font-bold">
+                {sessions.data.items.length} of {sessions.data.maxSessions} sessions used
+              </p>
+              <div aria-hidden="true" className="mt-2 flex gap-1">
+                {Array.from({ length: Math.min(sessions.data.maxSessions, 20) }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`h-1.5 w-5 rounded-full ${i < sessions.data.items.length ? 'bg-link' : 'bg-soft-info'}`}
+                  />
+                ))}
+              </div>
+            </div>
             {canWrite ? (
               <Button icon={Plus} onClick={() => setAdding(true)} disabled={full}>
                 Add session
@@ -118,26 +128,31 @@ export function SessionsPage() {
               </p>
             </div>
           ) : (
-            <ul className="space-y-3">
+            <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {sessions.data.items.map((session) => (
                 <li key={session.id}>
                   <Link
                     to={`${prefix}/sessions/${session.id}`}
-                    className="flex min-h-14 items-center gap-4 rounded-lg border border-line bg-surface p-4 text-ink no-underline shadow-card hover:bg-canvas"
+                    className="block overflow-hidden rounded-lg bg-surface text-ink no-underline shadow-card transition-transform hover:-translate-y-0.5 hover:shadow-pop"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-base font-semibold">
-                        {session.name}
-                      </p>
-                      <p className="mt-0.5 text-sm text-muted">
+                    <div className="relative bg-gradient-to-br from-deep to-blue-500 px-4 pb-7 pt-4 text-white">
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-0 top-0 h-full w-1/2 bg-white/10 [clip-path:polygon(100%_0,100%_100%,0_100%)]"
+                      />
+                      <p className="relative truncate text-base font-extrabold">{session.name}</p>
+                      <p className="relative text-sm text-on-deep">
                         {session.phoneNumber ? `+${session.phoneNumber}` : 'No phone linked'}
-                        {session.lastConnectedAt
-                          ? ` · last online ${relativeTime(session.lastConnectedAt)}`
-                          : ''}
                       </p>
                     </div>
-                    <SessionStatus status={session.status} />
-                    <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+                    <div className="relative -mt-3 flex items-center justify-between gap-2 rounded-t-lg bg-surface px-4 py-3">
+                      <SessionStatus status={session.status} />
+                      <span className="truncate text-xs text-muted">
+                        {session.lastConnectedAt
+                          ? `Online ${relativeTime(session.lastConnectedAt)}`
+                          : 'Never online'}
+                      </span>
+                    </div>
                   </Link>
                 </li>
               ))}

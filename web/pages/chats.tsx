@@ -1,13 +1,11 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ChatDto, ChatList, GatewaySessionList, SettingsView } from '@allov/shared';
 import { Button } from '../components/button';
 import { ChatAvatar } from '../components/chat-avatar';
 import { ErrorBlock } from '../components/error-block';
-import { TextField } from '../components/field';
 import { PageHeader } from '../components/page-header';
-import { SelectField } from '../components/select-field';
 import { CardSkeleton } from '../components/skeleton';
 import { api } from '../lib/api';
 import { relativeTime } from '../lib/format';
@@ -82,29 +80,32 @@ export function ChatsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-[20rem_1fr]">
-          <div className={current ? 'hidden md:block' : ''}>
-            <SelectField
-              label="Session"
-              value={sessionId}
-              onChange={(event) => {
-                setPicked(event.target.value);
-                setOpen(null);
-              }}
-              options={linked.map((item) => ({ value: item.id, label: item.name }))}
-              className="mb-3"
-            />
-            <div className="relative mb-3">
-              <Search
-                className="pointer-events-none absolute left-3 top-9 h-4 w-4 text-muted"
-                aria-hidden="true"
-              />
-              <TextField
-                label="Search chats"
+        <div className="grid overflow-hidden rounded-lg bg-surface shadow-pop md:min-h-[34rem] md:grid-cols-[19rem_minmax(0,1fr)]">
+          <div className={`min-w-0 border-line md:border-r ${current ? 'hidden md:block' : ''}`}>
+            <div className="space-y-2 bg-gradient-to-br from-deep to-blue-600 p-3">
+              <div role="group" aria-label="Session" className="flex gap-1.5 overflow-x-auto">
+                {linked.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={item.id === sessionId}
+                    onClick={() => {
+                      setPicked(item.id);
+                      setOpen(null);
+                    }}
+                    className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-bold ${item.id === sessionId ? 'bg-surface text-deep' : 'bg-white/15 text-white'}`}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+              <input
                 type="search"
+                aria-label="Search chats"
+                placeholder="Search chats"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="[&_input]:pl-9"
+                className="min-h-10 w-full rounded-full bg-surface px-4 text-sm text-ink"
               />
             </div>
             {chats.isPending ? (
@@ -112,20 +113,20 @@ export function ChatsPage() {
             ) : chats.isError ? (
               <ErrorBlock error={chats.error} onRetry={() => void chats.refetch()} />
             ) : items.length === 0 ? (
-              <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
+              <p className="p-4 text-sm text-muted">
                 {q
                   ? 'No chat matches that search.'
                   : 'No chats yet. They appear when a message arrives or is sent.'}
               </p>
             ) : (
-              <ul className="divide-y divide-line rounded-lg border border-line bg-surface shadow-card">
+              <ul className="space-y-0.5 p-2">
                 {items.map((chat) => (
                   <li key={chat.chatId}>
                     <button
                       type="button"
                       onClick={() => setOpen(chat)}
                       aria-current={current?.chatId === chat.chatId}
-                      className={`flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-canvas ${current?.chatId === chat.chatId ? 'bg-canvas' : ''}`}
+                      className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-canvas ${current?.chatId === chat.chatId ? 'bg-soft-info' : ''}`}
                     >
                       <ChatAvatar title={chat.title} group={chat.isGroup} />
                       <span className="min-w-0 flex-1">
@@ -165,7 +166,9 @@ export function ChatsPage() {
               </div>
             ) : null}
           </div>
-          <div className={current ? '' : 'hidden md:block'}>
+          <div
+            className={`min-w-0 bg-canvas ${current ? 'p-2' : 'hidden md:flex md:items-center md:justify-center'}`}
+          >
             {current ? (
               <ChatThread
                 key={`${current.sessionId}|${current.chatId}`}
@@ -173,7 +176,11 @@ export function ChatsPage() {
                 onBack={() => setOpen(null)}
               />
             ) : (
-              <div className="rounded-lg border border-line bg-surface p-8 text-center text-sm text-muted shadow-card">
+              <div className="text-center text-sm text-muted">
+                <Send
+                  className="mx-auto mb-3 h-14 w-14 rounded-lg bg-gradient-to-br from-blue-500 to-deep p-3.5 text-white shadow-lg shadow-blue-900/25"
+                  aria-hidden="true"
+                />
                 Pick a chat to read and reply.
               </div>
             )}
