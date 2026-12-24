@@ -62,6 +62,27 @@ export function ToolsPage() {
           className="max-w-xs"
           options={(sessions.data?.items ?? []).map((s) => ({ value: s.id, label: s.name }))}
         />
+        <section aria-label="Tools" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {TOOL_COMMANDS.map((t) => {
+            const enabled = tools.on.includes(t.tool);
+            return (
+              <div
+                key={t.tool}
+                className={`rounded-lg border-t-4 bg-surface p-4 shadow-card ${enabled ? 'border-link' : 'border-transparent'}`}
+              >
+                <Toggle
+                  label={t.label}
+                  help={`${marker}${t.cmd} ${t.example}. ${t.description}`}
+                  checked={enabled}
+                  disabled={!value || save.isPending}
+                  onChange={(on) =>
+                    put({ on: on ? [...tools.on, t.tool] : tools.on.filter((n) => n !== t.tool) })
+                  }
+                />
+              </div>
+            );
+          })}
+        </section>
         <Card title="Who can use them">
           <Toggle
             label="Other people can use tools"
@@ -85,20 +106,6 @@ export function ToolsPage() {
           <Button disabled={!thena.trim()} onClick={() => void saveKey()}>
             Save key
           </Button>
-        </Card>
-        <Card title="Tools">
-          {TOOL_COMMANDS.map((t) => (
-            <Toggle
-              key={t.tool}
-              label={t.label}
-              help={`${marker}${t.cmd} ${t.example}. ${t.description}`}
-              checked={tools.on.includes(t.tool)}
-              disabled={!value || save.isPending}
-              onChange={(on) =>
-                put({ on: on ? [...tools.on, t.tool] : tools.on.filter((n) => n !== t.tool) })
-              }
-            />
-          ))}
         </Card>
       </div>
     </>

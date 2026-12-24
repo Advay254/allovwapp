@@ -152,9 +152,18 @@ export function MembersPage() {
           Add member
         </Button>
       </div>
-      <ul className="space-y-3 md:hidden" aria-label="Members of this workspace">
+      <ul
+        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        aria-label="Members of this workspace"
+      >
         {(members.data?.items ?? []).map((m) => (
-          <li key={m.id} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+          <li key={m.id} className="rounded-lg bg-surface p-4 shadow-card">
+            <span
+              aria-hidden="true"
+              className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-deep text-base font-extrabold uppercase text-white shadow-lg shadow-blue-900/25"
+            >
+              {m.username.slice(0, 1)}
+            </span>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 break-all font-mono text-base font-semibold text-ink">
                 {m.username}
@@ -174,11 +183,11 @@ export function MembersPage() {
           </li>
         ))}
       </ul>
-      <div className="hidden md:block">
+      {members.data ? null : (
         <DataTable
           caption="Members of this workspace"
           columns={columns}
-          rows={members.data?.items ?? []}
+          rows={[]}
           rowKey={(m) => m.id}
           loading={members.isPending}
           error={members.error}
@@ -186,7 +195,7 @@ export function MembersPage() {
           minWidth="52rem"
           empty="No members yet."
         />
-      </div>
+      )}
       <AddMemberDialog open={adding} onClose={() => setAdding(false)} actor={actor} />
       <ChangeRoleDialog
         member={changing}

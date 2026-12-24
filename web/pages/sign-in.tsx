@@ -7,7 +7,7 @@ import { Banner } from '../components/banner';
 import { Button } from '../components/button';
 import { DbBanner } from '../components/db-banner';
 import { TextField } from '../components/field';
-import { Logo } from '../components/logo';
+import { Facets } from './home-art';
 import { ApiError, api, setCsrfSecret } from '../lib/api';
 import { runtimeConfig } from '../lib/config';
 import { formatCountdown } from '../lib/format';
@@ -68,10 +68,16 @@ export function SignInPage() {
     <div className="flex min-h-screen flex-col bg-canvas">
       <DbBanner />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-        <div className="mb-6 flex justify-center">
-          <Logo />
+        <div className="relative overflow-hidden rounded-t-lg bg-gradient-to-br from-deep to-blue-600 px-6 pb-10 pt-6 text-white">
+          <Facets />
+          <img
+            src="/logo-symbol.svg"
+            alt=""
+            className="relative h-12 w-12 rounded-md bg-surface p-2"
+          />
+          <p className="relative mt-3 text-lg font-extrabold">AllovWapp</p>
         </div>
-        <div className="rounded-lg border border-line bg-surface p-6 shadow-card">
+        <div className="relative -mt-4 rounded-lg bg-surface p-6 shadow-pop">
           <h1 className="font-display text-2xl font-semibold text-ink">Sign in</h1>
           <p className="mt-1 text-sm text-muted">
             Use the owner account for this AllovWapp instance.

@@ -254,7 +254,7 @@ export function WebhooksPage() {
         title="Webhooks"
         helper="Get a signed request at your own address when a message arrives or a session changes."
       />
-      <div className="space-y-6">
+      <div className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
         <EndpointsCard />
         <DeliveriesCard />
       </div>

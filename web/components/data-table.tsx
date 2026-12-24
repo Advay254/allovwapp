@@ -53,7 +53,7 @@ export function DataTable<T>({
     );
   return (
     <div>
-      <div className="rounded-md border border-line bg-surface md:overflow-x-auto">
+      <div className="overflow-hidden rounded-lg bg-surface shadow-card md:overflow-x-auto">
         {/* Below md each row is a card of labelled lines, so nothing runs off the screen. */}
         <table
           className="w-full text-left text-sm max-md:block max-md:[&_tbody]:block md:min-w-[var(--min)]"
@@ -62,7 +62,7 @@ export function DataTable<T>({
           }
         >
           <caption className="sr-only">{caption}</caption>
-          <thead className="border-b border-line text-muted max-md:sr-only">
+          <thead className="bg-deep text-on-deep max-md:sr-only">
             <tr>
               {columns.map((c) => (
                 <th
@@ -79,7 +79,7 @@ export function DataTable<T>({
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className="border-b border-line last:border-0 max-md:block max-md:py-2"
+                className="border-b border-line last:border-0 even:bg-canvas/50 hover:bg-soft-info max-md:block max-md:py-2"
               >
                 {columns.map((c) =>
                   c.rowHeader ? (

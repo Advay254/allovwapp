@@ -142,9 +142,12 @@ export function ApiKeysPage() {
           </p>
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-4 md:grid-cols-2">
           {keys.data.items.map((key) => (
-            <li key={key.id} className="rounded-lg border border-line bg-surface p-4 shadow-card">
+            <li
+              key={key.id}
+              className="rounded-lg border-l-[6px] border-link bg-surface p-4 shadow-card"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-2 font-display text-base font-semibold">
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
@@ -158,7 +161,9 @@ export function ApiKeysPage() {
                   <StatusPill tone="ok">Active</StatusPill>
                 )}
               </div>
-              <p className="mt-1 font-mono text-sm text-muted">{key.prefix}...</p>
+              <p className="mt-2 rounded-md border border-dashed border-line-strong bg-soft-info px-3 py-1.5 font-mono text-sm">
+                {key.prefix}...
+              </p>
               <p className="mt-2 text-sm text-muted">
                 {key.scopes.map((scope) => SCOPE_LABELS[scope] ?? scope).join(', ')}
               </p>

@@ -61,14 +61,18 @@ export function FlowsPage() {
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-2" role="group" aria-label="Show">
+          <div
+            className="flex gap-1 rounded-full bg-surface p-1 shadow-card"
+            role="group"
+            aria-label="Show"
+          >
             {(['active', 'draft', 'archived'] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 aria-pressed={tab === t}
                 onClick={() => setFilters({ tab: t })}
-                className={`min-h-11 rounded-md border px-4 text-sm font-medium ${tab === t ? 'border-ink bg-ink text-surface' : 'border-line-strong bg-surface text-ink'}`}
+                className={`min-h-9 rounded-full px-4 text-xs font-bold ${tab === t ? 'bg-gradient-to-r from-deep to-blue-600 text-white' : 'text-muted'}`}
               >
                 {t === 'active' ? 'Active' : t === 'draft' ? 'Drafts' : 'Archived'}
               </button>
@@ -83,7 +87,7 @@ export function FlowsPage() {
             value={search}
             onChange={(e) => setFilters({ q: e.target.value })}
             placeholder="Search flows"
-            className="min-h-11 rounded-md border border-line-strong bg-surface px-3 text-base text-ink"
+            className="min-h-10 rounded-full bg-surface px-4 text-sm text-ink shadow-card"
           />
         </div>
         {canWrite ? (
