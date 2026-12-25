@@ -67,8 +67,11 @@ export function AppRoutes({ prefix }: { prefix: string }) {
   return (
     <Routes>
       <Route path="/" element={<PublicHomePage />} />
-      <Route path={`${prefix}/login`} element={<SignInPage />} />
-      <Route path={`${prefix}/guest`} element={<GuestSignInPage />} />
+      {/* The guest path has its own way in, and no password form. */}
+      <Route
+        path={`${prefix}/login`}
+        element={prefix === runtimeConfig().guestPath ? <GuestSignInPage /> : <SignInPage />}
+      />
       <Route
         path={prefix}
         element={

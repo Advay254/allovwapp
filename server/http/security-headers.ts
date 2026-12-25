@@ -18,12 +18,14 @@ const CSP = [
   "object-src 'none'",
 ].join('; ');
 
-export function isPrivatePath(path: string, adminPath: string): boolean {
+export function isPrivatePath(path: string, adminPath: string, guestPath = adminPath): boolean {
   return (
     path.startsWith('/api/') ||
     path === '/health' ||
     path === adminPath ||
-    path.startsWith(`${adminPath}/`)
+    path.startsWith(`${adminPath}/`) ||
+    path === guestPath ||
+    path.startsWith(`${guestPath}/`)
   );
 }
 
@@ -39,7 +41,7 @@ export function applySecurityHeaders(reply: FastifyReply, config: AppConfig, url
     reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   }
   const path = url.split('?')[0] ?? '';
-  if (isPrivatePath(path, config.adminPath)) {
+  if (isPrivatePath(path, config.adminPath, config.guestPath)) {
     reply.header('X-Robots-Tag', 'noindex, nofollow');
     // No other website may embed a response of the API or the dashboard.
     reply.header('Cross-Origin-Resource-Policy', 'same-origin');

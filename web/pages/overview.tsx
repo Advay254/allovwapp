@@ -10,8 +10,7 @@ import { actionLabel, formatUptime, relativeTime, sessionStatusInfo } from '../l
 import { useLiveConnected } from '../lib/live';
 
 const HOURS = 24;
-const panel =
-  'min-w-0 rounded-lg border border-white bg-gradient-to-b from-white to-slate-50 p-4 shadow-card';
+const panel = 'min-w-0 rounded-lg border border-line bg-surface p-4 shadow-card';
 const heading = 'mb-3 text-base font-bold';
 
 function SystemLine() {

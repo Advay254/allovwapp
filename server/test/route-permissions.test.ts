@@ -31,7 +31,7 @@ const PUBLIC = new Set([
   'GET /mcp',
   'DELETE /mcp',
 ]);
-const isShell = (key: string) => /^GET \/app(\/|$)/.test(key);
+const isShell = (key: string) => /^GET \/(app|guest)(\/|$)/.test(key);
 /** Own account actions: any signed-in person, including a read only member or guest. */
 const OWN_ACCOUNT = new Set([
   'POST /api/v1/auth/logout',

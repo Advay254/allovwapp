@@ -16,6 +16,8 @@ import { requireConfirmation } from '../http/confirm-guard.js';
 import { authenticatePrincipal, requirePrincipal, type Principal } from '../http/principal.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
+import { bucketFor } from '../storage/storage-s3.js';
+import { avatarKeyOf, dropAvatarFile, versionOf } from './avatar-service.js';
 import { mayManageMembers } from './member-rules.js';
 import {
   changeRole,
@@ -71,7 +73,11 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext): voi
     async (request) => {
       const p = requirePrincipal(request);
       if (p.kind !== 'user' || !p.userId) throw new AppError('dashboard_only');
-      return getProfile(db(), p.workspaceId, p.userId);
+      const profile = await getProfile(db(), p.workspaceId, p.userId);
+      // A guest is a temporary viewer and has no photo.
+      const photoStorage = p.role !== 'guest' && (await bucketFor(ctx, p.workspaceId)) !== null;
+      const key = photoStorage ? await avatarKeyOf(ctx, p.userId) : null;
+      return { ...profile, photoStorage, photoVersion: versionOf(key) };
     },
   );
 
@@ -193,7 +199,12 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: AppContext): voi
       const p = requirePrincipal(request);
       const actor = manager(p);
       requireConfirmation(request, p, 'member.remove', request.params.id);
+      const photo = await avatarKeyOf(ctx, request.params.id);
       const removed = await removeMember(db(), p.workspaceId, actor, request.params.id, boot);
+      // The account is gone, so its photo goes too.
+      if ((await avatarKeyOf(ctx, request.params.id)) === null) {
+        await dropAvatarFile(ctx, p.workspaceId, photo);
+      }
       await audit(request, p, 'member.removed', removed.id, {
         username: removed.username,
         role: removed.role,

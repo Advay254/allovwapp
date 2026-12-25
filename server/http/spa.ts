@@ -32,7 +32,7 @@ export function escapeHtml(value: string): string {
 
 export interface Spa {
   publicPage(): string;
-  dashboard(): string;
+  dashboard(prefix?: string): string;
   notFound(): string;
 }
 
@@ -51,9 +51,12 @@ export function createSpa(config: AppConfig, webDist: string | null): Spa {
     cached = readFileSync(join(webDist, 'index.html'), 'utf8');
     return cached;
   };
-  const runtime = escapeHtml(JSON.stringify({ prefix: config.adminPath, version: APP_VERSION }));
-  const runtimeMeta = `<meta name="allov-config" content="${runtime}">`;
-  const render = (head: string, root: string): string =>
+  // A page served on the guest path carries no trace of the admin path.
+  const meta = (prefix: string): string => {
+    const runtime = { prefix, guestPath: config.guestPath, version: APP_VERSION };
+    return `<meta name="allov-config" content="${escapeHtml(JSON.stringify(runtime))}">`;
+  };
+  const render = (head: string, root: string, runtimeMeta = ''): string =>
     template()
       .replace('<!--allov:head-->', () => `${runtimeMeta}${head}`)
       .replace('<!--allov:root-->', () => root);
@@ -84,7 +87,7 @@ export function createSpa(config: AppConfig, webDist: string | null): Spa {
 
   return {
     publicPage: () => render(publicHead, publicRoot),
-    dashboard: () => render(privateHead, ''),
+    dashboard: (prefix = config.adminPath) => render(privateHead, '', meta(prefix)),
     notFound: () => render(notFoundHead, notFoundRoot),
   };
 }

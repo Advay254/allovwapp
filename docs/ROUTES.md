@@ -64,6 +64,9 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /api/v1/openapi.json` | no | public |
 | `GET /api/v1/overview` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/profile` | yes | signed in (read) |
+| `DELETE /api/v1/profile/avatar` | yes | rule noted in the code |
+| `GET /api/v1/profile/avatar` | yes | rule noted in the code |
+| `PUT /api/v1/profile/avatar` | yes | rule noted in the code |
 | `GET /api/v1/safety/overview` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/scheduled` | yes | read: any signed-in role (or a key with the scope) |
 | `DELETE /api/v1/scheduled/:id` | yes | write: developer, admin or owner (or a key with the scope) |
@@ -146,6 +149,8 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /app/messages/` | no | public |
 | `GET /app/profile` | no | public |
 | `GET /app/profile/` | no | public |
+| `GET /app/scheduled` | no | public |
+| `GET /app/scheduled/` | no | public |
 | `GET /app/sessions` | no | public |
 | `GET /app/sessions/` | no | public |
 | `GET /app/sessions/*` | no | public |
@@ -153,6 +158,8 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /app/settings/` | no | public |
 | `GET /app/statuses` | no | public |
 | `GET /app/statuses/` | no | public |
+| `GET /app/tools` | no | public |
+| `GET /app/tools/` | no | public |
 | `GET /app/view-once` | no | public |
 | `GET /app/view-once/` | no | public |
 | `GET /app/webhooks` | no | public |
@@ -161,6 +168,40 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `GET /docs.css` | no | public |
 | `GET /docs.js` | no | public |
 | `GET /files/messages/:id` | no | public |
+| `GET /guest` | no | public |
+| `GET /guest/` | no | public |
+| `GET /guest/api-keys` | no | public |
+| `GET /guest/api-keys/` | no | public |
+| `GET /guest/audit` | no | public |
+| `GET /guest/audit/` | no | public |
+| `GET /guest/chats` | no | public |
+| `GET /guest/chats/` | no | public |
+| `GET /guest/flows` | no | public |
+| `GET /guest/flows/` | no | public |
+| `GET /guest/flows/*` | no | public |
+| `GET /guest/login` | no | public |
+| `GET /guest/login/` | no | public |
+| `GET /guest/members` | no | public |
+| `GET /guest/members/` | no | public |
+| `GET /guest/messages` | no | public |
+| `GET /guest/messages/` | no | public |
+| `GET /guest/profile` | no | public |
+| `GET /guest/profile/` | no | public |
+| `GET /guest/scheduled` | no | public |
+| `GET /guest/scheduled/` | no | public |
+| `GET /guest/sessions` | no | public |
+| `GET /guest/sessions/` | no | public |
+| `GET /guest/sessions/*` | no | public |
+| `GET /guest/settings` | no | public |
+| `GET /guest/settings/` | no | public |
+| `GET /guest/statuses` | no | public |
+| `GET /guest/statuses/` | no | public |
+| `GET /guest/tools` | no | public |
+| `GET /guest/tools/` | no | public |
+| `GET /guest/view-once` | no | public |
+| `GET /guest/view-once/` | no | public |
+| `GET /guest/webhooks` | no | public |
+| `GET /guest/webhooks/` | no | public |
 | `GET /health` | no | public |
 | `POST /hooks/flows/:id/:token` | no | public |
 | `GET /llms.txt` | no | public |

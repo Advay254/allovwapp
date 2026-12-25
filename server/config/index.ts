@@ -15,6 +15,7 @@ export interface AppConfig {
   adminUsername: string;
   adminPassword: string;
   adminPath: string;
+  guestPath: string;
   baseUrl: string;
   secureCookies: boolean;
   port: number;
@@ -85,6 +86,25 @@ export function normalizeAdminPath(raw: string | undefined): string {
     throw new ConfigError(
       'ADMIN_PATH is not valid. Use lowercase letters, digits, hyphens and underscores, for example /app or /console-x7. It cannot start with api, assets or health.',
     );
+  }
+  return path;
+}
+
+/** Guests get their own path, so an invite link never reveals the admin one. */
+export function normalizeGuestPath(raw: string | undefined, adminPath: string): string {
+  let path = '/guest';
+  if (raw) {
+    try {
+      path = normalizeAdminPath(raw);
+    } catch {
+      throw new ConfigError(
+        'GUEST_PATH is not valid. Use lowercase letters, digits, hyphens and underscores, for example /guest or /view. It cannot start with api, assets or health.',
+      );
+    }
+  }
+  const nested = (a: string, b: string) => a === b || a.startsWith(`${b}/`);
+  if (nested(path, adminPath) || nested(adminPath, path)) {
+    throw new ConfigError('GUEST_PATH and ADMIN_PATH must not be the same or inside each other.');
   }
   return path;
 }
@@ -188,6 +208,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): { config: AppConfig; warning
     adminUsername: candidate.ADMIN_USERNAME.toLowerCase(),
     adminPassword: candidate.ADMIN_PASSWORD,
     adminPath: normalizeAdminPath(get('ADMIN_PATH')),
+    guestPath: normalizeGuestPath(get('GUEST_PATH'), normalizeAdminPath(get('ADMIN_PATH'))),
     baseUrl: baseUrl.origin,
     secureCookies: baseUrl.protocol === 'https:',
     port: candidate.PORT,

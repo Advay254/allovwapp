@@ -80,7 +80,7 @@ export function ChatsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid overflow-hidden rounded-[1.75rem] border border-white bg-surface shadow-card md:min-h-[34rem] md:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="grid overflow-hidden rounded-[1.75rem] border border-line bg-surface shadow-card md:min-h-[34rem] md:grid-cols-[21rem_minmax(0,1fr)]">
           <div className={`min-w-0 border-line md:border-r ${current ? 'hidden md:block' : ''}`}>
             <div className="space-y-3 p-3">
               <div role="group" aria-label="Session" className="seg flex gap-1 overflow-x-auto">
@@ -105,7 +105,7 @@ export function ChatsPage() {
                 placeholder="Search chats"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="min-h-11 w-full rounded-full border border-white px-4 text-sm text-ink"
+                className="min-h-11 w-full rounded-full border border-line px-4 text-sm text-ink"
               />
             </div>
             {chats.isPending ? (

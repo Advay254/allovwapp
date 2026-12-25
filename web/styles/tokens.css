@@ -2,45 +2,49 @@
   /* Brand */
   --allov-green: #25d366;
   --allov-green-deep: #128c7e;
-  --allov-green-text: #0a6b4a;
+  --allov-green-text: #064a33;
   --allov-blue: #1d4ed8;
-  --allov-blue-text: #1a46c2;
+  --allov-blue-text: #14328f;
   --allov-cyan: #0090c2;
-  --allov-cyan-text: #00769e;
+  --allov-cyan-text: #004d68;
 
   --allov-deep: #1b3a9e;
   --allov-on-deep: #dbe6ff;
 
   /* Neutrals */
   --allov-ink: #14213d;
-  --allov-muted: #56637f;
-  --allov-bg: #e8edf6;
-  --allov-surface: #f3f6fc;
-  --allov-border: #e1e8f5;
-  --allov-border-strong: #8392b3;
+  --allov-muted: #27433d;
+  --allov-bg: #a8cfc0;
+  --allov-surface: #bcdbd0;
+  --allov-border: #8fbcab;
+  --allov-border-strong: #356353;
 
   /* Status */
   --allov-success: #128c56;
-  --allov-success-text: #0f7a4a;
-  --allov-warning: #9a6400;
-  --allov-danger: #c8343f;
+  --allov-success-text: #064d30;
+  --allov-warning: #5f3d00;
+  --allov-danger: #8f1520;
 
   /* Soft backgrounds for banners. Text on them is always ink. */
-  --allov-info-bg: #e7eefe;
-  --allov-warning-bg: #fff6e5;
-  --allov-danger-bg: #fdecee;
-  --allov-success-bg: #e8f6ee;
+  --allov-info-bg: #c9deea;
+  --allov-warning-bg: #ecdfb4;
+  --allov-danger-bg: #e6c9c5;
+  --allov-success-bg: #c2e5d1;
 
   /* Shape and depth */
-  /* Soft depth: light falls from the top left. */
-  --allov-shadow-card: -6px -6px 14px rgba(255, 255, 255, 0.95),
-    7px 9px 20px -2px rgba(76, 98, 140, 0.26);
-  --allov-shadow-soft: -3px -3px 7px rgba(255, 255, 255, 0.95), 3px 4px 9px rgba(76, 98, 140, 0.26);
-  --allov-shadow-inset: inset 2px 3px 6px rgba(76, 98, 140, 0.24),
-    inset -2px -2px 5px rgba(255, 255, 255, 0.95);
-  --allov-shadow-pop: -6px -6px 18px rgba(255, 255, 255, 0.8), 0 22px 48px rgba(27, 58, 158, 0.26);
-  --allov-raised: linear-gradient(145deg, #fbfcff, #e9eef8);
-  --allov-well: #e1e7f2;
+  /* Depth: light from the top left, a lit top edge and a solid lower lip. */
+  --allov-shadow-card: -6px -6px 14px rgba(214, 244, 232, 0.7),
+    9px 12px 22px -4px rgba(17, 63, 50, 0.45), 0 3px 0 -1px rgba(52, 112, 93, 0.45),
+    inset 0 1.5px 0 rgba(240, 255, 249, 0.75);
+  --allov-shadow-soft: -3px -3px 7px rgba(214, 244, 232, 0.65),
+    4px 5px 10px -1px rgba(17, 63, 50, 0.4), 0 2px 0 -1px rgba(52, 112, 93, 0.45),
+    inset 0 1px 0 rgba(240, 255, 249, 0.75);
+  --allov-shadow-inset: inset 3px 4px 8px rgba(17, 63, 50, 0.38),
+    inset -2px -2px 5px rgba(226, 250, 240, 0.7);
+  --allov-shadow-pop: 0 24px 50px rgba(9, 43, 34, 0.42), inset 0 1.5px 0 rgba(240, 255, 249, 0.75);
+  --allov-raised: linear-gradient(150deg, #cbe6dc 0%, #b7d9cd 45%, #a9cdbf 100%);
+  --allov-well: #97c1b1;
+  --allov-edge: rgba(231, 252, 243, 0.65);
   --allov-primary: linear-gradient(180deg, #2f62e8, #1a46c2);
   --allov-primary-glow: 0 6px 14px -3px rgba(29, 78, 216, 0.5),
     inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(10, 30, 100, 0.35);

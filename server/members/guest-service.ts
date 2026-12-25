@@ -18,6 +18,15 @@ export interface GuestItem {
   status: 'active' | 'expired' | 'revoked';
 }
 
+export async function isGuestUser(db: Executor, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: workspaceMembers.userId })
+    .from(workspaceMembers)
+    .where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.role, 'guest')))
+    .limit(1);
+  return row !== undefined;
+}
+
 /** Creates the guest user, its membership and the invite. The code is returned once and stored only as a hash. */
 export async function createGuestInvite(
   db: Executor,

@@ -36,6 +36,7 @@ export const users = allov.table(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     lastLoginAt: timestamptz('last_login_at'),
     disabledAt: timestamptz('disabled_at'),
+    avatarKey: text('avatar_key'),
   },
   (t) => [check('users_username_lowercase', sql`${t.username} = lower(${t.username})`)],
 );

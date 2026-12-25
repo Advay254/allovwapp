@@ -1,10 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleUser, LogOut } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import type { Profile } from '@allov/shared';
 import { api, setCsrfSecret } from '../lib/api';
 import { runtimeConfig } from '../lib/config';
 import { Button } from './button';
+import { UserAvatar } from './user-avatar';
 
 export function AccountMenu({ username }: { username: string }) {
   const [open, setOpen] = useState(false);
@@ -12,6 +14,7 @@ export function AccountMenu({ username }: { username: string }) {
   const menuId = useId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const profile = useQuery({ queryKey: ['profile'], queryFn: () => api.get<Profile>('/profile') });
 
   const signOut = useMutation({
     mutationFn: () => api.post('/auth/logout'),
@@ -47,7 +50,11 @@ export function AccountMenu({ username }: { username: string }) {
         onClick={() => setOpen((value) => !value)}
         className="inline-flex min-h-11 items-center gap-2 soft-btn rounded-full px-3 text-sm font-medium text-ink"
       >
-        <CircleUser className="h-5 w-5" aria-hidden="true" />
+        {profile.data?.photoVersion ? (
+          <UserAvatar name={username} version={profile.data.photoVersion} className="h-7 w-7" />
+        ) : (
+          <CircleUser className="h-5 w-5" aria-hidden="true" />
+        )}
         <span className="hidden max-w-32 truncate sm:inline">{username}</span>
         <span className="sr-only sm:hidden">Account menu for {username}</span>
         <ChevronDown className="h-4 w-4" aria-hidden="true" />

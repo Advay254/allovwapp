@@ -74,7 +74,9 @@ export function GuestsCard() {
       toast.show(err instanceof ApiError ? err.message : 'Could not revoke access.', 'danger'),
   });
 
-  const link = made ? `${window.location.origin}${runtimeConfig().prefix}/guest#${made.code}` : '';
+  const link = made
+    ? `${window.location.origin}${runtimeConfig().guestPath}/login#${made.code}`
+    : '';
   const close = () => {
     setOpen(false);
     setMade(null);

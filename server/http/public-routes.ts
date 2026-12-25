@@ -1,4 +1,6 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { cookieName, validateSession } from '../auth/auth-session.js';
+import { isGuestUser } from '../members/guest-service.js';
 import { APP_VERSION, DASHBOARD_PATHS } from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
 import { getSettings } from '../settings/settings-store.js';
@@ -74,19 +76,54 @@ export function registerPublicRoutes(
     return reply.send(landing?.html ?? spa.publicPage());
   });
 
-  const serveDashboard = async (_request: unknown, reply: import('fastify').FastifyReply) =>
+  const cookie = cookieName(config.secureCookies);
+  /** Who is asking for a page. With no database the answer is nobody. */
+  const visitor = async (request: FastifyRequest): Promise<'guest' | 'member' | 'none'> => {
+    const token = request.cookies[cookie];
+    if (!token || !ctx.database.isReady()) return 'none';
+    try {
+      const session = await validateSession(ctx.database.db, token);
+      if (!session) return 'none';
+      return (await isGuestUser(ctx.database.db, session.userId)) ? 'guest' : 'member';
+    } catch (err) {
+      request.log.warn({ err }, 'could not check who asked for a page');
+      return 'none';
+    }
+  };
+  const page = (reply: FastifyReply, html: string, status = 200) =>
     reply
+      .status(status)
       .type('text/html; charset=utf-8')
       .header('cache-control', 'no-store')
-      .send(spa.dashboard());
-  for (const sub of DASHBOARD_PATHS) {
-    app.get(`${config.adminPath}${sub}`, serveDashboard);
-    app.get(`${config.adminPath}${sub}/`, serveDashboard);
-  }
-  // A session's own page, for example /admin/sessions/<id>.
-  app.get(`${config.adminPath}/sessions/*`, serveDashboard);
-  // A flow's editor, for example /admin/flows/<id>.
-  app.get(`${config.adminPath}/flows/*`, serveDashboard);
+      .send(html);
+
+  // A signed in guest is told the admin pages do not exist.
+  const serveAdmin = async (request: FastifyRequest, reply: FastifyReply) =>
+    (await visitor(request)) === 'guest'
+      ? page(reply, spa.notFound(), 404)
+      : page(reply, spa.dashboard(config.adminPath));
+  // The guest dashboard is only for a live guest session. Everyone else gets the code page.
+  const serveGuest = async (request: FastifyRequest, reply: FastifyReply) =>
+    (await visitor(request)) === 'guest'
+      ? page(reply, spa.dashboard(config.guestPath))
+      : reply.header('cache-control', 'no-store').redirect(`${config.guestPath}/login`);
+
+  const mount = (base: string, handler: typeof serveAdmin) => {
+    for (const sub of DASHBOARD_PATHS) {
+      if (base === config.guestPath && sub === '/login') continue;
+      app.get(`${base}${sub}`, handler);
+      app.get(`${base}${sub}/`, handler);
+    }
+    // A session's own page and a flow's editor.
+    app.get(`${base}/sessions/*`, handler);
+    app.get(`${base}/flows/*`, handler);
+  };
+  mount(config.adminPath, serveAdmin);
+  mount(config.guestPath, serveGuest);
+  const guestLogin = async (_request: FastifyRequest, reply: FastifyReply) =>
+    page(reply, spa.dashboard(config.guestPath));
+  app.get(`${config.guestPath}/login`, guestLogin);
+  app.get(`${config.guestPath}/login/`, guestLogin);
 
   if (webDist) {
     for (const file of PUBLIC_FILES) {

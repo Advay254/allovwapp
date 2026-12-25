@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { CEILING_BYTES } from '../media/media-limit.js';
+import { registerAvatarRoutes } from '../members/avatar-routes.js';
 import { join } from 'node:path';
 import cookie from '@fastify/cookie';
 import fastifyStatic from '@fastify/static';
@@ -171,6 +172,7 @@ export async function buildApp(
       registerFlowActionRoutes(api, ctx);
       registerFlowRunRoutes(api, ctx);
       registerMemberRoutes(api, ctx);
+      registerAvatarRoutes(api, ctx);
       registerGuestRoutes(api, ctx);
       registerSafetyRoutes(api, ctx);
       registerDeletedRoutes(api, ctx);

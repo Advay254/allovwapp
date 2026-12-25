@@ -156,7 +156,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
         setDropped(file);
       }}
       // Phones: the open chat fills the screen, so the composer is always in view.
-      className={`fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:relative md:z-auto ${info ? 'lg:pr-80' : ''} md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-3xl md:border md:border-white md:pb-0 md:shadow-card`}
+      className={`fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:relative md:z-auto ${info ? 'lg:pr-80' : ''} md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-3xl md:border md:border-line md:pb-0 md:shadow-card`}
     >
       <header className="flex items-center gap-2 border-b border-line px-3 py-2.5 md:rounded-t-3xl">
         <button

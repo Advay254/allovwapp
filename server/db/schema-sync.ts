@@ -46,6 +46,7 @@ export const tables: Schema['tables'] = {
       created_at: 'timestamp with time zone DEFAULT now() NOT NULL',
       last_login_at: 'timestamp with time zone',
       disabled_at: 'timestamp with time zone',
+      avatar_key: 'text',
     },
     constraints: {
       users_username_unique: 'UNIQUE("username")',

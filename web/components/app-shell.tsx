@@ -122,7 +122,7 @@ export function AppShell() {
   const title =
     flat.find(
       (item) => !item.end && !item.external && (path === item.to || path.startsWith(`${item.to}/`)),
-    )?.label ?? 'Overview';
+    )?.label ?? (path.endsWith('/profile') ? 'Profile' : 'Overview');
   useDocumentTitle(title);
 
   const palette: PaletteItem[] = groups.flatMap((group) =>
@@ -239,8 +239,8 @@ export function AppShell() {
         </nav>
       </aside>
 
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-canvas lg:my-3 lg:mr-3 lg:rounded-lg">
-        <header className="sticky top-2 z-20 mx-3 mt-2 flex min-h-14 items-center gap-3 rounded-full border border-white bg-surface px-2 shadow-card md:mx-6">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-canvas">
+        <header className="topbar sticky top-0 z-20 flex min-h-16 items-center gap-3 px-3 md:px-6">
           <button
             type="button"
             aria-label="Open menu"

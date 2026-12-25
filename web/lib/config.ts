@@ -1,9 +1,10 @@
 export interface RuntimeConfig {
   prefix: string;
+  guestPath: string;
   version: string;
 }
 
-const FALLBACK: RuntimeConfig = { prefix: '/app', version: '' };
+const FALLBACK: RuntimeConfig = { prefix: '/app', guestPath: '/guest', version: '' };
 let cached: RuntimeConfig | null = null;
 
 /** Reads the values the server put into the page, so one build works with any ADMIN_PATH. */
@@ -17,6 +18,10 @@ export function runtimeConfig(): RuntimeConfig {
         typeof parsed.prefix === 'string' && parsed.prefix.startsWith('/')
           ? parsed.prefix
           : FALLBACK.prefix,
+      guestPath:
+        typeof parsed.guestPath === 'string' && parsed.guestPath.startsWith('/')
+          ? parsed.guestPath
+          : FALLBACK.guestPath,
       version: typeof parsed.version === 'string' ? parsed.version : FALLBACK.version,
     };
   } catch {

@@ -28,6 +28,8 @@ export const DASHBOARD_PATHS = [
   '/statuses',
   '/view-once',
   '/messages',
+  '/scheduled',
+  '/tools',
   '/api-keys',
   '/webhooks',
   '/flows',

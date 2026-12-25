@@ -112,8 +112,31 @@ async function upload<T>(path: string, file: File): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** A profile photo, sent as the raw body. */
+async function putImage<T>(path: string, image: Blob): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': image.type,
+  };
+  if (csrfSecret) headers[CSRF_HEADER] = csrfSecret;
+  let response: Response;
+  try {
+    response = await fetch(`${API_PREFIX}${path}`, {
+      method: 'PUT',
+      headers,
+      body: image,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError(0, 'network_error', 'Could not reach the server.', null, null);
+  }
+  if (!response.ok) throw await readError(response);
+  return (await response.json()) as T;
+}
+
 export const api = {
   upload,
+  putImage,
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body: unknown = {}, options?: RequestOptions) =>
     request<T>('POST', path, body, options),

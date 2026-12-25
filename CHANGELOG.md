@@ -2,6 +2,22 @@
 
 Every release, newest first. Each version lists what was added, changed, fixed, removed and made more secure, then what to do when you upgrade and what is known not to work. Dates were not recorded before 1.6.0.
 
+## Unreleased
+
+### Added
+
+- Guests have their own path (`GUEST_PATH`, default `/guest`). Invite links no longer contain the admin path.
+- Profile photos, stored in the workspace bucket. `GET`, `PUT` and `DELETE /profile/avatar`.
+
+### Changed
+
+- Jade theme, a full width top bar and a new profile page.
+
+### Upgrading
+
+- One column, `users.avatar_key`, is added at start.
+- Old guest links stop working: create new invites. If a guest has seen your admin path, change `ADMIN_PATH`.
+
 ## 1.7.0 (2026-12-23)
 
 ### Added

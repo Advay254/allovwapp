@@ -76,12 +76,26 @@ export async function getMember(db: Executor, workspaceId: string, id: string): 
   return toMember(rows[0]);
 }
 
-export async function getProfile(db: Executor, workspaceId: string, id: string): Promise<Profile> {
-  const m = await getMember(db, workspaceId, id);
+export async function getProfile(
+  db: Executor,
+  workspaceId: string,
+  id: string,
+): Promise<Omit<Profile, 'photoStorage' | 'photoVersion'>> {
+  // Your own profile, so a guest is included here although the member lists leave guests out.
+  const [row] = await db
+    .select(columns)
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .leftJoin(memberAccounts, eq(memberAccounts.userId, users.id))
+    .leftJoin(creator, eq(creator.id, memberAccounts.createdBy))
+    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(users.id, id)))
+    .limit(1);
+  if (!row) throw new AppError('not_found');
+  const m = toMember(row);
   return {
     id: m.id,
     username: m.username,
-    role: m.role,
+    role: m.role as Profile['role'],
     mustChangePassword: m.mustChangePassword,
     createdAt: m.createdAt,
     lastSignInAt: m.lastSignInAt,

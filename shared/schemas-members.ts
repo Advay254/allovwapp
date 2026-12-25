@@ -50,10 +50,15 @@ export const MemberPasswordResetSchema = Type.Object({
 export const ProfileSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   username: Type.String(),
-  role: MemberRoleSchema,
+  /** A guest has a profile page too. */
+  role: Type.Union([MemberRoleSchema, Type.Literal('guest')]),
   mustChangePassword: Type.Boolean(),
   createdAt: Type.String(),
   lastSignInAt: Type.Union([Type.String(), Type.Null()]),
+  /** True when a bucket is set up, so a photo can be added. */
+  photoStorage: Type.Boolean(),
+  /** Changes with every new photo. Null when there is none. */
+  photoVersion: Type.Union([Type.String(), Type.Null()]),
 });
 
 export const PASSWORD_RULE_TEXT = `A password is ${MEMBER_PASSWORD_MIN} to ${MEMBER_PASSWORD_MAX} characters.`;
