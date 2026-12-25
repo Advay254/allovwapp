@@ -72,6 +72,7 @@ suite('guest pages and profile photos (real database)', () => {
       payload: { code },
     });
     const c = res.cookies[0];
+    expect(c?.name).toMatch(/_guest$/);
     const csrf = (res.json() as { csrfSecret: string }).csrfSecret;
     return { owner, id, cookie: `${c?.name}=${c?.value}`, csrf };
   }
@@ -90,10 +91,21 @@ suite('guest pages and profile photos (real database)', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body).not.toContain('secret-console');
     }
-    for (const url of ['/secret-console', '/secret-console/login', '/secret-console/members']) {
-      expect((await page(url, cookie)).statusCode).toBe(404);
+    const asGuest = (url: string, value = cookie) =>
+      app.inject({ method: 'GET', url, headers: { cookie: value, 'x-allov-view': 'guest' } });
+    // The sign in page stays reachable in a browser that also holds a guest session.
+    for (const url of ['/secret-console', '/secret-console/login']) {
+      expect((await page(url, cookie)).statusCode).toBe(200);
     }
-    const own = await page('/api/v1/profile', cookie);
+    // But the guest session opens nothing there, even under the member cookie's name.
+    expect((await page('/api/v1/sessions', cookie)).statusCode).toBe(401);
+    const renamed = cookie.replace('_guest=', '=');
+    expect((await page('/api/v1/sessions', renamed)).statusCode).toBe(401);
+    // Both can be signed in at once.
+    const both = `${owner.cookie ?? ''}; ${cookie}`;
+    expect((await page('/api/v1/members', both)).statusCode).toBe(200);
+    expect((await asGuest('/api/v1/members', both)).statusCode).toBe(403);
+    const own = await asGuest('/api/v1/profile');
     expect(own.statusCode).toBe(200);
     expect(own.json()).toMatchObject({ role: 'guest', photoStorage: false });
     expect((await page('/secret-console', owner.cookie ?? '')).statusCode).toBe(200);
@@ -134,8 +146,21 @@ suite('guest pages and profile photos (real database)', () => {
     expect((await page('/api/v1/profile/avatar')).statusCode).toBe(401);
 
     const guest = await guestLogin();
-    const refused = await put(jpeg, { cookie: guest.cookie, 'x-allov-csrf': guest.csrf });
+    const guestHeaders = {
+      cookie: guest.cookie,
+      'x-allov-csrf': guest.csrf,
+      'x-allov-view': 'guest',
+    };
+    const refused = await put(jpeg, guestHeaders);
     expect(refused.statusCode).toBe(403);
+
+    const out = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/logout',
+      headers: guestHeaders,
+    });
+    expect(out.statusCode).toBe(200);
+    expect(out.cookies[0]?.name).toMatch(/_guest$/);
 
     hasBucket = false;
     expect((await profile()).photoStorage).toBe(false);

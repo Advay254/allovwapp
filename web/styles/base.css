@@ -224,7 +224,7 @@ input[role='switch']:disabled {
   box-shadow: var(--allov-shadow-soft);
 }
 .bubble-in {
-  background: linear-gradient(160deg, #cfe8de, #b5d6ca);
+  background: linear-gradient(160deg, #ffffff, #eef8f4);
   box-shadow:
     inset 0 1px 1px #fff,
     0 7px 14px -4px rgba(76, 98, 140, 0.38);
@@ -248,17 +248,35 @@ input[role='switch']:disabled {
     inset 0 1px 1px rgba(255, 255, 255, 0.6);
 }
 
-/* The top bar: glass, square, edge to edge. */
+/* The top bar: white glass, square, edge to edge. No blur filter, which some phones draw badly. */
 .topbar {
-  background: rgba(188, 219, 208, 0.55);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
+  background: rgba(255, 255, 255, 0.88);
   border-bottom: 1px solid var(--allov-edge);
-  box-shadow: 0 8px 18px -10px rgba(17, 63, 50, 0.5);
+  box-shadow: 0 6px 14px -10px rgba(17, 63, 50, 0.55);
 }
 
 input::placeholder,
 textarea::placeholder {
   color: var(--allov-muted);
   opacity: 1;
+}
+
+/* White outlines lift cards off the jade and frame the blue. */
+.bg-surface.border-line,
+section.bg-surface.shadow-card,
+li.bg-surface.shadow-card {
+  border: 2px solid #fff;
+}
+.chart-card.bg-surface.border-line {
+  background: #fff;
+}
+.primary-btn,
+.hero {
+  border: 2px solid #fff;
+}
+.side-group {
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+}
+.side-well {
+  border: 1px solid rgba(255, 255, 255, 0.35);
 }

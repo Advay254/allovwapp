@@ -78,7 +78,7 @@ function Home() {
   let offset = 0;
   return (
     <div className="space-y-4">
-      <section className="relative overflow-hidden rounded-lg bg-gradient-to-r from-[#10276f] via-deep to-blue-600 px-5 py-5 text-white shadow-pop">
+      <section className="hero relative isolate overflow-hidden rounded-lg bg-gradient-to-r from-[#10276f] via-deep to-blue-600 px-5 py-5 text-white shadow-pop">
         <Facets />
         <div className="relative">
           <h1 className="max-w-[14rem] text-xl font-extrabold sm:max-w-none sm:text-2xl">
@@ -121,7 +121,7 @@ function Home() {
       </dl>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className={`${panel} lg:col-span-2`}>
+        <section className={`${panel} chart-card lg:col-span-2`}>
           <h2 className={heading}>Last 24 hours</h2>
           <Flow series={overview.data.series} />
           <p className="mt-2 flex gap-4 text-sm">
@@ -135,7 +135,7 @@ function Home() {
             </span>
           </p>
         </section>
-        <section className={panel}>
+        <section className={`${panel} chart-card`}>
           <h2 className={heading}>Delivery</h2>
           <svg viewBox="0 0 42 42" aria-hidden="true" className="mx-auto h-36 w-36 -rotate-90">
             <circle cx="21" cy="21" r="15.9" fill="none" stroke="#e1e8f5" strokeWidth="5" />

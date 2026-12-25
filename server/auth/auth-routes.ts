@@ -25,6 +25,7 @@ import {
   cookieName,
   createSession,
   listSessions,
+  requestSession,
   revokeOtherSessions,
   revokeSession,
   type AuthContext,
@@ -192,7 +193,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: AppContext): void 
     async (request, reply) => {
       const auth = currentSession(request);
       await revokeSession(ctx.database.db, auth.userId, auth.sessionId);
-      reply.clearCookie(cookie, { path: '/' });
+      reply.clearCookie(requestSession(request, ctx.config.secureCookies).cookie, { path: '/' });
       await auditForUser(ctx, request, auth.userId, 'auth.logout', auth.username);
       return { ok: true };
     },

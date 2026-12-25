@@ -1,5 +1,7 @@
 import { and, desc, eq, gt, isNull, lt, ne } from 'drizzle-orm';
 import {
+  GUEST_VIEW,
+  VIEW_HEADER,
   SESSION_COOKIE_PLAIN,
   SESSION_COOKIE_SECURE,
   SESSION_TTL_SECONDS,
@@ -25,6 +27,21 @@ const TOUCH_AFTER_MS = 60_000;
 
 export function cookieName(secure: boolean): string {
   return secure ? SESSION_COOKIE_SECURE : SESSION_COOKIE_PLAIN;
+}
+
+/** Guests have a cookie of their own, so trying a guest link never signs a member out. */
+export function guestCookieName(secure: boolean): string {
+  return `${cookieName(secure)}_guest`;
+}
+
+/** Which cookie a request means: the guest dashboard says so in a header. */
+export function requestSession(
+  request: { headers: Record<string, unknown>; cookies: Record<string, string | undefined> },
+  secure: boolean,
+): { guestView: boolean; cookie: string; token: string | undefined } {
+  const guestView = request.headers[VIEW_HEADER] === GUEST_VIEW;
+  const cookie = guestView ? guestCookieName(secure) : cookieName(secure);
+  return { guestView, cookie, token: request.cookies[cookie] };
 }
 
 function clip(value: string | undefined, max: number): string | null {

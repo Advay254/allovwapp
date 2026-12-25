@@ -4,7 +4,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { IdParamsSchema, OkSchema, SESSION_TTL_SECONDS } from '@allov/shared';
 import { recordAudit } from '../audit/audit-service.js';
 import { tooManyAttempts } from '../auth/auth-audit.js';
-import { cookieName, createSession } from '../auth/auth-session.js';
+import { guestCookieName, createSession } from '../auth/auth-session.js';
 import {
   clearFailures,
   recordFailure,
@@ -60,7 +60,7 @@ const CodeBody = Type.Object({ code: Type.String({ minLength: 1, maxLength: 200 
 export function registerGuestRoutes(app: FastifyInstance, ctx: AppContext): void {
   const r = app.withTypeProvider<TypeBoxTypeProvider>();
   const guard = authenticatePrincipal(ctx);
-  const cookie = cookieName(ctx.config.secureCookies);
+  const cookie = guestCookieName(ctx.config.secureCookies);
 
   const manager = (request: Parameters<typeof requirePrincipal>[0]) => {
     const p = requirePrincipal(request);

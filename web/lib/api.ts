@@ -1,4 +1,12 @@
-import { API_PREFIX, CONFIRM_HEADER, CSRF_HEADER, type ApiErrorBody } from '@allov/shared';
+import {
+  API_PREFIX,
+  CONFIRM_HEADER,
+  CSRF_HEADER,
+  GUEST_VIEW,
+  VIEW_HEADER,
+  type ApiErrorBody,
+} from '@allov/shared';
+import { isGuestPath } from './config';
 
 // The CSRF secret lives only in memory. Nothing is written to browser storage.
 let csrfSecret: string | null = null;
@@ -6,6 +14,9 @@ let csrfSecret: string | null = null;
 export function setCsrfSecret(value: string | null): void {
   csrfSecret = value;
 }
+
+const viewHeaders = (): Record<string, string> =>
+  isGuestPath() ? { [VIEW_HEADER]: GUEST_VIEW } : {};
 
 export class ApiError extends Error {
   constructor(
@@ -55,7 +66,7 @@ async function request<T>(
   body?: unknown,
   options: RequestOptions = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...viewHeaders() };
   if (options.confirm) headers[CONFIRM_HEADER] = options.confirm;
   let payload: string | undefined;
   if (body !== undefined) {
@@ -88,6 +99,7 @@ async function request<T>(
 async function upload<T>(path: string, file: File): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...viewHeaders(),
     'Content-Type': file.type || 'application/octet-stream',
   };
   if (csrfSecret) headers[CSRF_HEADER] = csrfSecret;
@@ -116,6 +128,7 @@ async function upload<T>(path: string, file: File): Promise<T> {
 async function putImage<T>(path: string, image: Blob): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...viewHeaders(),
     'Content-Type': image.type,
   };
   if (csrfSecret) headers[CSRF_HEADER] = csrfSecret;

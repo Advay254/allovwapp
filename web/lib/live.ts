@@ -1,6 +1,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
 import { API_PREFIX } from '@allov/shared';
+import { isGuestPath } from './config';
 
 /**
  * One live stream (Server Sent Events) per signed in tab. It only carries small notices. Each
@@ -149,7 +150,8 @@ function connect(queryClient: QueryClient): () => void {
 /** Mounted once, by the shell. */
 export function useLiveStream(): void {
   const queryClient = useQueryClient();
-  useEffect(() => connect(queryClient), [queryClient]);
+  // Guests have no live stream. Their pages refresh on a timer instead.
+  useEffect(() => (isGuestPath() ? undefined : connect(queryClient)), [queryClient]);
 }
 
 /** False while the live stream is down. Lists use it to fall back to slow polling. */

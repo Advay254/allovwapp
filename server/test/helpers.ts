@@ -85,6 +85,8 @@ export async function login(
 export function authed(session: LoginResult, withCsrf = true): Record<string, string> {
   return {
     cookie: session.cookie ?? '',
+    // A guest cookie is only read for requests from the guest view.
+    ...(session.cookie?.includes('_guest=') ? { 'x-allov-view': 'guest' } : {}),
     ...(withCsrf && session.csrf ? { 'x-allov-csrf': session.csrf } : {}),
   };
 }

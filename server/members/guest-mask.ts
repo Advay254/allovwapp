@@ -29,5 +29,7 @@ const GUEST_DENIED =
   /\/(members|keys|api-keys|settings|events|export|exports|download|downloads|media|file|files|qr|pairing|challenge|audit|webhooks|webhooks\/[^/]+\/test|auth\/(confirm|password))(\/|$|\?)/i;
 
 export function guestMayCall(method: string, path: string): boolean {
+  // Signing out is the one thing a guest may send.
+  if (method === 'POST' && path === '/api/v1/auth/logout') return true;
   return method === 'GET' && !GUEST_DENIED.test(path);
 }

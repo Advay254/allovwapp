@@ -29,3 +29,9 @@ export function runtimeConfig(): RuntimeConfig {
   }
   return cached;
 }
+
+/** True on the guest dashboard. */
+export function isGuestPath(): boolean {
+  const { prefix, guestPath } = runtimeConfig();
+  return prefix === guestPath;
+}

@@ -244,3 +244,7 @@ export const CONFIRMING_ROLES: readonly WorkspaceRole[] = ['owner', 'admin'];
 export const MEMBER_USERNAME_PATTERN = '^[a-z0-9][a-z0-9._-]{2,31}$';
 export const MEMBER_PASSWORD_MIN = 12;
 export const MEMBER_PASSWORD_MAX = 128;
+
+/** Sent by the guest dashboard, so the server reads the guest cookie and leaves a member's alone. */
+export const VIEW_HEADER = 'x-allov-view';
+export const GUEST_VIEW = 'guest';

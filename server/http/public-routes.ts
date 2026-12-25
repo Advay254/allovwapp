@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { cookieName, validateSession } from '../auth/auth-session.js';
+import { guestCookieName, validateSession } from '../auth/auth-session.js';
 import { isGuestUser } from '../members/guest-service.js';
 import { APP_VERSION, DASHBOARD_PATHS } from '@allov/shared';
 import type { AppContext } from '../lib/context.js';
@@ -76,35 +76,29 @@ export function registerPublicRoutes(
     return reply.send(landing?.html ?? spa.publicPage());
   });
 
-  const cookie = cookieName(config.secureCookies);
-  /** Who is asking for a page. With no database the answer is nobody. */
-  const visitor = async (request: FastifyRequest): Promise<'guest' | 'member' | 'none'> => {
+  const cookie = guestCookieName(config.secureCookies);
+  /** True for a live guest session. With no database the answer is no. */
+  const isGuestVisit = async (request: FastifyRequest): Promise<boolean> => {
     const token = request.cookies[cookie];
-    if (!token || !ctx.database.isReady()) return 'none';
+    if (!token || !ctx.database.isReady()) return false;
     try {
       const session = await validateSession(ctx.database.db, token);
-      if (!session) return 'none';
-      return (await isGuestUser(ctx.database.db, session.userId)) ? 'guest' : 'member';
+      return session ? await isGuestUser(ctx.database.db, session.userId) : false;
     } catch (err) {
-      request.log.warn({ err }, 'could not check who asked for a page');
-      return 'none';
+      request.log.warn({ err }, 'could not check a guest session');
+      return false;
     }
   };
-  const page = (reply: FastifyReply, html: string, status = 200) =>
-    reply
-      .status(status)
-      .type('text/html; charset=utf-8')
-      .header('cache-control', 'no-store')
-      .send(html);
+  const page = (reply: FastifyReply, html: string) =>
+    reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
 
-  // A signed in guest is told the admin pages do not exist.
-  const serveAdmin = async (request: FastifyRequest, reply: FastifyReply) =>
-    (await visitor(request)) === 'guest'
-      ? page(reply, spa.notFound(), 404)
-      : page(reply, spa.dashboard(config.adminPath));
+  // The admin pages are only the app's shell. A guest session opens nothing there, because the API
+  // reads the member cookie for it, so it is never a reason to hide the sign in page.
+  const serveAdmin = async (_request: FastifyRequest, reply: FastifyReply) =>
+    page(reply, spa.dashboard(config.adminPath));
   // The guest dashboard is only for a live guest session. Everyone else gets the code page.
   const serveGuest = async (request: FastifyRequest, reply: FastifyReply) =>
-    (await visitor(request)) === 'guest'
+    (await isGuestVisit(request))
       ? page(reply, spa.dashboard(config.guestPath))
       : reply.header('cache-control', 'no-store').redirect(`${config.guestPath}/login`);
 

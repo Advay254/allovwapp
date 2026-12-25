@@ -76,7 +76,11 @@ suite('guest sign in (real database)', () => {
     const body = ok.json() as { csrfSecret: string; expiresAt: string };
     expect(new Date(body.expiresAt).getTime() - Date.now()).toBeLessThanOrEqual(3_600_000);
     const cookie = ok.cookies[0];
-    const guest = { cookie: `${cookie?.name}=${cookie?.value}`, 'x-allov-csrf': body.csrfSecret };
+    const guest = {
+      cookie: `${cookie?.name}=${cookie?.value}`,
+      'x-allov-csrf': body.csrfSecret,
+      'x-allov-view': 'guest',
+    };
 
     expect(
       (await app.inject({ method: 'GET', url: '/api/v1/members', headers: guest })).statusCode,
