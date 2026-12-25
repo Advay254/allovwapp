@@ -11,6 +11,7 @@ Every release, newest first. Each version lists what was added, changed, fixed, 
 
 ### Changed
 
+- Idle background checks of the database run far less often, to save bandwidth.
 - Jade theme, a full width top bar and a new profile page.
 
 ### Upgrading

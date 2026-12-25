@@ -40,6 +40,7 @@ import {
   type ChallengeRow,
 } from './session-link.js';
 import { listAllSessionRows, transitionStatus, type SessionRow } from './session-service.js';
+import { idleMs } from '../lib/idle.js';
 
 const TICK_MS = 2000;
 const IDLE_STEADY_MS = 5000;
@@ -238,7 +239,7 @@ export class SessionSupervisor {
         ? TICK_MS
         : rows.length === 0
           ? IDLE_EMPTY_MS
-          : IDLE_STEADY_MS;
+          : idleMs(this.ctx.config.role, IDLE_STEADY_MS, 15_000);
       const known = new Set(rows.map((row) => row.id));
       for (const [id, runtime] of [...this.runtimes]) {
         if (!known.has(id)) this.forget(runtime);

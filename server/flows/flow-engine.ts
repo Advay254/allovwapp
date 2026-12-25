@@ -6,6 +6,7 @@ import { onWake } from '../lib/wake.js';
 import { getSettings } from '../settings/settings-store.js';
 import { sleep } from './flow-node-core.js';
 import { claimJobs, enqueueJob, finishJob, type JobRow } from './flow-queue.js';
+import { idleMs } from '../lib/idle.js';
 import { bump, heartbeat, registerRun, sweepDeadRuns, unregisterRun } from './flow-record.js';
 import { LiveFlows, type LiveFlow } from './flow-live.js';
 import { armRun, buildRunState } from './flow-engine-state.js';
@@ -63,7 +64,7 @@ export class FlowEngine {
       t.unref();
       this.timers.push(t);
     };
-    every(() => this.poll(), 2000);
+    every(() => this.poll(), idleMs(this.ctx.config.role, 2000, 30_000));
     every(() => this.tickSchedule(), 30_000);
     every(async () => {
       if (!this.ctx.database.isReady()) return;

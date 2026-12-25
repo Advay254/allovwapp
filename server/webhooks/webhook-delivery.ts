@@ -15,6 +15,7 @@ import { aadWebhookSecret, type CryptoBox } from '../lib/crypto-box.js';
 import { describeError } from '../lib/log.js';
 import { GuardError, guardedRequest } from '../lib/net-guard.js';
 import { onWake } from '../lib/wake.js';
+import { idleMs } from '../lib/idle.js';
 import { nextRetryDelaySeconds, signWebhook } from './webhook-sign.js';
 
 const TICK_MS = 2000;
@@ -52,7 +53,7 @@ export class WebhookDeliverer {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => void this.run(), TICK_MS);
+    this.timer = setInterval(() => void this.run(), idleMs(this.ctx.config.role, TICK_MS, 30_000));
     this.unsubscribe = onWake('webhooks', () => setImmediate(() => void this.run()));
   }
 

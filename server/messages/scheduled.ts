@@ -98,7 +98,7 @@ export function startScheduleWorker(ctx: AppContext): () => void {
     void sendDue(ctx)
       .catch((err) => ctx.logger.warn({ err: describeError(err) }, 'scheduled sends failed'))
       .finally(() => (busy = false));
-  }, 15_000);
+  }, 30_000);
   return () => clearInterval(timer);
 }
 

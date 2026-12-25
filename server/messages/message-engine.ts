@@ -19,6 +19,7 @@ import type {
 import { getAutomation } from '../sessions/session-automation.js';
 import type { SessionRef, SupervisorHooks } from '../sessions/session-supervisor.js';
 import { getSettings } from '../settings/settings-store.js';
+import { idleMs } from '../lib/idle.js';
 import { InboundProcessor } from './message-inbound.js';
 import { recordingMs, typingMs } from './message-human.js';
 import {
@@ -64,6 +65,7 @@ export class MessageEngine {
   private sampler: NodeJS.Timeout | null = null;
   private unsubscribe: (() => void) | null = null;
   private running = false;
+  private staleCheckedAt = 0;
   private again = false;
   private stopping = false;
   private source: ConnectionSource = { getConnection: () => null, connectedRefs: () => [] };
@@ -161,14 +163,19 @@ export class MessageEngine {
     try {
       do {
         this.again = false;
-        await this.failStale();
+        // The limit is 30 minutes, so checking once a minute is plenty.
+        if (Date.now() - this.staleCheckedAt >= 60_000) {
+          this.staleCheckedAt = Date.now();
+          await this.failStale();
+        }
         queued = await this.pass();
       } while (this.again && !this.stopping);
     } catch (err) {
       this.ctx.logger.warn({ err: describeError(err) }, 'Message sender failed');
     } finally {
       this.running = false;
-      this.schedule(queued > 0 || this.busy.size > 0 ? BUSY_MS : QUIET_MS);
+      const quiet = idleMs(this.ctx.config.role, QUIET_MS, 30_000);
+      this.schedule(queued > 0 || this.busy.size > 0 ? BUSY_MS : quiet);
     }
   }
 
