@@ -27,9 +27,7 @@ const dayLabel = (date: Date): string => {
 function Separator({ label }: { label: string }) {
   return (
     <li className="my-3 flex justify-center">
-      <span className="rounded-md border border-line bg-surface px-3 py-1 text-xs text-muted">
-        {label}
-      </span>
+      <span className="soft-btn rounded-full px-3 py-1 text-xs text-muted">{label}</span>
     </li>
   );
 }
@@ -158,14 +156,14 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
         setDropped(file);
       }}
       // Phones: the open chat fills the screen, so the composer is always in view.
-      className={`fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:relative md:z-auto ${info ? 'lg:pr-80' : ''} md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-lg md:border md:border-line md:pb-0 md:shadow-card`}
+      className={`fixed inset-0 z-40 flex min-w-0 flex-col bg-surface pb-[env(safe-area-inset-bottom)] md:relative md:z-auto ${info ? 'lg:pr-80' : ''} md:h-[calc(100dvh-15rem)] md:min-h-96 md:rounded-3xl md:border md:border-white md:pb-0 md:shadow-card`}
     >
-      <header className="flex items-center gap-2 rounded-t-lg bg-[#075e54] px-2 py-2 text-white [&_p]:!text-white [&_button]:!text-white [&_button:hover]:bg-[#0b7a6d]">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2.5 md:rounded-t-3xl">
         <button
           type="button"
           onClick={onBack}
           aria-label="Back to chats"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-canvas md:hidden"
+          className="inline-flex soft-btn h-11 w-11 shrink-0 items-center justify-center rounded-full md:hidden"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -181,7 +179,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
           type="button"
           aria-label="Contact info and send later"
           onClick={() => setInfo(true)}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full soft-btn"
         >
           <Info className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -191,7 +189,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
             aria-label="Chat actions"
             aria-expanded={actions}
             onClick={() => setActions(!actions)}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-canvas"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full soft-btn"
           >
             <MoreVertical className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -245,7 +243,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
           }}
           // Media that loads late must not leave the newest message out of view.
           onLoadCapture={() => stick.current && toBottom()}
-          className="h-full overflow-y-auto bg-[#ece5dd] px-3 py-2"
+          className="h-full overflow-y-auto bg-canvas px-4 py-3"
         >
           {thread.hasNextPage ? <div ref={topRef} aria-hidden="true" className="h-px" /> : null}
           {thread.hasNextPage ? (
@@ -318,7 +316,7 @@ export function ChatThread({ chat, onBack }: { chat: ChatDto; onBack: () => void
             type="button"
             aria-label="Scroll to the latest message"
             onClick={toBottom}
-            className="absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line-strong bg-surface shadow-pop"
+            className="absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center soft-btn rounded-full"
           >
             <ArrowDown className="h-5 w-5" aria-hidden="true" />
           </button>

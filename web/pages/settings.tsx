@@ -45,7 +45,7 @@ export function SettingsPage() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setParams({ tab: id }, { replace: true })}
-                className={`flex items-center gap-3 rounded-md p-2.5 text-left ${on ? 'bg-gradient-to-r from-deep to-blue-600 text-white shadow-lg shadow-blue-900/25' : 'bg-surface text-ink shadow-card hover:bg-soft-info lg:shadow-none'}`}
+                className={`flex items-center gap-3 rounded-md p-2.5 text-left ${on ? 'primary-btn text-white' : 'bg-surface text-ink shadow-card hover:bg-soft-info lg:shadow-none'}`}
               >
                 <Icon
                   className={`h-8 w-8 shrink-0 rounded-md p-2 ${on ? 'bg-white/15' : 'bg-soft-info text-link'}`}

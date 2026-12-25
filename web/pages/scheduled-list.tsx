@@ -154,11 +154,11 @@ export function PendingBubbles({ chatId }: { chatId: string }) {
   const items = (useScheduled(chatId).data?.items ?? []).filter((i) => i.state === 'scheduled');
   if (items.length === 0) return null;
   return (
-    <ul aria-label="Scheduled messages" className="max-h-32 overflow-y-auto bg-[#ece5dd] px-3 pb-2">
+    <ul aria-label="Scheduled messages" className="max-h-32 overflow-y-auto bg-canvas px-4 pb-2">
       {items.map((i) => (
         <li
           key={i.id}
-          className="mb-1 ml-auto w-fit max-w-[85%] rounded-lg border border-dashed border-[#075e54] bg-[#dcf8c6] px-3 py-1.5 text-sm text-ink"
+          className="mb-1 ml-auto w-fit max-w-[85%] rounded-2xl border border-dashed border-accent bg-soft-info px-3 py-1.5 text-sm text-ink"
         >
           <p className="[overflow-wrap:anywhere]">
             {i.fileName ? `File: ${i.fileName}. ` : ''}

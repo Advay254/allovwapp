@@ -80,10 +80,10 @@ export function ChatsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid overflow-hidden rounded-lg bg-surface shadow-pop md:min-h-[34rem] md:grid-cols-[19rem_minmax(0,1fr)]">
+        <div className="grid overflow-hidden rounded-[1.75rem] border border-white bg-surface shadow-card md:min-h-[34rem] md:grid-cols-[21rem_minmax(0,1fr)]">
           <div className={`min-w-0 border-line md:border-r ${current ? 'hidden md:block' : ''}`}>
-            <div className="space-y-2 bg-gradient-to-br from-deep to-blue-600 p-3">
-              <div role="group" aria-label="Session" className="flex gap-1.5 overflow-x-auto">
+            <div className="space-y-3 p-3">
+              <div role="group" aria-label="Session" className="seg flex gap-1 overflow-x-auto">
                 {linked.map((item) => (
                   <button
                     key={item.id}
@@ -93,7 +93,7 @@ export function ChatsPage() {
                       setPicked(item.id);
                       setOpen(null);
                     }}
-                    className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-bold ${item.id === sessionId ? 'bg-surface text-deep' : 'bg-white/15 text-white'}`}
+                    className="min-h-9 flex-1 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-bold text-muted"
                   >
                     {item.name}
                   </button>
@@ -105,7 +105,7 @@ export function ChatsPage() {
                 placeholder="Search chats"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="min-h-10 w-full rounded-full bg-surface px-4 text-sm text-ink"
+                className="min-h-11 w-full rounded-full border border-white px-4 text-sm text-ink"
               />
             </div>
             {chats.isPending ? (
@@ -119,14 +119,14 @@ export function ChatsPage() {
                   : 'No chats yet. They appear when a message arrives or is sent.'}
               </p>
             ) : (
-              <ul className="space-y-0.5 p-2">
+              <ul className="space-y-1.5 p-2">
                 {items.map((chat) => (
                   <li key={chat.chatId}>
                     <button
                       type="button"
                       onClick={() => setOpen(chat)}
                       aria-current={current?.chatId === chat.chatId}
-                      className={`flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left hover:bg-canvas ${current?.chatId === chat.chatId ? 'bg-soft-info' : ''}`}
+                      className="chat-row flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left hover:bg-canvas"
                     >
                       <ChatAvatar title={chat.title} group={chat.isGroup} />
                       <span className="min-w-0 flex-1">
@@ -144,7 +144,7 @@ export function ChatsPage() {
                         </span>
                       </span>
                       {chat.unread > 0 ? (
-                        <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#25d366] px-2 text-xs font-semibold text-[#06281c]">
+                        <span className="inline-flex count-badge h-6 min-w-6 items-center justify-center rounded-lg bg-brand px-1.5 text-xs font-semibold text-[#06281c]">
                           <span className="sr-only">Unread: </span>
                           {chat.unread}
                         </span>
@@ -178,7 +178,7 @@ export function ChatsPage() {
             ) : (
               <div className="text-center text-sm text-muted">
                 <Send
-                  className="mx-auto mb-3 h-14 w-14 rounded-lg bg-gradient-to-br from-blue-500 to-deep p-3.5 text-white shadow-lg shadow-blue-900/25"
+                  className="primary-btn mx-auto mb-3 h-14 w-14 rounded-2xl p-3.5 text-white"
                   aria-hidden="true"
                 />
                 Pick a chat to read and reply.

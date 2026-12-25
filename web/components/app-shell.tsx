@@ -1,5 +1,8 @@
 import {
   BookOpen,
+  Building2,
+  Code2,
+  MessagesSquare,
   ChevronDown,
   CircleDot,
   Clock,
@@ -48,15 +51,24 @@ interface NavGroup {
 }
 
 const linkClass = (isActive: boolean) =>
-  `flex min-h-11 items-center gap-3 rounded-l-full pl-5 pr-3 text-sm no-underline ${
-    isActive ? 'bg-canvas font-bold text-deep' : 'font-medium text-on-deep hover:bg-white/10'
+  `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm no-underline ${
+    isActive
+      ? 'bg-canvas font-bold text-deep shadow-[0_5px_12px_rgba(4,12,50,0.45)]'
+      : 'font-medium text-on-deep hover:bg-white/10'
   }`;
+
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  Messaging: MessagesSquare,
+  Developers: Code2,
+  Workspace: Building2,
+};
 
 export function AppShell() {
   const session = useSession();
   const location = useLocation();
   const { prefix } = runtimeConfig();
-  const [collapsed, setCollapsed] = useState<string[]>([]);
+  // One group open at a time, and all of them closed to begin with.
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   useLiveStream();
 
@@ -128,12 +140,8 @@ export function AppShell() {
   );
   const username = session.data?.user.username ?? '';
   const workspace = session.data?.workspaces[0];
-  const toggle = (heading: string) =>
-    setCollapsed(
-      collapsed.includes(heading)
-        ? collapsed.filter((h) => h !== heading)
-        : [...collapsed, heading],
-    );
+  const isCurrent = (item: NavItem) =>
+    !item.external && !item.end && (path === item.to || path.startsWith(`${item.to}/`));
 
   const renderLink = (item: NavItem, onClick?: () => void) =>
     item.external ? (
@@ -173,7 +181,7 @@ export function AppShell() {
         }`}
       >
         <div className="flex h-16 items-center gap-3 px-5 text-white">
-          <span className="flex h-10 w-10 items-center justify-center rounded-md bg-surface">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface shadow-[0_5px_12px_rgba(4,12,50,0.45)]">
             <img src="/logo-symbol.svg" alt="" className="h-7 w-7" />
           </span>
           <span className="text-lg font-extrabold">AllovWapp</span>
@@ -186,29 +194,41 @@ export function AppShell() {
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <nav aria-label="Primary" className="flex-1 overflow-y-auto pb-6 pl-3">
+        <nav aria-label="Primary" className="flex-1 space-y-3 overflow-y-auto px-3 pb-6 pt-2">
           {groups.map((group) => {
-            const closed = group.heading !== null && collapsed.includes(group.heading);
+            const heading = group.heading;
+            if (!heading)
+              return (
+                <ul key="home" className="side-group p-1">
+                  {group.items.map((item) => (
+                    <li key={item.to}>{renderLink(item, close)}</li>
+                  ))}
+                </ul>
+              );
+            const open = openGroup === heading;
+            const holdsPage = group.items.some(isCurrent);
+            const Icon = GROUP_ICONS[heading] ?? Settings;
+            const listId = `nav-${heading.toLowerCase()}`;
             return (
-              <div
-                key={group.heading ?? 'home'}
-                className="mb-2 border-b border-white/15 pb-2 last:border-0"
-              >
-                {group.heading ? (
-                  <button
-                    type="button"
-                    onClick={() => toggle(group.heading as string)}
-                    aria-expanded={!closed}
-                    className="flex min-h-11 w-full items-center justify-between pl-5 pr-4 text-sm font-bold text-white"
-                  >
-                    {group.heading}
-                    <ChevronDown
-                      className={`h-4 w-4 ${closed ? '-rotate-90' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                ) : null}
-                <ul hidden={closed}>
+              <div key={heading} className="side-group">
+                <button
+                  type="button"
+                  onClick={() => setOpenGroup(open ? null : heading)}
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-sm font-bold text-white"
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {heading}
+                  {holdsPage && !open ? (
+                    <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+                  ) : null}
+                  <ChevronDown
+                    className={`ml-auto h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                <ul id={listId} hidden={!open} className="side-well">
                   {group.items.map((item) => (
                     <li key={item.to}>{renderLink(item, close)}</li>
                   ))}
@@ -220,13 +240,13 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-canvas lg:my-3 lg:mr-3 lg:rounded-lg">
-        <header className="sticky top-2 z-20 mx-3 mt-2 flex min-h-14 items-center gap-3 rounded-full border border-white bg-white px-2 shadow-card md:mx-6">
+        <header className="sticky top-2 z-20 mx-3 mt-2 flex min-h-14 items-center gap-3 rounded-full border border-white bg-surface px-2 shadow-card md:mx-6">
           <button
             type="button"
             aria-label="Open menu"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
-            className="flex h-11 w-11 items-center justify-center rounded-md bg-soft-info text-deep lg:hidden"
+            className="flex h-11 w-11 items-center justify-center soft-btn rounded-full text-deep lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>

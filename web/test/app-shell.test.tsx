@@ -92,8 +92,19 @@ describe('dashboard shell', () => {
     expect(await screen.findByText('System status')).toBeTruthy();
 
     const nav = screen.getAllByRole('navigation', { name: 'Primary' })[0] as HTMLElement;
+    // Every group starts closed, and opening one closes the last.
+    const group = (name: string) => within(nav).getByRole('button', { name });
+    const shown = () => within(nav).getAllByRole('link').length;
+    expect(shown()).toBe(1);
+    fireEvent.click(group('Messaging'));
+    expect(shown()).toBe(8);
+    fireEvent.click(group('Developers'));
+    expect(group('Messaging').getAttribute('aria-expanded')).toBe('false');
+    expect(shown()).toBe(4);
+    fireEvent.click(group('Workspace'));
+
     const labels = within(nav)
-      .getAllByRole('link')
+      .getAllByRole('link', { hidden: true })
       .map((link) => link.textContent);
     expect(labels).toEqual([
       'Overview',

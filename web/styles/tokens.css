@@ -14,8 +14,8 @@
   /* Neutrals */
   --allov-ink: #14213d;
   --allov-muted: #56637f;
-  --allov-bg: #eef3fc;
-  --allov-surface: #ffffff;
+  --allov-bg: #e8edf6;
+  --allov-surface: #f3f6fc;
   --allov-border: #e1e8f5;
   --allov-border-strong: #8392b3;
 
@@ -32,9 +32,18 @@
   --allov-success-bg: #e8f6ee;
 
   /* Shape and depth */
-  --allov-shadow-card: 0 1px 2px rgba(20, 33, 61, 0.08), 0 8px 16px -6px rgba(27, 58, 158, 0.14),
-    0 22px 36px -20px rgba(27, 58, 158, 0.28);
-  --allov-shadow-pop: 0 18px 44px rgba(27, 58, 158, 0.2);
+  /* Soft depth: light falls from the top left. */
+  --allov-shadow-card: -6px -6px 14px rgba(255, 255, 255, 0.95),
+    7px 9px 20px -2px rgba(76, 98, 140, 0.26);
+  --allov-shadow-soft: -3px -3px 7px rgba(255, 255, 255, 0.95), 3px 4px 9px rgba(76, 98, 140, 0.26);
+  --allov-shadow-inset: inset 2px 3px 6px rgba(76, 98, 140, 0.24),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.95);
+  --allov-shadow-pop: -6px -6px 18px rgba(255, 255, 255, 0.8), 0 22px 48px rgba(27, 58, 158, 0.26);
+  --allov-raised: linear-gradient(145deg, #fbfcff, #e9eef8);
+  --allov-well: #e1e7f2;
+  --allov-primary: linear-gradient(180deg, #2f62e8, #1a46c2);
+  --allov-primary-glow: 0 6px 14px -3px rgba(29, 78, 216, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -2px 3px rgba(10, 30, 100, 0.35);
 
   /* Type */
   --allov-font-display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;

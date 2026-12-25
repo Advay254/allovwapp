@@ -185,19 +185,6 @@ function Ticks({ status }: { status: MessageDto['status'] }) {
   );
 }
 
-/** The small pointed corner of the first bubble of a run. */
-function Tail({ mine }: { mine: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 8 10"
-      aria-hidden="true"
-      className={`absolute top-0 h-2.5 w-2 ${mine ? '-right-2 text-soft-ok' : '-left-2 -scale-x-100 text-surface'}`}
-    >
-      <path d="M0 0H8L0 10Z" fill="currentColor" />
-    </svg>
-  );
-}
-
 export interface BubbleActions {
   canWrite: boolean;
   open: boolean;
@@ -219,7 +206,7 @@ export function Bubble({
 }: {
   message: MessageDto;
   chat: ChatDto;
-  /** The first of a run from one sender: it gets the tail, and in a group the name and avatar. */
+  /** The first of a run from one sender: it gets the name, and in a group the avatar. */
   first: boolean;
   highlighted: boolean;
   actions: BubbleActions;
@@ -233,7 +220,7 @@ export function Bubble({
   return (
     <li
       id={`message-${message.id}`}
-      className={`flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-3' : 'mt-1'}`}
+      className={`flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'} ${first ? 'mt-4' : 'mt-2'}`}
     >
       {group ? (
         first ? (
@@ -244,41 +231,44 @@ export function Bubble({
       ) : null}
       <div className="flex min-w-0 max-w-[85%] flex-col">
         <div
-          className={`relative max-w-full rounded-lg border px-3 py-1.5 ${mine ? 'self-end border-[#c5e8ae] bg-[#dcf8c6]' : 'self-start border-line bg-surface'} ${first ? (mine ? '!rounded-tr-none' : '!rounded-tl-none') : ''} ${first ? (mine ? 'rounded-tr-none' : 'rounded-tl-none') : ''} ${highlighted ? 'ring-2 ring-accent' : ''}`}
+          className={`flex items-center gap-1.5 px-1 text-xs text-muted ${mine ? 'justify-end' : 'justify-start'}`}
         >
-          {first ? <Tail mine={mine} /> : null}
-          {group && first ? (
-            <p className={`text-xs font-semibold ${senderColour(message.sender ?? sender)}`}>
-              {sender}
-            </p>
+          {first ? (
+            <span
+              className={`order-first truncate font-semibold ${group ? senderColour(message.sender ?? sender) : 'text-ink'}`}
+            >
+              {mine ? 'You' : group ? sender : chat.title}
+            </span>
           ) : null}
+          {message.editedAt ? <span>edited</span> : null}
+          <time dateTime={message.createdAt}>
+            {new Date(message.createdAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+          </time>
+          {mine ? <Ticks status={message.status} /> : null}
+          {actions.canWrite && !message.deletedAt && message.providerMessageId ? (
+            <button
+              type="button"
+              onClick={actions.toggle}
+              aria-expanded={actions.open}
+              aria-label="Message actions"
+              className="-my-3 inline-flex h-11 w-8 items-center justify-center rounded-full"
+            >
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+        <div
+          className={`relative mt-1 max-w-full rounded-2xl px-4 py-2.5 ${mine ? 'bubble-mine self-end' : 'bubble-in self-start'} ${first ? (mine ? 'rounded-tr-md' : 'rounded-tl-md') : ''} ${highlighted ? 'ring-2 ring-brand ring-offset-2' : ''}`}
+        >
           <Quote message={message} chat={chat} onJump={actions.jump} />
           <Body message={message} chat={chat} />
-          <p className="flex items-center justify-end gap-1 text-xs text-muted">
-            {message.editedAt ? <span>edited</span> : null}
-            <time dateTime={message.createdAt}>
-              {new Date(message.createdAt).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </time>
-            {mine ? <Ticks status={message.status} /> : null}
-            {actions.canWrite && !message.deletedAt && message.providerMessageId ? (
-              <button
-                type="button"
-                onClick={actions.toggle}
-                aria-expanded={actions.open}
-                aria-label="Message actions"
-                className="-my-2 -mr-3 inline-flex h-11 w-11 items-center justify-center rounded-md hover:bg-canvas"
-              >
-                <ChevronDown className="h-4 w-4" aria-hidden="true" />
-              </button>
-            ) : null}
-          </p>
         </div>
         {reactions.length > 0 ? (
           <p
-            className={`-mt-1 rounded-full border border-line bg-surface px-2 text-sm ${mine ? 'self-end' : 'self-start'}`}
+            className={`soft-btn relative -mt-1.5 rounded-full px-2 text-sm ${mine ? 'self-end' : 'self-start'}`}
             aria-label={`Reactions: ${reactions.join(' ')}`}
           >
             {reactions.join(' ')}
@@ -310,7 +300,7 @@ export function Bubble({
                 type="button"
                 aria-label={`React ${emoji}`}
                 onClick={() => actions.react(emoji)}
-                className="h-11 w-11 rounded-md border border-line bg-surface text-lg"
+                className="soft-btn h-11 w-11 rounded-full text-lg"
               >
                 {emoji}
               </button>
@@ -342,7 +332,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-11 items-center gap-1 rounded-md border border-line bg-surface px-3 text-sm"
+      className="inline-flex min-h-11 items-center gap-1 soft-btn rounded-full px-3 text-sm"
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
       {label}

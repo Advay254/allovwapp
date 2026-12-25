@@ -62,7 +62,7 @@ export function DataTable<T>({
           }
         >
           <caption className="sr-only">{caption}</caption>
-          <thead className="bg-deep text-on-deep max-md:sr-only">
+          <thead className="bg-[var(--allov-well)] text-muted max-md:sr-only">
             <tr>
               {columns.map((c) => (
                 <th

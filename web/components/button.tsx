@@ -10,10 +10,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<Variant, string> = {
-  // Primary actions are solid ink.
-  primary: 'bg-link text-white hover:bg-deep',
-  secondary: 'border border-line-strong bg-surface text-ink hover:bg-canvas',
-  danger: 'border border-danger bg-surface text-danger hover:bg-soft-danger',
+  // Primary actions are solid brand blue; the rest are raised from the page.
+  primary: 'primary-btn text-white',
+  secondary: 'soft-btn text-ink',
+  danger: 'soft-btn text-danger',
 };
 
 export function Button({

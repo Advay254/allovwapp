@@ -45,7 +45,7 @@ export function AccountMenu({ username }: { username: string }) {
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-ink hover:bg-canvas"
+        className="inline-flex min-h-11 items-center gap-2 soft-btn rounded-full px-3 text-sm font-medium text-ink"
       >
         <CircleUser className="h-5 w-5" aria-hidden="true" />
         <span className="hidden max-w-32 truncate sm:inline">{username}</span>

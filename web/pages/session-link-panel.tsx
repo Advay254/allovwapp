@@ -171,7 +171,7 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                 <div
                   role="tablist"
                   aria-labelledby="link-method-label"
-                  className="mt-1 flex rounded-md border border-line-strong bg-canvas p-1"
+                  className="seg mt-1 flex"
                   onKeyDown={(event) => {
                     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
                     const index = methods.findIndex((item) => item.value === method);
@@ -193,10 +193,8 @@ export function SessionLinkPanel({ session }: { session: GatewaySession }) {
                       aria-controls="link-tab-panel"
                       tabIndex={method === item.value ? 0 : -1}
                       onClick={() => setMethod(item.value as LinkMethod)}
-                      className={`min-h-11 flex-1 rounded-sm px-3 text-sm ${
-                        method === item.value
-                          ? 'bg-surface font-semibold text-ink shadow-card'
-                          : 'text-muted hover:text-ink'
+                      className={`min-h-11 flex-1 rounded-full px-3 text-sm ${
+                        method === item.value ? 'font-semibold' : 'text-muted hover:text-ink'
                       }`}
                     >
                       {item.label}

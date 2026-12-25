@@ -234,7 +234,7 @@ export function Composer({
           aria-label="Attach a file"
           aria-expanded={menu}
           onClick={() => setMenu(!menu)}
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line-strong hover:bg-canvas"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center soft-btn rounded-full"
         >
           <Paperclip className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -255,7 +255,7 @@ export function Composer({
           }}
           maxLength={4096}
           placeholder="Write a message"
-          className="max-h-32 min-h-11 min-w-0 flex-1 rounded-md border border-line-strong bg-surface px-3 py-2 text-base"
+          className="max-h-32 min-h-11 min-w-0 flex-1 rounded-3xl border border-line-strong bg-surface px-4 py-2 text-base"
         />
         <Button type="submit" icon={Send} loading={send.isPending} disabled={!text.trim()}>
           {editing ? 'Save' : 'Send'}
