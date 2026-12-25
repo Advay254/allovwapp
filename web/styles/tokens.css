@@ -14,8 +14,8 @@
   /* Neutrals */
   --allov-ink: #14213d;
   --allov-muted: #27433d;
-  --allov-bg: #a8cfc0;
-  --allov-surface: #f5fbf8;
+  --allov-bg: #dbece6;
+  --allov-surface: #ffffff;
   --allov-border: #b9d9cd;
   --allov-border-strong: #356353;
 
@@ -37,8 +37,8 @@
   --allov-shadow-soft: 0 2px 0 rgba(52, 112, 93, 0.3), 0 5px 10px -4px rgba(17, 63, 50, 0.4);
   --allov-shadow-inset: inset 2px 3px 6px rgba(17, 63, 50, 0.22);
   --allov-shadow-pop: 0 20px 40px -12px rgba(9, 43, 34, 0.45);
-  --allov-raised: linear-gradient(160deg, #ffffff 0%, #f7fcfa 55%, #e6f4ee 100%);
-  --allov-well: #e3f1ec;
+  --allov-raised: linear-gradient(#ffffff, #ffffff);
+  --allov-well: #eaf4f0;
   --allov-edge: #ffffff;
   --allov-primary: linear-gradient(180deg, #2f62e8, #1a46c2);
   --allov-primary-glow: 0 6px 14px -3px rgba(29, 78, 216, 0.5),
