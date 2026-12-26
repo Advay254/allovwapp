@@ -185,11 +185,13 @@ async function capture(
       await noteFailure(
         err instanceof TooLarge
           ? `Not saved: ${tooLargeText(limit)}`
-          : !isGone(err)
-            ? `Not saved: the file could not be read (${describeError(err).message.slice(0, 120)}).`
-            : message.fromMe
-              ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
-              : 'Not saved: WhatsApp no longer had the file.',
+          : /empty media key/i.test(describeError(err).message)
+            ? 'Not saved: WhatsApp no longer sends view once files to linked devices. Open it on your phone.'
+            : !isGone(err)
+              ? `Not saved: the file could not be read (${describeError(err).message.slice(0, 120)}).`
+              : message.fromMe
+                ? 'Not saved: it was sent from your own phone, and WhatsApp does not share that file.'
+                : 'Not saved: WhatsApp no longer had the file.',
       );
       return;
     }

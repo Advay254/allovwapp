@@ -709,6 +709,25 @@ export const tables: Schema['tables'] = {
         'FOREIGN KEY ("workspace_id") REFERENCES "allov"."workspaces"("id") ON DELETE cascade ON UPDATE no action',
     },
   },
+  status_schedules: {
+    columns: {
+      id: 'uuid PRIMARY KEY DEFAULT gen_random_uuid()',
+      workspace_id: 'uuid NOT NULL',
+      session_id: 'uuid NOT NULL',
+      type: 'text NOT NULL',
+      text: 'text NOT NULL',
+      background: 'text NOT NULL',
+      storage_key: 'text',
+      mimetype: 'text',
+      run_at: 'timestamptz NOT NULL',
+      total: 'integer NOT NULL',
+      done: 'integer NOT NULL DEFAULT 0',
+      state: "text NOT NULL DEFAULT 'scheduled'",
+      failure: 'text',
+      created_at: 'timestamptz NOT NULL DEFAULT now()',
+    },
+    constraints: {},
+  },
   scheduled_messages: {
     columns: {
       id: 'uuid PRIMARY KEY DEFAULT gen_random_uuid()',

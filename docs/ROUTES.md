@@ -104,6 +104,7 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `POST /api/v1/sessions/:id/presence` | yes | write: developer, admin or owner (or a key with the scope) |
 | `POST /api/v1/sessions/:id/read` | yes | write: developer, admin or owner (or a key with the scope) |
 | `GET /api/v1/sessions/:id/safety` | yes | read: any signed-in role (or a key with the scope) |
+| `POST /api/v1/sessions/:id/statuses/schedule` | yes | write: developer, admin or owner (or a key with the scope) |
 | `PUT /api/v1/sessions/:id/warmup` | yes | owner or admin |
 | `GET /api/v1/settings` | yes | signed in (read) |
 | `PATCH /api/v1/settings` | yes | developer, admin or owner (signed-in person); depends on the setting: security, storage, AI and MCP owner only; sending rules, retention, flows and tools owner or admin; flow secrets any writer; owner or admin, with the password confirmation |
@@ -111,8 +112,11 @@ Every route, whether it needs a sign in, and the rule its handler applies. A gue
 | `POST /api/v1/settings/ai/test` | yes | developer, admin or owner (signed-in person); depends on the setting: security, storage, AI and MCP owner only; sending rules, retention, flows and tools owner or admin; flow secrets any writer |
 | `POST /api/v1/settings/storage/test` | yes | developer, admin or owner (signed-in person); depends on the setting: security, storage, AI and MCP owner only; sending rules, retention, flows and tools owner or admin; flow secrets any writer |
 | `POST /api/v1/settings/tools/download-test` | yes | owner or admin; developer, admin or owner (signed-in person) |
+| `GET /api/v1/status-schedules` | yes | read: any signed-in role (or a key with the scope) |
+| `DELETE /api/v1/status-schedules/:id` | yes | write: developer, admin or owner (or a key with the scope) |
 | `GET /api/v1/statuses` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/statuses/:id/file` | yes | read: any signed-in role (or a key with the scope) |
+| `GET /api/v1/statuses/:id/thumb` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/statuses/diagnostics` | yes | read: any signed-in role (or a key with the scope) |
 | `GET /api/v1/system/status` | yes | signed in (read) |
 | `GET /api/v1/view-once` | yes | read: any signed-in role (or a key with the scope) |

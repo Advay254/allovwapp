@@ -6,8 +6,17 @@ Every release, newest first. Each version lists what was added, changed, fixed, 
 
 ### Added
 
+- Schedule text, picture and video statuses, once or repeated within 30 days.
+- Status thumbnails, tabs by type for each person, and audio statuses.
+
 - Guests have their own path (`GUEST_PATH`, default `/guest`). Invite links no longer contain the admin path.
 - Profile photos, stored in the workspace bucket. `GET`, `PUT` and `DELETE /profile/avatar`.
+
+### Fixed
+
+- The old home page no longer appears from inside the dashboard.
+- Statuses are no longer listed twice, and one person is listed once.
+- View once: WhatsApp no longer sends these files to linked devices. The app now says so.
 
 ### Changed
 

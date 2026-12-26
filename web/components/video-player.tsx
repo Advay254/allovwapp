@@ -5,10 +5,12 @@ export function VideoPlayer({
   src,
   className,
   preload = 'metadata',
+  poster,
 }: {
   src: string;
   className: string;
   preload?: 'metadata' | 'none';
+  poster?: string;
 }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
@@ -27,6 +29,7 @@ export function VideoPlayer({
       controls
       playsInline
       preload={preload}
+      poster={poster}
       onError={() => setFailed(true)}
       className={className}
     />

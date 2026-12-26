@@ -258,7 +258,9 @@ function parseStatus(
   const type =
     parsed.type === 'image' || parsed.type === 'video' || parsed.type === 'text'
       ? parsed.type
-      : 'other';
+      : parsed.type === 'audio' || parsed.type === 'voice'
+        ? 'audio'
+        : 'other';
   return {
     providerMessageId: id,
     senderJid: bareJid(sender),

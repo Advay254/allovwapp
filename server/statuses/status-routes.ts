@@ -12,6 +12,7 @@ import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { bucketFor } from '../storage/storage-s3.js';
 import { diagnoseCapture } from '../system/capture-diagnostics.js';
+import { statusThumb } from './status-thumb.js';
 import { getStatusRow, listStatuses } from './status-service.js';
 
 export function registerStatusRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -44,6 +45,30 @@ export function registerStatusRoutes(app: FastifyInstance, ctx: AppContext): voi
       const principal = requirePrincipal(request);
       authorize(principal, 'messages:read', false);
       return diagnoseCapture(ctx, principal.workspaceId, 'status');
+    },
+  );
+
+  // A still picture, so a list never has to load a whole video.
+  r.get(
+    '/statuses/:id/thumb',
+    { onRequest: guard, schema: { params: IdParamsSchema } },
+    async (request, reply) => {
+      const principal = requirePrincipal(request);
+      authorize(principal, 'messages:read', false);
+      const row = await getStatusRow(ctx.database.db, principal.workspaceId, request.params.id);
+      const bucket = await bucketFor(ctx, principal.workspaceId);
+      if (!row.storageKey || !bucket || (row.type !== 'image' && row.type !== 'video'))
+        throw new AppError('media_unavailable');
+      const picture = await statusThumb(bucket, {
+        storageKey: row.storageKey,
+        type: row.type,
+        size: row.size,
+      }).catch(() => null);
+      if (!picture) throw new AppError('media_unavailable');
+      return reply
+        .type('image/webp')
+        .header('cache-control', 'private, max-age=86400')
+        .send(picture);
     },
   );
 

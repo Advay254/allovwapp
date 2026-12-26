@@ -79,7 +79,7 @@ export interface InboundStatus {
   senderJid: string;
   senderName: string | null;
   timestamp: Date;
-  type: 'text' | 'image' | 'video' | 'other';
+  type: 'text' | 'image' | 'video' | 'audio' | 'other';
   text: string | null;
   media: MediaInfo | null;
 }
@@ -199,6 +199,16 @@ export interface ProviderConnection {
   sendPresence(to: string | null, state: PresenceKind): Promise<void>;
   watchPresence(chatId: string): Promise<void>;
   downloadMedia(info: MediaInfo): Promise<AsyncIterable<Buffer>>;
+  /** Posts a status that only the listed people can see. */
+  postStatus(
+    post: {
+      type: 'text' | 'image' | 'video';
+      text: string;
+      background: string;
+      data: Buffer | null;
+    },
+    audience: string[],
+  ): Promise<void>;
   viewStatus(ref: { senderJid: string; providerMessageId: string }): Promise<void>;
   reactToStatus(
     ref: { senderJid: string; providerMessageId: string },

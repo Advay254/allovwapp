@@ -1,7 +1,9 @@
-import { and, desc, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, lt, sql } from 'drizzle-orm';
 import type { StatusItem, StatusList } from '@allov/shared';
 import type { Executor } from '../db/connection.js';
-import { statuses } from '../db/schema.js';
+import { contacts, statuses } from '../db/schema.js';
+import { canonicalFor } from '../chats/chat-store.js';
+import { thumbKey } from './status-thumb.js';
 import { AppError } from '../lib/app-error.js';
 import type { AppContext } from '../lib/context.js';
 import { describeError } from '../lib/log.js';
@@ -53,7 +55,7 @@ export async function storeStatus(
       workspaceId: session.workspaceId,
       sessionId: session.id,
       providerMessageId: status.providerMessageId,
-      senderJid: status.senderJid,
+      senderJid: await canonicalFor(db, session.id, status.senderJid),
       senderName: status.senderName,
       type: status.type,
       text: status.text,
@@ -67,7 +69,11 @@ export async function storeStatus(
   const row = rows[0];
   if (!row) return null;
 
-  if (status.media && conn && (status.type === 'image' || status.type === 'video')) {
+  if (
+    status.media &&
+    conn &&
+    (status.type === 'image' || status.type === 'video' || status.type === 'audio')
+  ) {
     const bucket = await bucketFor(ctx, session.workspaceId);
     if (bucket) await saveFile(ctx, db, bucket, conn, row, status);
     else await noteFailure(db, row.id, 'No storage bucket is set up.');
@@ -150,9 +156,26 @@ export async function listStatuses(
     )
     .orderBy(desc(statuses.postedAt))
     .limit(300);
+  // One person can arrive under a private address and under a phone address.
+  const known = await db
+    .select({ lid: contacts.lid, id: contacts.canonicalId })
+    .from(contacts)
+    .where(and(eq(contacts.workspaceId, workspaceId), isNotNull(contacts.lid)));
+  const phoneOf = new Map(
+    known.filter((c) => c.id.endsWith('@s.whatsapp.net')).map((c) => [c.lid, c.id]),
+  );
+  const seen = new Set<string>();
   const groups = new Map<string, StatusList['groups'][number]>();
   for (const row of rows) {
-    const key = `${row.sessionId}|${row.senderJid}`;
+    const key = phoneOf.get(row.senderJid) ?? row.senderJid;
+    // Two linked numbers receive the same status, and WhatsApp can deliver one twice.
+    const minute = Math.floor(row.postedAt.getTime() / 60_000);
+    const marks = [
+      row.providerMessageId,
+      `${key}|${row.type}|${row.text ?? ''}|${row.size ?? ''}|${minute}`,
+    ];
+    if (marks.some((mark) => seen.has(mark))) continue;
+    for (const mark of marks) seen.add(mark);
     const item = toStatusItem(row);
     const group = groups.get(key);
     if (group) {
@@ -160,7 +183,7 @@ export async function listStatuses(
       if (!group.senderName && row.senderName) group.senderName = row.senderName;
     } else {
       groups.set(key, {
-        senderJid: row.senderJid,
+        senderJid: key,
         senderName: row.senderName,
         latestAt: item.postedAt,
         items: [item],
@@ -201,6 +224,7 @@ export async function removeExpiredStatuses(ctx: AppContext): Promise<number> {
         buckets.set(row.workspaceId, await bucketFor(ctx, row.workspaceId));
       try {
         await buckets.get(row.workspaceId)?.remove(row.storageKey);
+        await buckets.get(row.workspaceId)?.remove(thumbKey(row.storageKey));
       } catch (err) {
         ctx.logger.warn(
           { err: describeError(err), statusId: row.id },
@@ -220,7 +244,10 @@ export async function purgeStatuses(ctx: AppContext, workspaceId: string): Promi
   const rows = await db.select().from(statuses).where(eq(statuses.workspaceId, workspaceId));
   const bucket = await bucketFor(ctx, workspaceId);
   for (const row of rows) {
-    if (row.storageKey && bucket) await bucket.remove(row.storageKey).catch(() => undefined);
+    if (row.storageKey && bucket) {
+      await bucket.remove(row.storageKey).catch(() => undefined);
+      await bucket.remove(thumbKey(row.storageKey)).catch(() => undefined);
+    }
   }
   await db.delete(statuses).where(eq(statuses.workspaceId, workspaceId));
   return rows.length;

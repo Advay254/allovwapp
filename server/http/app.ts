@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { CEILING_BYTES } from '../media/media-limit.js';
+import { registerStatusScheduleRoutes } from '../statuses/status-schedule.js';
 import { registerAvatarRoutes } from '../members/avatar-routes.js';
 import { join } from 'node:path';
 import cookie from '@fastify/cookie';
@@ -163,6 +164,7 @@ export async function buildApp(
       registerMessageActionRoutes(api, ctx);
       registerGroupRoutes(api, ctx);
       registerStatusRoutes(api, ctx);
+      registerStatusScheduleRoutes(api, ctx);
       registerViewOnceRoutes(api, ctx);
       registerSettingsRoutes(api, ctx);
       registerMetricsRoutes(api, ctx);

@@ -44,7 +44,7 @@ export function ViewOncePage() {
     <>
       <PageHeader
         title="View once"
-        helper="View once pictures, videos and voice notes are saved when they arrive and kept until they expire."
+        helper="WhatsApp now shows view once messages only on your phone, so new ones can no longer be saved here. Files saved earlier stay until they expire."
       />
       <div className="space-y-6">
         <CaptureStrip path="/view-once/diagnostics" noun="view once message" />

@@ -71,7 +71,7 @@ export function registerPublicRoutes(
       reply,
       limiter.hit(`public:${request.ip}`, getSettings(ctx).instance().security.publicPerMinute),
     );
-    reply.type('text/html; charset=utf-8').header('cache-control', 'public, max-age=300');
+    reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache');
     if (landing) reply.header('Content-Security-Policy', landing.csp);
     return reply.send(landing?.html ?? spa.publicPage());
   });

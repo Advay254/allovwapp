@@ -70,7 +70,7 @@ function ViewOnce({ message, chat }: { message: MessageDto; chat: ChatDto }) {
       ? capture.hasFile
         ? 'Saved'
         : (capture.failure ?? 'Not saved')
-      : 'WhatsApp did not send the file to this gateway. Reply to it on your phone to save it. If you already did, it may have expired.';
+      : 'WhatsApp shows view once messages only on your phone. Open it there.';
   return (
     <div className="text-sm">
       <p className="font-medium text-ink">

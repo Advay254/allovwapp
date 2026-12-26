@@ -12,6 +12,7 @@ import { getSettings } from '../settings/settings-store.js';
 import { largestFileBytes } from '../media/media-limit.js';
 import { uploadStore } from './message-uploads.js';
 import { queueMessage } from './message-service.js';
+import { postDueStatuses } from '../statuses/status-schedule.js';
 
 const MAX_AHEAD_MS = 30 * 86_400_000;
 const GRACE_MS = 30 * 60_000;
@@ -96,6 +97,7 @@ export function startScheduleWorker(ctx: AppContext): () => void {
     if (busy) return;
     busy = true;
     void sendDue(ctx)
+      .then(() => postDueStatuses(ctx))
       .catch((err) => ctx.logger.warn({ err: describeError(err) }, 'scheduled sends failed'))
       .finally(() => (busy = false));
   }, 30_000);
